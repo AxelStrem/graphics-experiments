@@ -10,7 +10,7 @@ screenshots of the untouched scenes.
 | Folder | What it holds |
 | --- | --- |
 | `Prefabs/ Meshes/ Materials/ Textures/ Shaders/` | The "Raft on the Desert" low-poly pack (EmacEArt, see `Documentation/`). **Read-only**: shared by every scene. |
-| `addons/EZ-Tree-Godot-Port/` | Procedural tree generator (MIT). Read-only. |
+| `addons/EZ-Tree-Godot-Port/` | Procedural tree generator, third-party (MIT). Patched locally: the patches are listed under "Local patches" in its `README.md`. Otherwise read-only. |
 | `Scenes/DemoScene.tscn` | The pack's own demo scene, as shipped. |
 | `Scenes/Baseline/<Name>/` | The baseline test scenes, one folder each. |
 | `Screenshots/baseline/` | Baseline stills (`<Scene>/<Shot>.png`) and `bench.json`. Godot ignores this folder (`.gdignore`). |

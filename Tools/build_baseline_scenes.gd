@@ -521,7 +521,6 @@ func _bake_trees() -> Array[ArrayMesh]:
 		tree.rng_seed = spec["seed"]
 		tree.generate()
 		var mesh: ArrayMesh = tree.get_tree_mesh()
-		_fix_addon_paths(mesh)
 		var path := dir.path_join("tree_%d.res" % spec["seed"])
 		var err := ResourceSaver.save(mesh, path)
 		if err != OK:
@@ -529,30 +528,6 @@ func _bake_trees() -> Array[ArrayMesh]:
 		tree.free()
 		result.append(load(path))
 	return result
-
-
-## The add-on loads its shader and textures through a lower-case path that only resolves on
-## a case-insensitive file system. The baked meshes reference them by their real path, so
-## the scenes also open where case matters.
-func _fix_addon_paths(mesh: ArrayMesh) -> void:
-	for s in mesh.get_surface_count():
-		var mat := mesh.surface_get_material(s)
-		if mat is ShaderMaterial:
-			var sm := mat as ShaderMaterial
-			sm.shader = load(_real_addon_path(sm.shader.resource_path))
-			var tex: Texture2D = sm.get_shader_parameter("albedo_texture")
-			if tex:
-				sm.set_shader_parameter("albedo_texture", load(_real_addon_path(tex.resource_path)))
-		elif mat is StandardMaterial3D:
-			var std := mat as StandardMaterial3D
-			for slot in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_NORMAL, BaseMaterial3D.TEXTURE_ROUGHNESS]:
-				var tex := std.get_texture(slot)
-				if tex:
-					std.set_texture(slot, load(_real_addon_path(tex.resource_path)))
-
-
-func _real_addon_path(path: String) -> String:
-	return path.replace("res://addons/ez-tree-godot-port/", "res://addons/EZ-Tree-Godot-Port/")
 
 
 func _mat(color: Color) -> StandardMaterial3D:

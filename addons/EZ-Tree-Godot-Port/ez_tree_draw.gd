@@ -1,5 +1,5 @@
 @tool
-@icon("res://addons/ez-tree-godot-port/ez_tree_icon.svg")
+@icon("res://addons/EZ-Tree-Godot-Port/ez_tree_icon.svg")
 class_name EZTreeDraw
 extends Node3D
 ## Paint EZTree trees onto ground geometry directly in the editor viewport.

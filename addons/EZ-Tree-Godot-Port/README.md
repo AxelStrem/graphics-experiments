@@ -38,7 +38,7 @@ returns the `ArrayMesh` (bark + leaf surfaces with materials) if you want to
 save it as a resource or instance it yourself.
 
 A demo scene is included at
-`res://addons/ez-tree-godot-port/demo/ez_tree_demo.tscn`.
+`res://addons/EZ-Tree-Godot-Port/demo/ez_tree_demo.tscn`.
 
 ## Wind sway
 
@@ -99,6 +99,18 @@ check that the ground's StaticBody3D is on a layer included in
 - `leaf_wind.gdshader` — leaf material with the wind sway
 - `textures/` — one bark set (color/normal/roughness) and one oak leaf
   texture
+
+## Local patches
+
+This copy differs from the upstream port in two ways; reapply them after an update.
+
+- **Evergreen tips.** On `tree_type = EVERGREEN` the last section of a branch tapers to
+  radius 0, and `_generate_branch` divided by it (in the gnarliness and in the force
+  step), which gave NaN orientations and `quaternion must be normalized` errors. Both
+  divisions now use `maxf(section_radius, 0.001)`; the mesh still tapers to 0.
+- **Resource path case.** The scripts, the demo scene and `textures/bark_normal.jpg.import`
+  spelled the folder `ez-tree-godot-port`, which only resolves on a case-insensitive file
+  system. They now use the real `EZ-Tree-Godot-Port`.
 
 ## Credits / licenses
 

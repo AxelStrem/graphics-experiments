@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dvvj7bmv4jvot"]
 
-[ext_resource type="Script" uid="uid://cpo4ukp4k1eg0" path="res://addons/ez-tree-godot-port/ez_tree.gd" id="1"]
+[ext_resource type="Script" uid="uid://cpo4ukp4k1eg0" path="res://addons/EZ-Tree-Godot-Port/ez_tree.gd" id="1"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_te7ho"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)

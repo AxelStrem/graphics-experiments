@@ -1,5 +1,5 @@
 @tool
-@icon("res://addons/ez-tree-godot-port/ez_tree_icon.svg")
+@icon("res://addons/EZ-Tree-Godot-Port/ez_tree_icon.svg")
 class_name EZTree
 extends Node3D
 ## Procedural tree generator. Based on EZ-Tree by Dan Greenheck
@@ -20,15 +20,15 @@ extends Node3D
 ## The default parameter values produce an oak roughly 15 m tall.
 ## Lengths, radii and sizes are in meters.
 
-const LeafWindShader = preload("res://addons/ez-tree-godot-port/leaf_wind.gdshader")
+const LeafWindShader = preload("res://addons/EZ-Tree-Godot-Port/leaf_wind.gdshader")
 
 enum TreeType { DECIDUOUS, EVERGREEN }
 enum BillboardMode { SINGLE, DOUBLE }
 
-const BARK_COLOR := "res://addons/ez-tree-godot-port/textures/bark_color.jpg"
-const BARK_NORMAL := "res://addons/ez-tree-godot-port/textures/bark_normal.jpg"
-const BARK_ROUGHNESS := "res://addons/ez-tree-godot-port/textures/bark_roughness.jpg"
-const LEAF_TEXTURE := "res://addons/ez-tree-godot-port/textures/leaf_oak.png"
+const BARK_COLOR := "res://addons/EZ-Tree-Godot-Port/textures/bark_color.jpg"
+const BARK_NORMAL := "res://addons/EZ-Tree-Godot-Port/textures/bark_normal.jpg"
+const BARK_ROUGHNESS := "res://addons/EZ-Tree-Godot-Port/textures/bark_roughness.jpg"
+const LEAF_TEXTURE := "res://addons/EZ-Tree-Godot-Port/textures/leaf_oak.png"
 
 ## Same seed = same tree.
 @export var rng_seed: int = 35729:
@@ -220,9 +220,14 @@ func _grow_branch(branch: Dictionary) -> void:
 		section_origin += _quat_from_euler_xyz(section_orientation) \
 			* Vector3(0, section_length, 0)
 
+		# Evergreen tips taper to exactly 0, and the divisions below would turn
+		# that into inf and then NaN orientations; clamp to the deciduous tip radius.
+		# (Local patch, see README "Local patches".)
+		var safe_radius: float = maxf(section_radius, 0.001)
+
 		# Random perturbation, scaled up for thin branches
 		var gnarliness: float = \
-			maxf(1.0, 1.0 / sqrt(section_radius)) * branch_gnarliness[branch.level]
+			maxf(1.0, 1.0 / sqrt(safe_radius)) * branch_gnarliness[branch.level]
 		section_orientation.x += _rng.randf_range(-gnarliness, gnarliness)
 		section_orientation.z += _rng.randf_range(-gnarliness, gnarliness)
 
@@ -239,7 +244,7 @@ func _grow_branch(branch: Dictionary) -> void:
 		if sin_full > 1e-6:
 			axis /= sin_full
 			var full_angle := atan2(sin_full, section_up.dot(target))
-			var step := branch_force_strength / section_radius
+			var step := branch_force_strength / safe_radius
 			var clamped := clampf(step, -full_angle, full_angle)
 			q_section = Quaternion(axis, clamped) * q_section
 
