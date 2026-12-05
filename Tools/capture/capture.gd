@@ -1,0 +1,333 @@
+extends Node
+## Captures still screenshots of test scenes and, with --bench, measures frame times
+## along each scene's benchmark path.
+##
+## Run windowed (a --headless run renders nothing):
+##   godot --path . res://Tools/capture/capture.tscn -- [options]
+##
+## Options (all optional):
+##   --scenes <dir>     folder holding one sub-folder per scene, each with <Name>/<Name>.tscn
+##                      (default res://Scenes/Baseline)
+##   --out <dir>        where PNGs and bench.json go (default res://Screenshots/baseline)
+##   --only <A,B>       only these scenes, by folder name
+##   --size <WxH>       render size of the captures (default 1920x1080)
+##   --settle <n>       frames to wait after switching camera before a capture (default 60)
+##   --bench            also run the benchmark flythrough of each scene
+##   --no-stills        skip the stills (with --bench: benchmark only)
+##   --animate          leave wind and other TIME-driven shader motion running
+##
+## A scene is captured from every Camera3D whose name starts with "Shot_", into
+## <out>/<Scene>/<Shot>.png. Its benchmark is a Path3D named "BenchPath" holding a
+## PathFollow3D with a Camera3D; the path's metadata gives "bench_seconds" (the length of
+## the flythrough, default 20) and optionally "look_target" (a world-space Vector3 the
+## camera keeps facing - otherwise it faces along the path).
+##
+## The scene is rendered in a SubViewport of a fixed size, so captures do not depend on the
+## size of the window or the screen.
+
+const DEFAULT_SCENES := "res://Scenes/Baseline"
+const DEFAULT_OUT := "res://Screenshots/baseline"
+const BENCH_WARMUP_SECONDS := 2.0
+
+var _scenes_dir := DEFAULT_SCENES
+var _out_dir := DEFAULT_OUT
+var _only: PackedStringArray = []
+var _size := Vector2i(1920, 1080)
+var _settle := 60
+var _bench := false
+var _stills := true
+var _animate := false
+
+var _viewport: SubViewport
+var _errors := 0
+
+
+func _ready() -> void:
+	_parse_args(OS.get_cmdline_user_args())
+	_viewport = SubViewport.new()
+	_viewport.size = _size
+	_viewport.own_world_3d = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# Match the project's own anti-aliasing and scaling, so a capture looks like the game.
+	_viewport.msaa_3d = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
+	_viewport.screen_space_aa = ProjectSettings.get_setting("rendering/anti_aliasing/quality/screen_space_aa", 0)
+	_viewport.use_taa = ProjectSettings.get_setting("rendering/anti_aliasing/quality/use_taa", false)
+	_viewport.use_debanding = ProjectSettings.get_setting("rendering/anti_aliasing/quality/use_debanding", false)
+	_viewport.scaling_3d_mode = ProjectSettings.get_setting("rendering/scaling_3d/mode", 0)
+	_viewport.scaling_3d_scale = ProjectSettings.get_setting("rendering/scaling_3d/scale", 1.0)
+	add_child(_viewport)
+
+	var preview := TextureRect.new()
+	preview.texture = _viewport.get_texture()
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(preview)
+
+	_run.call_deferred()
+
+
+func _parse_args(args: PackedStringArray) -> void:
+	var i := 0
+	while i < args.size():
+		var a := args[i]
+		var value := args[i + 1] if i + 1 < args.size() else ""
+		match a:
+			"--scenes":
+				_scenes_dir = value; i += 1
+			"--out":
+				_out_dir = value; i += 1
+			"--only":
+				_only = value.split(",", false); i += 1
+			"--size":
+				var parts := value.split("x")
+				_size = Vector2i(int(parts[0]), int(parts[1])); i += 1
+			"--settle":
+				_settle = int(value); i += 1
+			"--bench":
+				_bench = true
+			"--no-stills":
+				_stills = false
+			"--animate":
+				_animate = true
+			_:
+				push_warning("capture: unknown argument %s" % a)
+		i += 1
+
+
+func _run() -> void:
+	var scenes := _find_scenes()
+	if scenes.is_empty():
+		_fail("no scenes found under %s" % _scenes_dir)
+	var out_abs := ProjectSettings.globalize_path(_out_dir)
+	DirAccess.make_dir_recursive_absolute(out_abs)
+
+	var bench_results := {}
+	for scene_path in scenes:
+		var name := scene_path.get_file().get_basename()
+		print("capture: %s" % name)
+		var packed := load(scene_path) as PackedScene
+		if packed == null:
+			_fail("cannot load %s" % scene_path)
+			continue
+		var root := packed.instantiate()
+		_viewport.add_child(root)
+		if not _animate:
+			_freeze_shader_time(root)
+		if _stills:
+			await _capture_stills(root, name, out_abs.path_join(name))
+		if _bench:
+			var result := await _run_bench(root, name)
+			if not result.is_empty():
+				bench_results[name] = result
+		root.queue_free()
+		await get_tree().process_frame
+
+	if _bench:
+		_write_bench(out_abs.path_join("bench.json"), bench_results)
+	print("capture: done, %d error(s)" % _errors)
+	get_tree().quit(1 if _errors > 0 else 0)
+
+
+## Each scene is <dir>/<Name>/<Name>.tscn; other .tscn files in its folder are its parts.
+func _find_scenes() -> PackedStringArray:
+	var found: PackedStringArray = []
+	var dir := DirAccess.open(_scenes_dir)
+	if dir == null:
+		return found
+	var folders := dir.get_directories()
+	folders.sort()
+	for folder in folders:
+		if not _only.is_empty() and not _only.has(folder):
+			continue
+		var path := _scenes_dir.path_join(folder).path_join(folder + ".tscn")
+		if ResourceLoader.exists(path):
+			found.append(path)
+		else:
+			push_warning("capture: %s has no %s.tscn, skipped" % [folder, folder])
+	return found
+
+
+func _capture_stills(root: Node, scene_name: String, out_dir: String) -> void:
+	var shots: Array[Camera3D] = []
+	for node in root.find_children("Shot_*", "Camera3D", true, false):
+		shots.append(node as Camera3D)
+	shots.sort_custom(func(a: Camera3D, b: Camera3D) -> bool: return a.name < b.name)
+	if shots.is_empty():
+		_fail("%s has no Shot_* cameras" % scene_name)
+		return
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	for cam in shots:
+		cam.make_current()
+		for i in _settle:
+			await RenderingServer.frame_post_draw
+		var image := _viewport.get_texture().get_image()
+		var file := out_dir.path_join(String(cam.name) + ".png")
+		var err := image.save_png(file)
+		if err != OK:
+			_fail("cannot write %s (error %d)" % [file, err])
+		else:
+			print("capture:   %s" % file)
+
+
+func _run_bench(root: Node, scene_name: String) -> Dictionary:
+	var path := root.find_child("BenchPath", true, false) as Path3D
+	if path == null:
+		push_warning("capture: %s has no BenchPath, not benchmarked" % scene_name)
+		return {}
+	var follow: PathFollow3D = null
+	for c in path.get_children():
+		if c is PathFollow3D:
+			follow = c
+	var cam: Camera3D = null
+	if follow:
+		for c in follow.get_children():
+			if c is Camera3D:
+				cam = c
+	if cam == null:
+		_fail("%s: BenchPath needs a PathFollow3D with a Camera3D" % scene_name)
+		return {}
+	var seconds := float(path.get_meta("bench_seconds", 20.0))
+	var has_target := path.has_meta("look_target")
+	var target: Vector3 = path.get_meta("look_target", Vector3.ZERO)
+
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var rid := _viewport.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(rid, true)
+	cam.make_current()
+
+	var place := func(ratio: float) -> void:
+		follow.progress_ratio = ratio
+		if has_target:
+			cam.look_at(target, Vector3.UP)
+
+	# Warm up at the start of the path: shader compilation and streaming happen here and
+	# would otherwise show up as stutter in the first frames measured.
+	place.call(0.0)
+	var start := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - start < int(BENCH_WARMUP_SECONDS * 1e6):
+		await RenderingServer.frame_post_draw
+
+	var frame_ms: PackedFloat32Array = []
+	var gpu_ms: PackedFloat32Array = []
+	var draw_calls := 0
+	var primitives := 0
+	var samples := 0
+	start = Time.get_ticks_usec()
+	var last := start
+	while true:
+		await RenderingServer.frame_post_draw
+		var now := Time.get_ticks_usec()
+		frame_ms.append((now - last) / 1000.0)
+		gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+		draw_calls += RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		primitives += RenderingServer.viewport_get_render_info(rid, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		samples += 1
+		last = now
+		var t := (now - start) / 1e6
+		if t >= seconds:
+			break
+		place.call(t / seconds)
+	RenderingServer.viewport_set_measure_render_time(rid, false)
+
+	var sorted := frame_ms.duplicate()
+	sorted.sort()
+	var total := 0.0
+	for v in frame_ms:
+		total += v
+	var gpu_total := 0.0
+	for v in gpu_ms:
+		gpu_total += v
+	var avg := total / frame_ms.size()
+	# The 1% low is the average frame rate over the slowest 1% of frames.
+	var worst := maxi(1, frame_ms.size() / 100)
+	var worst_total := 0.0
+	for i in worst:
+		worst_total += sorted[sorted.size() - 1 - i]
+	var result := {
+		"seconds": seconds,
+		"frames": frame_ms.size(),
+		"avg_fps": 1000.0 / avg,
+		"avg_ms": avg,
+		"p50_ms": _percentile(sorted, 0.50),
+		"p95_ms": _percentile(sorted, 0.95),
+		"p99_ms": _percentile(sorted, 0.99),
+		"max_ms": sorted[sorted.size() - 1],
+		"low_1pct_fps": 1000.0 / (worst_total / worst),
+		"avg_gpu_ms": gpu_total / gpu_ms.size(),
+		"avg_draw_calls": draw_calls / samples,
+		"avg_primitives": primitives / samples,
+	}
+	print("capture:   bench %.1f fps avg, %.2f ms p95, gpu %.2f ms" % [result.avg_fps, result.p95_ms, result.avg_gpu_ms])
+	return result
+
+
+func _percentile(sorted: PackedFloat32Array, p: float) -> float:
+	return sorted[clampi(int(round(p * (sorted.size() - 1))), 0, sorted.size() - 1)]
+
+
+func _write_bench(file: String, scenes: Dictionary) -> void:
+	var report := {
+		"captured": Time.get_datetime_string_from_system(true) + "Z",
+		"godot": Engine.get_version_info().string,
+		"adapter": RenderingServer.get_video_adapter_name(),
+		"adapter_vendor": RenderingServer.get_video_adapter_vendor(),
+		"api": RenderingServer.get_video_adapter_api_version(),
+		"driver": ProjectSettings.get_setting("rendering/rendering_device/driver.windows", ""),
+		"size": [_size.x, _size.y],
+		"scenes": scenes,
+	}
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	if f == null:
+		_fail("cannot write %s" % file)
+		return
+	f.store_string(JSON.stringify(report, "  ", false) + "\n")
+	print("capture:   %s" % file)
+
+
+## Wind, cloud drift and animated tints are driven by TIME, which keeps running however the
+## engine's time scale is set. For repeatable stills (and comparable experiment captures)
+## every shader uniform that scales that motion is set to zero - in memory only, nothing is
+## saved.
+func _freeze_shader_time(root: Node) -> void:
+	var materials := {}
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		var gi := node as GeometryInstance3D
+		_collect(materials, gi.material_override)
+		_collect(materials, gi.material_overlay)
+		var mesh: Mesh = null
+		if gi is MeshInstance3D:
+			mesh = (gi as MeshInstance3D).mesh
+			for s in (gi as MeshInstance3D).get_surface_override_material_count():
+				_collect(materials, (gi as MeshInstance3D).get_surface_override_material(s))
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
+			mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+		if mesh:
+			for s in mesh.get_surface_count():
+				_collect(materials, mesh.surface_get_material(s))
+	for node in root.find_children("*", "WorldEnvironment", true, false):
+		var env := (node as WorldEnvironment).environment
+		if env and env.sky:
+			_collect(materials, env.sky.sky_material)
+	for mat in materials:
+		var sm := mat as ShaderMaterial
+		for u in sm.shader.get_shader_uniform_list():
+			var uname: String = u.name
+			if uname.contains("speed") or uname == "wind_strength" or uname == "gust_strength":
+				match u.type:
+					TYPE_FLOAT: sm.set_shader_parameter(uname, 0.0)
+					TYPE_VECTOR2: sm.set_shader_parameter(uname, Vector2.ZERO)
+					TYPE_VECTOR3: sm.set_shader_parameter(uname, Vector3.ZERO)
+
+
+func _collect(into: Dictionary, mat: Material) -> void:
+	while mat:
+		if mat is ShaderMaterial and (mat as ShaderMaterial).shader:
+			into[mat] = true
+		mat = mat.next_pass
+
+
+func _fail(message: String) -> void:
+	_errors += 1
+	push_error("capture: " + message)

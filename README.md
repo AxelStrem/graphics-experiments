@@ -1,0 +1,83 @@
+# Graphics Experiments
+
+Graphics experiments on our Godot fork (4.8 custom build, Forward+, D3D12): ways to give
+low-poly or rough scenes a distinctive, stylised look automatically. Experiments are run
+on copies of a fixed set of test scenes and compared, shot by shot, with baseline
+screenshots of the untouched scenes.
+
+## Layout
+
+| Folder | What it holds |
+| --- | --- |
+| `Prefabs/ Meshes/ Materials/ Textures/ Shaders/` | The "Raft on the Desert" low-poly pack (EmacEArt, see `Documentation/`). **Read-only**: shared by every scene. |
+| `addons/EZ-Tree-Godot-Port/` | Procedural tree generator (MIT). Read-only. |
+| `Scenes/DemoScene.tscn` | The pack's own demo scene, as shipped. |
+| `Scenes/Baseline/<Name>/` | The baseline test scenes, one folder each. |
+| `Screenshots/baseline/` | Baseline stills (`<Scene>/<Shot>.png`) and `bench.json`. Godot ignores this folder (`.gdignore`). |
+| `Tools/` | Capture/benchmark, scene copy and scene build scripts. |
+
+## The test scenes
+
+| Scene | What it tests |
+| --- | --- |
+| `DesertCamp` | The pack's demo scene taken over whole: dense props, 18 point lights, grass scatter, haze. The heavy benchmark. |
+| `PropShowcase` | About a dozen hero props, each standing clear of the others on flat ground, in neutral light. The per-object scene (impostors, splats). |
+| `RuinsVista` | A ruined fort among rocks, dunes and clouds, with detail at every distance out to the horizon. Distance, LOD, silhouettes. |
+| `Grove` | Trees baked from EZ-Tree among cacti, grass and rocks. Alpha-cut foliage, thin geometry. |
+| `Blockout` | A rough untextured blockout of primitives: the case the experiments should make stylish on their own. |
+
+Each scene is **self-contained**: its folder holds the scene and everything local to it
+(its own WorldEnvironment and sun, baked meshes for Grove), and it references nothing
+else but the read-only asset library. There are no autoloads and no project settings it
+depends on. Each scene has:
+
+- still cameras named `Shot_*` - the captures are taken from these;
+- a `BenchPath` (Path3D > PathFollow3D > Camera3D) - the benchmark flythrough. Its
+  metadata `bench_seconds` gives its length, and `look_target` (if set) a world point the
+  camera keeps facing.
+
+Prefabs are instanced, not copied, so every object is still a `MeshInstance3D` inside a
+prefab instance: an experiment can walk `find_children("*", "MeshInstance3D", true,
+false)` at runtime, or make the instances local in its copy and rework them.
+
+## Starting an experiment on a copy
+
+```
+godot --headless --path . -s res://Tools/copy_scene.gd -- PropShowcase res://Scenes/Experiments/MyIdea/PropShowcase
+```
+
+copies the scene's folder, points its local paths at the copy and drops their uids, so
+the copy is independent of the original. Work on the copy, never on the baseline. If the
+change must reach an asset of the library, copy that asset into the scene's folder first.
+
+## Capturing and benchmarking
+
+Run windowed (`--headless` renders nothing). `godot` is the fork's editor binary,
+`E:/Source/Repos/godot-custom/godot-local-development/bin/godot.windows.editor.x86_64.console.exe`.
+
+```
+godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>] [--only A,B] [--bench] [--no-stills] [--size 1920x1080] [--settle 60] [--animate]
+```
+
+- Defaults: every scene under `res://Scenes/Baseline`, written to
+  `res://Screenshots/baseline`, at 1920x1080 whatever the window size.
+- Stills freeze TIME-driven shader motion (wind, cloud drift, animated tints) by zeroing
+  those uniforms in memory, so captures repeat (two runs differ by at most 1 in a few
+  pixels in a million); `--animate` leaves it running.
+- `--bench` runs each `BenchPath` with vsync off after a 2 s warm-up and writes
+  frame-time stats (avg/p50/p95/p99/max ms, 1% low fps, GPU ms, draw calls, primitives)
+  with the GPU and Godot version to `bench.json`.
+- For an experiment, give its scenes and its own output folder, for example
+  `--scenes res://Scenes/Experiments/MyIdea --out res://Screenshots/MyIdea --bench`.
+  Same scenes, same shots: the PNGs line up with the baseline's one for one.
+
+## Rebuilding the baseline scenes
+
+`Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
+
+```
+godot --headless --path . -s res://Tools/build_baseline_scenes.gd [-- Name ...]
+```
+
+Running it again **overwrites** the scenes, including edits made in the editor. The
+baseline screenshots have to be captured again after any change to a baseline scene.
