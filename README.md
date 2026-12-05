@@ -14,7 +14,11 @@ screenshots of the untouched scenes.
 | `Scenes/DemoScene.tscn` | The pack's own demo scene, as shipped. |
 | `Scenes/Baseline/<Name>/` | The baseline test scenes, one folder each. |
 | `Screenshots/baseline/` | Baseline stills (`<Scene>/<Shot>.png`) and `bench.json`. Godot ignores this folder (`.gdignore`). |
-| `Tools/` | Capture/benchmark, scene copy and scene build scripts. |
+| `Tools/` | Capture/benchmark, scene copy, post-process apply and scene build scripts. |
+| `PostFX/` | Shared plumbing of the full-screen post-process experiments. |
+| `Experiments/<Name>/` | An experiment's own code (effects, shaders). |
+| `Scenes/Experiments/<Name>/<Scene>/` | Copies of the baseline scenes with an experiment applied. |
+| `Screenshots/<experiment>/` | Its stills and `bench.json`, shot for shot with `baseline/`. |
 
 ## The test scenes
 
@@ -70,6 +74,30 @@ godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>
 - For an experiment, give its scenes and its own output folder, for example
   `--scenes res://Scenes/Experiments/MyIdea --out res://Screenshots/MyIdea --bench`.
   Same scenes, same shots: the PNGs line up with the baseline's one for one.
+
+## Post-process experiments
+
+A post-process is a `CompositorEffect` that extends `PostFXEffect`
+(`PostFX/postfx_effect.gd`): a compute shader run over the frame after the transparent
+pass, which can read depth, Forward+'s view-space normals (`needs_normal_roughness`) and a
+copy of the frame (`needs_color_copy`, for shaders that read neighbours while writing).
+A subclass gives its shader path and up to 12 float parameters, and its shader includes
+`res://PostFX/postfx_inc.glslinc` for the bindings and helpers. Godot has no hook after
+tonemapping, so the effect sees linear HDR colour, and glow and tonemapping come after it.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Cel/cel_effect.gd res://Scenes/Experiments/Cel [--only A,B] [--set name=value] [--force]
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/Cel --out res://Screenshots/cel --bench
+```
+
+copies every baseline scene and gives its WorldEnvironment a Compositor holding the
+effect, saved in the scene, where its parameters can be tuned in the editor. Run
+`godot --headless --path . --import` first after adding or changing a `.glsl` shader, so
+the capture runs the new one.
+
+| Experiment | Effect | Copies | Shots |
+| --- | --- | --- | --- |
+| Cel shading | `Experiments/Cel/cel_effect.gd` | `Scenes/Experiments/Cel/` | `Screenshots/cel/` |
 
 ## Rebuilding the baseline scenes
 

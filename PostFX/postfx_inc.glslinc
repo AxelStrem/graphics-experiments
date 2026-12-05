@@ -1,0 +1,53 @@
+// Common declarations of the PostFX compute shaders: the bindings and push constant that
+// res://PostFX/postfx_effect.gd fills. Include it after #version.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(rgba16f, set = 0, binding = 0) uniform restrict image2D color;
+layout(set = 0, binding = 1) uniform sampler2D depth_tex;
+layout(set = 0, binding = 2) uniform sampler2D normal_tex;
+
+// The start of the renderer's SceneData block (scene_data_inc.glsl): only the members
+// read here are declared, and they come first, so the std140 offsets match.
+layout(set = 0, binding = 3, std140) uniform SceneDataBlock {
+	mat4 projection_matrix;
+	mat4 inv_projection_matrix;
+} scene;
+
+layout(set = 0, binding = 4) uniform sampler2D color_copy;
+
+layout(push_constant, std430) uniform PushConstant {
+	vec2 raster_size;
+	float view;
+	float reserved;
+	vec4 p0;
+	vec4 p1;
+	vec4 p2;
+} pc;
+
+// Raw depth of 0 is the far plane: the sky.
+bool postfx_is_sky(float raw_depth) {
+	return raw_depth <= 0.0;
+}
+
+// Distance in front of the camera, in metres, of a pixel's raw depth.
+float postfx_linear_depth(ivec2 pixel, float raw_depth) {
+	vec2 uv = (vec2(pixel) + 0.5) / pc.raster_size;
+	vec4 p = scene.inv_projection_matrix * vec4(uv * 2.0 - 1.0, raw_depth, 1.0);
+	return -p.z / p.w;
+}
+
+float postfx_depth_at(ivec2 pixel) {
+	pixel = clamp(pixel, ivec2(0), ivec2(pc.raster_size) - 1);
+	return texelFetch(depth_tex, pixel, 0).r;
+}
+
+// View-space normal, from Forward+'s normal_roughness buffer.
+vec3 postfx_normal_at(ivec2 pixel) {
+	pixel = clamp(pixel, ivec2(0), ivec2(pc.raster_size) - 1);
+	return normalize(texelFetch(normal_tex, pixel, 0).xyz * 2.0 - 1.0);
+}
+
+float postfx_luma(vec3 c) {
+	return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}

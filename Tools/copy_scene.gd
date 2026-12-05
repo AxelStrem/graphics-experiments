@@ -35,7 +35,7 @@ func _init() -> void:
 		return
 	var src := _folder(args[0], true)
 	var dst := _folder(args[1], false)
-	var err := _copy(src, dst)
+	var err := copy_folder(src, dst)
 	if err == OK:
 		print("copy_scene: %s -> %s" % [src, dst])
 	quit(0 if err == OK else 1)
@@ -48,7 +48,8 @@ func _folder(arg: String, is_source: bool) -> String:
 	return path
 
 
-func _copy(src: String, dst: String) -> Error:
+## Also called by Tools/apply_postfx.gd, which preloads this script for it.
+static func copy_folder(src: String, dst: String) -> Error:
 	if not DirAccess.dir_exists_absolute(src):
 		printerr("copy_scene: no folder %s" % src)
 		return ERR_FILE_NOT_FOUND
@@ -84,7 +85,7 @@ func _copy(src: String, dst: String) -> Error:
 	return OK
 
 
-func _copy_text(file: String, out: String, src: String, dst: String, src_name: String, dst_name: String, is_main: bool) -> Error:
+static func _copy_text(file: String, out: String, src: String, dst: String, src_name: String, dst_name: String, is_main: bool) -> Error:
 	var text := FileAccess.get_file_as_string(file)
 	var lines := text.split("\n")
 	var uid_attr := RegEx.create_from_string(" uid=\"uid://[a-z0-9]+\"")
@@ -114,7 +115,7 @@ func _copy_text(file: String, out: String, src: String, dst: String, src_name: S
 	return OK
 
 
-func _files(dir: String) -> PackedStringArray:
+static func _files(dir: String) -> PackedStringArray:
 	var result: PackedStringArray = []
 	var d := DirAccess.open(dir)
 	for f in d.get_files():

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dppvvy4b3im0m"
+path="res://.godot/imported/cel.glsl-c2780781d9cfe87816083db0b418642e.res"
+
+[deps]
+
+source_file="res://Experiments/Cel/cel.glsl"
+dest_files=["res://.godot/imported/cel.glsl-c2780781d9cfe87816083db0b418642e.res"]
+
+[params]
+
