@@ -117,6 +117,21 @@ It is regenerated, not committed. The header of `render_dataset.gd` gives the fo
 each file holds, and how a pixel maps to its ray. The checker needs `opencv-python` and
 `numpy`.
 
+The second step trains one small MLP per mesh (PyTorch with CUDA, about 2 minutes a mesh
+on an RTX 3090) and exports its weights:
+
+```
+python Experiments/NeuralImpostor/train/train.py Experiments/NeuralImpostor/data [--only <mesh>]
+```
+
+For each mesh, `Experiments/NeuralImpostor/weights/<mesh>/` gets `weights.bin` (float RGBA
+texels), `net.json` (architecture, layer layout, object frame, validation metrics) and
+`ref_NNNN.png`, the network's own output for four held-out views, which the Godot shader
+must reproduce. These are committed. Previews of each mesh go to
+`data/_preview/<mesh>/`: `sheet.png` (ground truth beside prediction) and `orbit.png` (a
+full orbit over both poles). The header of `train.py` gives the input encoding and the
+weight layout.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
