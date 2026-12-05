@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://Meshes/EA04_Env_Tree_Trunk_01b.glb" id="1_t"]
+[ext_resource type="PackedScene" path="res://Meshes/EA04_Env_Stone_Gray_01a.glb" id="2_s"]
+
+[node name="EA04_Env_Trunk_and_Stone" type="Node3D"]
+
+[node name="EA04_Env_Tree_Trunk_01b" parent="." instance=ExtResource("1_t")]
+
+[node name="EA04_Env_Stone_Gray_01a" parent="." instance=ExtResource("2_s")]
+transform = Transform3D(-0.729503, -0.0142236, 0.683823, -0.00312586, 0.999842, 0.0174609, -0.683964, 0.0106469, -0.729433, 0.0678749, -0.462004, -0.514927)

@@ -1,0 +1,41 @@
+CONTENTS -- Raft on the Desert
+Maciej EmacEArt
+================================================================
+
+OBJECT SCENES (total: 116)
+  Prefabs/Animal/Bird (1)
+  Prefabs/Bld (9)
+  Prefabs/Env/Cloud (3)
+  Prefabs/Env (2)
+  Prefabs/Env/Ground (13)
+  Prefabs/Env/Plants (14)
+  Prefabs/Env/Rocks (8)
+  Prefabs/Env/Roots (6)
+  Prefabs/Env/Stone (10)
+  Prefabs/Env/Trunk (7)
+  Prefabs/Prop/Barrel (1)
+  Prefabs/Prop/Fireplace (1)
+  Prefabs/Prop/Flag (2)
+  Prefabs/Prop/Oar (1)
+  Prefabs/Prop/Pole (1)
+  Prefabs/Prop/Skull (1)
+  Prefabs/Prop/cauldron (1)
+  Prefabs/Prop/cover (1)
+  Prefabs/Wehicule/Raft (1)
+  Prefabs/Wehicule/bus (2)
+  Prefabs/Wooden/Desk (19)
+  Prefabs/Wooden (3)
+  Prefabs/Wooden/Floor (5)
+  Prefabs/Wooden/Pole (4)
+
+ASSETS
+  Textures:       5
+  Source FBX:     0
+  Meshes:         6
+  Materials:      11
+  Shaders:        2
+  Demo scenes:    1
+
+TOTAL FILES IN PACK: 385
+
+================================================================

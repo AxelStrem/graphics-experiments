@@ -1,0 +1,56 @@
+; Counterpart of the Unity material "EmacEArt_StylizedGrass_Mat 1" (dry grass).
+; The base texture is GRASS_DIFF_DRY.tga - the green blade texture remapped to a straw
+; ramp (average sRGB 155,136,100), darker than the sand and low in saturation without
+; going grey. Tinting the green texture with a coloured multiplier was tried first and
+; always skewed: the texture's green channel far outweighs its blue one, so the result
+; turned either olive or maroon. The dark/light variation between clumps comes from the
+; two tint layers below, not from the texture.
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://Shaders/EA_GrassWind.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://Textures/GRASS_DIFF_DRY.tga" id="2_diff"]
+[ext_resource type="Texture2D" path="res://Textures/GRASS_NMAP.tga" id="3_nmap"]
+
+[resource]
+resource_name = "EA_Grass_Desert"
+shader = ExtResource("1_shader")
+shader_parameter/albedo_texture = ExtResource("2_diff")
+shader_parameter/base_color = Color(1.14, 1.104, 1.032, 1)
+shader_parameter/alpha_cutoff = 0.254
+shader_parameter/normal_texture = ExtResource("3_nmap")
+shader_parameter/normal_strength = 0.74
+shader_parameter/smoothness = 0.0
+shader_parameter/metallic = 0.0
+shader_parameter/wind_strength = 0.23
+shader_parameter/wind_speed = 1.0
+shader_parameter/wind_frequency = 0.8
+shader_parameter/wind_direction_x = 0.15
+shader_parameter/wind_direction_z = 1.0
+shader_parameter/anchor_height = 1.0
+shader_parameter/gust_use_texture = false
+shader_parameter/gust_strength = 0.37
+shader_parameter/gust_scale = 0.125
+shader_parameter/gust_speed = 0.4
+shader_parameter/tint_color_small = Color(0.964, 0.918, 0.742, 1)
+shader_parameter/stripes_mode_small = false
+shader_parameter/tint_scale_small_blob = 0.93
+shader_parameter/tint_intensity_small_blob = 0.88
+shader_parameter/tint_width_small_blob = 0.929
+shader_parameter/tint_speed_small_blob = 0.9
+shader_parameter/tint_scale_small_stripes = 0.22
+shader_parameter/tint_intensity_small_stripes = 0.595
+shader_parameter/tint_width_small_stripes = 0.941
+shader_parameter/tint_speed_small_stripes = 1.378
+shader_parameter/tint_color_large = Color(0.627, 0.553, 0.427, 1)
+shader_parameter/stripes_mode_large = true
+shader_parameter/tint_scale_large_blob = 0.175
+shader_parameter/tint_intensity_large_blob = 0.655
+shader_parameter/tint_width_large_blob = 0.553
+shader_parameter/tint_speed_large_blob = 1.046
+shader_parameter/tint_scale_large_stripes = 0.16
+shader_parameter/tint_intensity_large_stripes = 0.68
+shader_parameter/tint_width_large_stripes = 0.62
+shader_parameter/tint_speed_large_stripes = 0.73
+shader_parameter/ambient_lift = 0.63
+shader_parameter/ambient_tint = Color(0.902, 0.864, 0.744, 1)
+shader_parameter/normal_up_bias = 0.75
