@@ -99,6 +99,24 @@ the capture runs the new one.
 | --- | --- | --- | --- |
 | Cel shading | `Experiments/Cel/cel_effect.gd` | `Scenes/Experiments/Cel/` | `Screenshots/cel/` |
 
+## Neural impostors
+
+Each mesh drawn as one camera-facing quad whose shader evaluates a small network trained
+on that mesh (in progress). Its code is in `Experiments/NeuralImpostor/`. The first step
+renders the training dataset: every unique mesh of a scene, seen from 512 directions over
+the whole sphere plus 32 held-out ones, as unshaded albedo with coverage (PNG), and
+object-space normal and depth (EXR). It runs windowed:
+
+```
+godot --path . -s res://Experiments/NeuralImpostor/tools/render_dataset.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn --under Props
+python Experiments/NeuralImpostor/tools/check_dataset.py Experiments/NeuralImpostor/data --sheet
+```
+
+The dataset goes to `Experiments/NeuralImpostor/data/<mesh>/`, which Godot and git ignore.
+It is regenerated, not committed. The header of `render_dataset.gd` gives the format: what
+each file holds, and how a pixel maps to its ray. The checker needs `opencv-python` and
+`numpy`.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
