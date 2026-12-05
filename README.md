@@ -132,6 +132,39 @@ must reproduce. These are committed. Previews of each mesh go to
 full orbit over both poles). The header of `train.py` gives the input encoding and the
 weight layout.
 
+The third step draws them. `NeuralImpostor` (`neural_impostor.gd`, a `MeshInstance3D`)
+takes a weights folder, and is given the transform of the mesh it stands in for. Its
+quad turns to face the camera, and its shader (`neural_impostor.gdshader`) runs the
+network on each pixel's ray. Godot then lights the predicted albedo, normal and depth:
+any light lights it, it receives shadows, and it casts them from the light's rays.
+`NeuralImpostor.weights_dir_for(mesh)` finds a mesh's folder.
+
+```
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/import_weights.gd
+godot --path . -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- [--only <mesh>] [--sheet <dir>]
+godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit [--prop <name>]
+godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench
+```
+
+- `import_weights` saves each folder's weights as `weights.res`, a float texture the
+  scenes reference. Run it again after training a mesh again.
+- `check_parity` renders every mesh unshaded from its four reference views and compares
+  the result with `ref_NNNN.png`. It should differ by at most a few levels in 255.
+- `impostor_test orbit` shows a PropShowcase prop beside its impostor in that scene's
+  light, from 36 cameras. `bench` gives the GPU time of the impostors. Both write to
+  `Screenshots/neural_impostor/`.
+
+The network is evaluated by straight-line code in `net_eval.gdshaderinc`, which
+`tools/gen_net_shader.py` generates for one architecture (64 wide, 3 hidden layers). To
+use another architecture, generate the code again and retrain every mesh with it.
+
+The impostors are expensive. Each one runs the network (about 12k multiply-adds) for every
+pixel inside its bounding sphere, and so do the depth prepass, each overlapping sphere and
+each shadow cascade. Early depth testing cannot skip any of this work, because the shader
+writes its own depth. On an RTX 3090 at 1920x1080, one impostor filling the screen costs
+about 10 ms. The 13 PropShowcase props cost 22-88 ms as impostors, against 1-2 ms as
+meshes (`shader_bench.json`).
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:

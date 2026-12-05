@@ -1,0 +1,182 @@
+@tool
+class_name NeuralImpostor
+extends MeshInstance3D
+## Draws one mesh as a camera-facing quad that evaluates the mesh's trained network
+## (neural_impostor.gdshader). Give it the mesh's weights folder,
+## res://Experiments/NeuralImpostor/weights/<mesh>/, and the same transform as the
+## MeshInstance3D it stands in for: the network's frame is the mesh's local space.
+##
+## The folder holds net.json and either weights.res (an ImageTexture,
+## tools/import_weights.gd writes it) or weights.bin (train.py's float texels), from which
+## the texture is built at load. Every impostor of one folder shares one material.
+
+const SHADER_PATH := "res://Experiments/NeuralImpostor/neural_impostor.gdshader"
+## The network evaluation the shader includes; its NET_ARCH line names the architecture.
+const NET_EVAL_PATH := "res://Experiments/NeuralImpostor/net_eval.gdshaderinc"
+const WEIGHTS_ROOT := "res://Experiments/NeuralImpostor/weights"
+const TEX_WIDTH := 256
+
+## The mesh's weights folder.
+@export_dir var weights_dir := "":
+	set(value):
+		weights_dir = value
+		if is_inside_tree():
+			rebuild()
+
+## Draw unshaded: the network's albedo as is, for the parity check against ref_NNNN.png.
+@export var unshaded := false:
+	set(value):
+		unshaded = value
+		if is_inside_tree():
+			rebuild()
+
+# Materials by "<folder>|<unshaded>", shared by every impostor of one mesh.
+static var _materials := {}
+static var _quad: QuadMesh
+static var _shaders := {}
+static var _arch := {}
+
+var net := {}
+
+
+func _ready() -> void:
+	rebuild()
+
+
+## Loads the folder's network and sets up the quad, material and culling box. Returns
+## false, with an error printed, if the folder cannot be used.
+func rebuild() -> bool:
+	if weights_dir == "":
+		return false
+	var key := "%s|%s" % [weights_dir, unshaded]
+	var mat: ShaderMaterial = _materials.get(key)
+	net = load_net(weights_dir)
+	if net.is_empty():
+		return false
+	if mat == null:
+		var tex := load_weights_texture(weights_dir, net)
+		if tex == null:
+			return false
+		mat = ShaderMaterial.new()
+		mat.shader = _shader(unshaded)
+		mat.set_shader_parameter("weights", tex)
+		mat.set_shader_parameter("center", _vec3(net.center))
+		mat.set_shader_parameter("radius", float(net.radius))
+		_materials[key] = mat
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(2.0, 2.0)
+	mesh = _quad
+	material_override = mat
+	# The quad is moved to face the camera in the shader, so culling needs the sphere.
+	var c := _vec3(net.center)
+	var r := float(net.radius)
+	custom_aabb = AABB(c - Vector3.ONE * r, Vector3.ONE * 2.0 * r)
+	return true
+
+
+## net.json of a weights folder, checked against the architecture the shader evaluates;
+## empty if it is missing or differs.
+static func load_net(dir: String) -> Dictionary:
+	var path := dir.path_join("net.json")
+	var text := FileAccess.get_file_as_string(path)
+	if text == "":
+		push_error("NeuralImpostor: no net.json in %s" % dir)
+		return {}
+	var data = JSON.parse_string(text)
+	if not data is Dictionary:
+		push_error("NeuralImpostor: %s does not parse" % path)
+		return {}
+	var arch := shader_arch()
+	for k in ["width", "layers", "freqs", "dir_freqs", "activation", "input_size"]:
+		# JSON numbers come back as floats; the NET_ARCH line's values are strings.
+		if str(data.get(k)).trim_suffix(".0") != arch.get(k, ""):
+			push_error("NeuralImpostor: %s has %s = %s, the shader evaluates %s (tools/gen_net_shader.py)" % [path, k, data.get(k), arch.get(k)])
+			return {}
+	# The shader reads each weight at a texel fixed when it was generated; check the
+	# export put them there.
+	var expected := _layout(arch)
+	var layout: Array = data.get("layout", [])
+	var ok := layout.size() == expected.size() and int(data.get("tex_width", 0)) == TEX_WIDTH
+	for l in expected.size():
+		ok = ok and l < layout.size() and int(layout[l].w_offset) == expected[l][0] and int(layout[l].b_offset) == expected[l][1]
+	if not ok:
+		push_error("NeuralImpostor: %s has a weight layout the shader does not read" % path)
+		return {}
+	return data
+
+
+## The architecture net_eval.gdshaderinc was generated for, from its NET_ARCH line:
+## width, layers, freqs, dir_freqs, activation, input_size, as strings.
+static func shader_arch() -> Dictionary:
+	if _arch.is_empty():
+		for line in FileAccess.get_file_as_string(NET_EVAL_PATH).split("\n"):
+			if line.begins_with("// NET_ARCH "):
+				for pair in line.trim_prefix("// NET_ARCH ").split(" ", false):
+					var kv := pair.split("=")
+					if kv.size() == 2:
+						_arch[kv[0]] = kv[1]
+	return _arch
+
+
+## The weights texture of a folder: weights.res if it is there, else built from weights.bin.
+static func load_weights_texture(dir: String, net_data: Dictionary) -> Texture2D:
+	var res_path := dir.path_join("weights.res")
+	if ResourceLoader.exists(res_path):
+		return load(res_path) as Texture2D
+	return texture_from_bin(dir, net_data)
+
+
+static func texture_from_bin(dir: String, net_data: Dictionary) -> ImageTexture:
+	var bin_path := dir.path_join("weights.bin")
+	var bytes := FileAccess.get_file_as_bytes(bin_path)
+	var w := int(net_data.tex_width)
+	var h := int(net_data.tex_height)
+	if bytes.size() != w * h * 16:
+		push_error("NeuralImpostor: %s holds %d bytes, net.json says %d x %d texels" % [bin_path, bytes.size(), w, h])
+		return null
+	# float32 little-endian RGBA, the byte order of FORMAT_RGBAF.
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBAF, bytes)
+	return ImageTexture.create_from_image(img)
+
+
+## The weights folder trained for a mesh, or "" if there is none. The dataset names each
+## mesh after its resource name (render_dataset.gd).
+static func weights_dir_for(m: Mesh, root := WEIGHTS_ROOT) -> String:
+	if m == null or m.resource_name == "":
+		return ""
+	var dir := root.path_join(m.resource_name.validate_filename().replace(" ", "_"))
+	return dir if FileAccess.file_exists(dir.path_join("net.json")) else ""
+
+
+static func _shader(plain: bool) -> Shader:
+	if not _shaders.has(plain):
+		var base := load(SHADER_PATH) as Shader
+		if plain:
+			var s := Shader.new()
+			s.code = base.code.replace("render_mode ", "render_mode unshaded, ")
+			_shaders[plain] = s
+		else:
+			_shaders[plain] = base
+	return _shaders[plain]
+
+
+# [w_offset, b_offset] of each layer in texels, as train.py packs them.
+static func _layout(arch: Dictionary) -> Array:
+	var sizes := [int(arch.input_size)]
+	for i in int(arch.layers):
+		sizes.append(int(arch.width))
+	sizes.append(8)
+	var result := []
+	var at := 0
+	for l in sizes.size() - 1:
+		var w := at
+		at += sizes[l] * sizes[l + 1] / 4
+		var b := at
+		at += (sizes[l + 1] + 3) / 4
+		result.append([w, b])
+	return result
+
+
+static func _vec3(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
