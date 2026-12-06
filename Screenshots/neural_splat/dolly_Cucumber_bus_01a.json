@@ -1,0 +1,1159 @@
+{
+	"fade_band": 0.25,
+	"fov": 75.0,
+	"frames": [
+		{
+			"distance": 56.7125854668972,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 0
+		},
+		{
+			"distance": 54.9092877344645,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 1,
+			"mesh_change": 0.0327141203703704,
+			"splat_change": 0.023912037037037
+		},
+		{
+			"distance": 53.1633297033525,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 2,
+			"mesh_change": 0.0377719907407407,
+			"splat_change": 0.0253993055555556
+		},
+		{
+			"distance": 51.4728881353413,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 3,
+			"mesh_change": 0.0398611111111111,
+			"splat_change": 0.0273958333333333
+		},
+		{
+			"distance": 49.8361977659628,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 4,
+			"mesh_change": 0.0390104166666667,
+			"splat_change": 0.0301678240740741
+		},
+		{
+			"distance": 48.2515494611014,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 5,
+			"mesh_change": 0.0364583333333333,
+			"splat_change": 0.0285763888888889
+		},
+		{
+			"distance": 46.7172884322093,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 6,
+			"mesh_change": 0.0444849537037037,
+			"splat_change": 0.0365740740740741
+		},
+		{
+			"distance": 45.2318125082739,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 7,
+			"mesh_change": 0.0436574074074074,
+			"splat_change": 0.0328472222222222
+		},
+		{
+			"distance": 43.79357046273,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 8,
+			"mesh_change": 0.0524363425925926,
+			"splat_change": 0.0359201388888889
+		},
+		{
+			"distance": 42.4010603935731,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 9,
+			"mesh_change": 0.0540046296296296,
+			"splat_change": 0.0330787037037037
+		},
+		{
+			"distance": 41.0528281549794,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 10,
+			"mesh_change": 0.0588657407407407,
+			"splat_change": 0.0443344907407407
+		},
+		{
+			"distance": 39.7474658387958,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 11,
+			"mesh_change": 0.0633043981481481,
+			"splat_change": 0.0460358796296296
+		},
+		{
+			"distance": 38.4836103043151,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 12,
+			"mesh_change": 0.0605324074074074,
+			"splat_change": 0.0448611111111111
+		},
+		{
+			"distance": 37.2599417547989,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 13,
+			"mesh_change": 0.0634664351851852,
+			"splat_change": 0.0449363425925926
+		},
+		{
+			"distance": 36.0751823592636,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 14,
+			"mesh_change": 0.0634085648148148,
+			"splat_change": 0.04953125
+		},
+		{
+			"distance": 34.9280949180901,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 15,
+			"mesh_change": 0.0735590277777778,
+			"splat_change": 0.0509722222222222
+		},
+		{
+			"distance": 33.8174815710623,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 16,
+			"mesh_change": 0.0974768518518519,
+			"splat_change": 0.0553877314814815
+		},
+		{
+			"distance": 32.7421825464873,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 17,
+			"mesh_change": 0.072181712962963,
+			"splat_change": 0.0553530092592593
+		},
+		{
+			"distance": 31.7010749500889,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 18,
+			"mesh_change": 0.0805324074074074,
+			"splat_change": 0.0627835648148148
+		},
+		{
+			"distance": 30.693071592412,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 19,
+			"mesh_change": 0.0902430555555556,
+			"splat_change": 0.0668113425925926
+		},
+		{
+			"distance": 29.7171198535109,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 20,
+			"mesh_change": 0.110491898148148,
+			"splat_change": 0.0700462962962963
+		},
+		{
+			"distance": 28.7722005837388,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 21,
+			"mesh_change": 0.101203703703704,
+			"splat_change": 0.0776273148148148
+		},
+		{
+			"distance": 27.8573270394875,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 22,
+			"mesh_change": 0.121238425925926,
+			"splat_change": 0.0793344907407407
+		},
+		{
+			"distance": 26.9715438527685,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 23,
+			"mesh_change": 0.117991898148148,
+			"splat_change": 0.0903125
+		},
+		{
+			"distance": 26.113926033558,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 24,
+			"mesh_change": 0.119259259259259,
+			"splat_change": 0.0925405092592593
+		},
+		{
+			"distance": 25.2835780038651,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 25,
+			"mesh_change": 0.154936342592593,
+			"splat_change": 0.10103587962963
+		},
+		{
+			"distance": 24.4796326625128,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 26,
+			"mesh_change": 0.14787037037037,
+			"splat_change": 0.106122685185185
+		},
+		{
+			"distance": 23.7012504796574,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 27,
+			"mesh_change": 0.171840277777778,
+			"splat_change": 0.119583333333333
+		},
+		{
+			"distance": 22.9476186200989,
+			"drawn_per_level": [
+				1,
+				0,
+				0
+			],
+			"fading": false,
+			"frame": 28,
+			"mesh_change": 0.154195601851852,
+			"splat_change": 0.112708333333333
+		},
+		{
+			"distance": 22.2179500944679,
+			"drawn_per_level": [
+				1,
+				4,
+				0
+			],
+			"fading": true,
+			"frame": 29,
+			"mesh_change": 0.190034722222222,
+			"splat_change": 0.145538194444444
+		},
+		{
+			"distance": 21.511482937402,
+			"drawn_per_level": [
+				1,
+				4,
+				0
+			],
+			"fading": true,
+			"frame": 30,
+			"mesh_change": 0.212268518518519,
+			"splat_change": 0.143831018518519
+		},
+		{
+			"distance": 20.8274794118543,
+			"drawn_per_level": [
+				1,
+				4,
+				0
+			],
+			"fading": true,
+			"frame": 31,
+			"mesh_change": 0.220260416666667,
+			"splat_change": 0.169039351851852
+		},
+		{
+			"distance": 20.1652252387024,
+			"drawn_per_level": [
+				1,
+				4,
+				0
+			],
+			"fading": true,
+			"frame": 32,
+			"mesh_change": 0.220978009259259,
+			"splat_change": 0.171498842592593
+		},
+		{
+			"distance": 19.5240288508535,
+			"drawn_per_level": [
+				1,
+				4,
+				0
+			],
+			"fading": true,
+			"frame": 33,
+			"mesh_change": 0.234890046296296,
+			"splat_change": 0.1890625
+		},
+		{
+			"distance": 18.9032206710669,
+			"drawn_per_level": [
+				1,
+				4,
+				0
+			],
+			"fading": true,
+			"frame": 34,
+			"mesh_change": 0.272418981481481,
+			"splat_change": 0.210972222222222
+		},
+		{
+			"distance": 18.3021524127399,
+			"drawn_per_level": [
+				1,
+				4,
+				4
+			],
+			"fading": true,
+			"frame": 35,
+			"mesh_change": 0.282505787037037,
+			"splat_change": 0.225549768518519
+		},
+		{
+			"distance": 17.7201964029262,
+			"drawn_per_level": [
+				0,
+				4,
+				4
+			],
+			"fading": true,
+			"frame": 36,
+			"mesh_change": 0.294091435185185,
+			"splat_change": 0.248993055555556
+		},
+		{
+			"distance": 17.1567449268811,
+			"drawn_per_level": [
+				0,
+				4,
+				12
+			],
+			"fading": true,
+			"frame": 37,
+			"mesh_change": 0.324583333333333,
+			"splat_change": 0.258732638888889
+		},
+		{
+			"distance": 16.6112095934473,
+			"drawn_per_level": [
+				0,
+				4,
+				12
+			],
+			"fading": true,
+			"frame": 38,
+			"mesh_change": 0.34240162037037,
+			"splat_change": 0.286053240740741
+		},
+		{
+			"distance": 16.083020720621,
+			"drawn_per_level": [
+				0,
+				4,
+				12
+			],
+			"fading": true,
+			"frame": 39,
+			"mesh_change": 0.375353009259259,
+			"splat_change": 0.289618055555556
+		},
+		{
+			"distance": 15.5716267406535,
+			"drawn_per_level": [
+				0,
+				4,
+				16
+			],
+			"fading": true,
+			"frame": 40,
+			"mesh_change": 0.389108796296296,
+			"splat_change": 0.352216435185185
+		},
+		{
+			"distance": 15.0764936240704,
+			"drawn_per_level": [
+				0,
+				4,
+				16
+			],
+			"fading": true,
+			"frame": 41,
+			"mesh_change": 0.424189814814815,
+			"splat_change": 0.368721064814815
+		},
+		{
+			"distance": 14.5971043220046,
+			"drawn_per_level": [
+				0,
+				3,
+				16
+			],
+			"fading": true,
+			"frame": 42,
+			"mesh_change": 0.469704861111111,
+			"splat_change": 0.39650462962963
+		},
+		{
+			"distance": 14.1329582262615,
+			"drawn_per_level": [
+				0,
+				2,
+				16
+			],
+			"fading": true,
+			"frame": 43,
+			"mesh_change": 0.517199074074074,
+			"splat_change": 0.474947916666667
+		},
+		{
+			"distance": 13.683570646553,
+			"drawn_per_level": [
+				0,
+				1,
+				16
+			],
+			"fading": true,
+			"frame": 44,
+			"mesh_change": 0.520474537037037,
+			"splat_change": 0.451701388888889
+		},
+		{
+			"distance": 13.2484723043532,
+			"drawn_per_level": [
+				0,
+				1,
+				16
+			],
+			"fading": true,
+			"frame": 45,
+			"mesh_change": 0.578171296296296,
+			"splat_change": 0.506493055555556
+		},
+		{
+			"distance": 12.827208842849,
+			"drawn_per_level": [
+				0,
+				1,
+				16
+			],
+			"fading": true,
+			"frame": 46,
+			"mesh_change": 0.635954861111111,
+			"splat_change": 0.559010416666667
+		},
+		{
+			"distance": 12.4193403524721,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 47,
+			"mesh_change": 0.657158564814815,
+			"splat_change": 0.581793981481482
+		},
+		{
+			"distance": 12.0244409115183,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 48,
+			"mesh_change": 0.683825231481481,
+			"splat_change": 0.626510416666667
+		},
+		{
+			"distance": 11.6420981413731,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 49,
+			"mesh_change": 0.755578703703704,
+			"splat_change": 0.653744212962963
+		},
+		{
+			"distance": 11.2719127758804,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 50,
+			"mesh_change": 0.827337962962963,
+			"splat_change": 0.715405092592593
+		},
+		{
+			"distance": 10.9134982444042,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 51,
+			"mesh_change": 0.874756944444444,
+			"splat_change": 0.790127314814815
+		},
+		{
+			"distance": 10.5664802681469,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 52,
+			"mesh_change": 0.937291666666667,
+			"splat_change": 0.829820601851852
+		},
+		{
+			"distance": 10.2304964693044,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 53,
+			"mesh_change": 1.00766203703704,
+			"splat_change": 0.89884837962963
+		},
+		{
+			"distance": 9.90519599264874,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 54,
+			"mesh_change": 1.06861689814815,
+			"splat_change": 0.957094907407407
+		},
+		{
+			"distance": 9.59023913914272,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 55,
+			"mesh_change": 1.14625,
+			"splat_change": 1.02900462962963
+		},
+		{
+			"distance": 9.28529701120538,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 56,
+			"mesh_change": 1.24972800925926,
+			"splat_change": 1.12648148148148
+		},
+		{
+			"distance": 8.99005116925652,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 57,
+			"mesh_change": 1.32701967592593,
+			"splat_change": 1.18044560185185
+		},
+		{
+			"distance": 8.70419329918221,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 58,
+			"mesh_change": 1.43818287037037,
+			"splat_change": 1.2981712962963
+		},
+		{
+			"distance": 8.42742489037402,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 59,
+			"mesh_change": 1.53872106481481,
+			"splat_change": 1.40498842592593
+		},
+		{
+			"distance": 8.15945692400562,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 60,
+			"mesh_change": 1.68069444444444,
+			"splat_change": 1.48337384259259
+		},
+		{
+			"distance": 7.90000957122128,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 61,
+			"mesh_change": 1.79949074074074,
+			"splat_change": 1.59522569444444
+		},
+		{
+			"distance": 7.64881190092118,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 62,
+			"mesh_change": 1.93689236111111,
+			"splat_change": 1.73186342592593
+		},
+		{
+			"distance": 7.40560159683821,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 63,
+			"mesh_change": 2.12694444444444,
+			"splat_change": 1.86247106481481
+		},
+		{
+			"distance": 7.17012468361101,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 64,
+			"mesh_change": 2.25727430555556,
+			"splat_change": 2.01774884259259
+		},
+		{
+			"distance": 6.94213526156707,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 65,
+			"mesh_change": 2.45179398148148,
+			"splat_change": 2.1397337962963
+		},
+		{
+			"distance": 6.72139524993892,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 66,
+			"mesh_change": 2.65969907407407,
+			"splat_change": 2.34166666666667
+		},
+		{
+			"distance": 6.5076741382454,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 67,
+			"mesh_change": 2.85287037037037,
+			"splat_change": 2.49721064814815
+		},
+		{
+			"distance": 6.30074874557822,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 68,
+			"mesh_change": 3.07455439814815,
+			"splat_change": 2.70626736111111
+		},
+		{
+			"distance": 6.10040298754252,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 69,
+			"mesh_change": 3.27777199074074,
+			"splat_change": 2.91152777777778
+		},
+		{
+			"distance": 5.90642765060814,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 70,
+			"mesh_change": 3.56594328703704,
+			"splat_change": 3.18458333333333
+		},
+		{
+			"distance": 5.71862017363574,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 71,
+			"mesh_change": 3.92774305555556,
+			"splat_change": 3.41991319444444
+		},
+		{
+			"distance": 5.53678443634987,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 72,
+			"mesh_change": 4.21445601851852,
+			"splat_change": 3.72065972222222
+		},
+		{
+			"distance": 5.36073055453793,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 73,
+			"mesh_change": 4.54649884259259,
+			"splat_change": 4.0089525462963
+		},
+		{
+			"distance": 5.19027468176127,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 74,
+			"mesh_change": 4.83860532407407,
+			"splat_change": 4.35392939814815
+		},
+		{
+			"distance": 5.02523881737123,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 75,
+			"mesh_change": 5.18219907407407,
+			"splat_change": 4.62515625
+		},
+		{
+			"distance": 4.86545062062982,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 76,
+			"mesh_change": 5.5521875,
+			"splat_change": 4.97994791666667
+		},
+		{
+			"distance": 4.71074323074074,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 77,
+			"mesh_change": 5.94027777777778,
+			"splat_change": 5.24376157407407
+		},
+		{
+			"distance": 4.56095509260294,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 78,
+			"mesh_change": 6.09739583333333,
+			"splat_change": 5.39243055555556
+		},
+		{
+			"distance": 4.41592978810471,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 79,
+			"mesh_change": 6.36359953703704,
+			"splat_change": 5.575
+		},
+		{
+			"distance": 4.27551587278217,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 80,
+			"mesh_change": 6.69441550925926,
+			"splat_change": 5.86532986111111
+		},
+		{
+			"distance": 4.13956671767147,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 81,
+			"mesh_change": 7.09769675925926,
+			"splat_change": 6.22946759259259
+		},
+		{
+			"distance": 4.00794035618971,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 82,
+			"mesh_change": 7.53435763888889,
+			"splat_change": 6.5909375
+		},
+		{
+			"distance": 3.88049933588459,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 83,
+			"mesh_change": 7.91527777777778,
+			"splat_change": 6.93001736111111
+		},
+		{
+			"distance": 3.75711057489799,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 84,
+			"mesh_change": 8.2935474537037,
+			"splat_change": 7.32818865740741
+		},
+		{
+			"distance": 3.63764522299356,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 85,
+			"mesh_change": 8.70325231481482,
+			"splat_change": 7.62995949074074
+		},
+		{
+			"distance": 3.52197852700334,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 86,
+			"mesh_change": 8.8978125,
+			"splat_change": 7.75898148148148
+		},
+		{
+			"distance": 3.40998970055266,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 87,
+			"mesh_change": 9.09263888888889,
+			"splat_change": 7.94942708333333
+		},
+		{
+			"distance": 3.3015617979275,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 88,
+			"mesh_change": 9.37960069444444,
+			"splat_change": 8.18721643518519
+		},
+		{
+			"distance": 3.19658159195251,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 89,
+			"mesh_change": 9.55466435185185,
+			"splat_change": 8.11884837962963
+		},
+		{
+			"distance": 3.0949394557521,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 90,
+			"mesh_change": 9.39009259259259,
+			"splat_change": 8.26348958333333
+		},
+		{
+			"distance": 2.99652924827122,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 91,
+			"mesh_change": 9.59116898148148,
+			"splat_change": 8.50013888888889
+		},
+		{
+			"distance": 2.9012482034363,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 92,
+			"mesh_change": 10.1381481481481,
+			"splat_change": 9.37659143518519
+		},
+		{
+			"distance": 2.80899682284045,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 93,
+			"mesh_change": 12.0761747685185,
+			"splat_change": 12.5437847222222
+		},
+		{
+			"distance": 2.71967877184107,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 94,
+			"mesh_change": 17.0125520833333,
+			"splat_change": 13.5839409722222
+		},
+		{
+			"distance": 2.63320077896118,
+			"drawn_per_level": [
+				0,
+				0,
+				16
+			],
+			"fading": false,
+			"frame": 95,
+			"mesh_change": 18.0601041666667,
+			"splat_change": 13.3743460648148
+		}
+	],
+	"prop": "Cucumber_bus_01a",
+	"size": "1920x1080",
+	"split_px": 216.0
+}

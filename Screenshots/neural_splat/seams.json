@@ -1,0 +1,157 @@
+{
+	"note": "cracks: share of the mesh's mask, shrunk by 2 px, that the splats leave empty; extra: pixels the splats cover outside the mesh's mask, as a share of the mask",
+	"props": {
+		"Cucumber_bus_01a": {
+			"L0 bias 0.0": {
+				"cracks": 0.00834,
+				"extra": 0.04205
+			},
+			"L0 bias 1.0": {
+				"cracks": 0.00834,
+				"extra": 0.04205
+			},
+			"L0 bias 2.0": {
+				"cracks": 0.00834,
+				"extra": 0.04205
+			},
+			"L0 bias 4.0": {
+				"cracks": 0.00834,
+				"extra": 0.04205
+			},
+			"L1 bias 0.0": {
+				"cracks": 0.00508,
+				"extra": 0.0376
+			},
+			"L1 bias 1.0": {
+				"cracks": 0.00169,
+				"extra": 0.05928
+			},
+			"L1 bias 2.0": {
+				"cracks": 0.0002,
+				"extra": 0.08333
+			},
+			"L1 bias 4.0": {
+				"cracks": 0.0,
+				"extra": 0.11865
+			},
+			"L2 bias 0.0": {
+				"cracks": 0.00311,
+				"extra": 0.02033
+			},
+			"L2 bias 1.0": {
+				"cracks": 0.00064,
+				"extra": 0.02938
+			},
+			"L2 bias 2.0": {
+				"cracks": 0.00015,
+				"extra": 0.03886
+			},
+			"L2 bias 4.0": {
+				"cracks": 0.0,
+				"extra": 0.05822
+			}
+		},
+		"EA04_Prop_Barrel_01a": {
+			"L0 bias 0.0": {
+				"cracks": 0.01104,
+				"extra": 0.12395
+			},
+			"L0 bias 1.0": {
+				"cracks": 0.01104,
+				"extra": 0.12395
+			},
+			"L0 bias 2.0": {
+				"cracks": 0.01104,
+				"extra": 0.12395
+			},
+			"L0 bias 4.0": {
+				"cracks": 0.01104,
+				"extra": 0.12395
+			},
+			"L1 bias 0.0": {
+				"cracks": 0.00396,
+				"extra": 0.06418
+			},
+			"L1 bias 1.0": {
+				"cracks": 0.00066,
+				"extra": 0.09481
+			},
+			"L1 bias 2.0": {
+				"cracks": 0.00011,
+				"extra": 0.12691
+			},
+			"L1 bias 4.0": {
+				"cracks": 0.0,
+				"extra": 0.19574
+			},
+			"L2 bias 0.0": {
+				"cracks": 0.0075,
+				"extra": 0.02939
+			},
+			"L2 bias 1.0": {
+				"cracks": 0.00203,
+				"extra": 0.04315
+			},
+			"L2 bias 2.0": {
+				"cracks": 0.0002,
+				"extra": 0.05726
+			},
+			"L2 bias 4.0": {
+				"cracks": 0.0,
+				"extra": 0.08474
+			}
+		},
+		"EA04_Prop_washing_Comp": {
+			"L0 bias 0.0": {
+				"cracks": 0.00978,
+				"extra": 0.31536
+			},
+			"L0 bias 1.0": {
+				"cracks": 0.00978,
+				"extra": 0.31536
+			},
+			"L0 bias 2.0": {
+				"cracks": 0.00978,
+				"extra": 0.31536
+			},
+			"L0 bias 4.0": {
+				"cracks": 0.00978,
+				"extra": 0.31536
+			},
+			"L1 bias 0.0": {
+				"cracks": 0.00042,
+				"extra": 0.05593
+			},
+			"L1 bias 1.0": {
+				"cracks": 0.00006,
+				"extra": 0.07876
+			},
+			"L1 bias 2.0": {
+				"cracks": 0.0,
+				"extra": 0.10177
+			},
+			"L1 bias 4.0": {
+				"cracks": 0.0,
+				"extra": 0.14953
+			},
+			"L2 bias 0.0": {
+				"cracks": 0.0005,
+				"extra": 0.02864
+			},
+			"L2 bias 1.0": {
+				"cracks": 0.00008,
+				"extra": 0.04208
+			},
+			"L2 bias 2.0": {
+				"cracks": 0.0,
+				"extra": 0.05583
+			},
+			"L2 bias 4.0": {
+				"cracks": 0.0,
+				"extra": 0.08454
+			}
+		}
+	},
+	"shrink_px": 2,
+	"size": "640x360"
+}

@@ -648,6 +648,98 @@ python Experiments/NeuralSplat/tools/check_tree.py [--only <mesh>] [--sheet]
 - Within a leaf's splat, only about a third of the covered rays (14-72%) hit its own
   part. The rest hit neighbouring parts, so they are trained as empty.
 
+The third step trains a network for every node, all the nodes of a mesh at once (PyTorch
+with CUDA, about 5 minutes a mesh on the RTX 3090, half of it reading the views):
+
+```
+python Experiments/NeuralSplat/train/train_splats.py [--only <mesh>]
+python Experiments/NeuralImpostor/tools/gen_net_shader.py --row-base --out Experiments/NeuralSplat/net_eval_rows.gdshaderinc
+```
+
+- Each node's network is the impostor's (56 inputs, 3 x 64 ReLU, 8 outputs), with its
+  encoding, loss and weight layout imported from the impostor's `train.py`. It sees the
+  ray in the node's whitened frame, where the splat is the unit sphere, and learns only
+  the rays that cross its splat. A ray whose first hit lies in another node's part is
+  trained as empty.
+- The nets of a mesh form one batched MLP. Each step takes 4096 rays from every node
+  (`--batch`), half of them from its own hits. 15000 steps.
+- It writes into the mesh's weights folder, next to `tree.json`:
+  - `weights.bin`, one float RGBA texture, 256 texels a row, holding every node's
+    network. Each node starts on a new row, 13 rows a node.
+  - `tree.json`, with each node's `row`, its held-out metrics and its reference views
+    added, plus `net` (the architecture and layout) and `levels_val`.
+  - `ref_NN_VVVV.png`: node NN's output on two of its held-out views, for checking the
+    Godot shader against.
+- Running `build_tree.py` again rewrites `tree.json` and drops all of this, so train
+  again after it.
+- `levels.png` in `Experiments/NeuralSplat/data/_preview/<mesh>/` puts the levels side
+  by side. Each row is a held-out view: three of the whole mesh, then three close-ups
+  framed on deepest-level nodes. The columns are the ground truth, the impostor's single
+  network, and the mesh drawn from each level's splats (nearest hit wins), albedo then
+  normals. The log prints the same comparison as numbers.
+- `net_eval_rows.gdshaderinc` is the impostor's `net_eval`, with one more argument,
+  `int row_base`, added to every weight fetch's row. One shader can then read any
+  node's network from the mesh's one texture.
+
+The fourth step draws them. `NeuralSplat` (`neural_splat.gd`, a `Node3D`) takes a mesh's
+weights folder, and is given the transform of the mesh it stands in for. It makes one quad
+per tree node. Its shader (`neural_splat.gdshader`) puts each quad over its splat's
+silhouette and runs that node's network on each pixel's ray. Godot then lights the
+predicted albedo, normal and depth, as it does for the impostor.
+`NeuralSplat.weights_dir_for(mesh)` finds a mesh's folder.
+
+```
+godot --headless --path . -s res://Experiments/NeuralSplat/tools/import_weights.gd
+godot --path . -s res://Experiments/NeuralSplat/tools/check_parity.gd -- [--only <mesh>] [--sheet]
+godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- orbit|dolly|bench|seams [--prop <name>[,<name>...]]
+```
+
+- **The cut.** Every frame, from the root down, a node gives way to its children while
+  its splat's projected diameter exceeds `split_px` (216 px, a fifth of a 1080 px view).
+  Over the band above it (`fade_band`, 25% of `split_px`), the node and its children
+  are both drawn, cross-faded by a screen-space dither. Each pixel draws one level or
+  the other, with no blending and no sorting. The shadow pass uses the camera's cut.
+  `force_level` draws one level everywhere, and `debug_level` tints each splat by its
+  level and outlines it.
+- **Godot's `visibility_range` fade is not used.** It is set by distance, the same for
+  every camera and resolution. Its fade also goes through the instance's transparency,
+  which moves the splat into the alpha-blended pass.
+- **Per node, instance uniforms:** the whitening matrix, the node's texture row and its
+  dither range. One material per mesh serves every node and every instance.
+- **The quad is exact.** In the whitened frame, the eye's tangent cone touches the unit
+  sphere along a circle. The parallelogram around that circle, mapped back to the
+  mesh's space, projects onto the silhouette. When the camera is inside a splat, or
+  nearly so, the quad covers the whole view instead.
+- **Cracks.** Along the border between sibling splats, both networks often say "empty".
+  That leaves cracks: 0.3-0.75% of the mesh's inside at level 2. Below the root, the
+  shader counts a pixel as covered when the alpha logit exceeds -`coverage_bias`
+  (default 2), not 0. That closes nearly all of them (0.02% left). The cost is a
+  silhouette 2-3% wider at level 2 and 4-6% at level 1 (`splat_test seams`,
+  `seams.json`).
+- `import_weights` saves each folder's `weights.bin` as `weights.res`.
+- `check_parity` renders every node alone, unshaded, from its two reference views,
+  with `coverage_bias` 0. It should differ from `ref_NN_VVVV.png` by at most a few
+  levels in 255. All 1092 views of the 13 props differ by 1 at most.
+- `splat_test` writes to `Screenshots/neural_splat/`. Its modes:
+  - `orbit` shows a prop beside its splats.
+  - `dolly` moves the camera from far away to the prop's surface, and logs the cut and
+    the change from frame to frame of the splats and of the mesh. A pop would show as
+    a change well above the mesh's where the cut changes; none does.
+  - `bench` times one prop at full screen with each level forced, the automatic cut
+    and the impostor.
+  - `seams` measures the cracks.
+
+At full screen on the RTX 3090 (`splat_bench.json`), a whole prop drawn as its root
+splat costs about what its impostor does. The barrel takes 7.9 ms against 8.8 ms, and
+the bus 11.6 ms against 12.4 ms. The washing station is the exception: 20.8 ms against
+14.4 ms, since its root ellipsoid is mostly empty and the impostor skips empty rays.
+Fully refined, the 16 leaves cost about twice as much on the solid props (15.5 ms,
+25.6 ms). Their ellipsoids overlap, and every one runs its network on each pixel it
+covers. On the sparse washing station they cost less (11.7 ms). By the training's own
+figures (`levels_val`), level 2 is closer to the mesh than the impostor: on the barrel,
+coverage IoU 0.95 against 0.87, and albedo PSNR 24.5 against 19.8 dB. Up close, surface
+detail still melts, since each leaf's network is trained on 192 px views.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
