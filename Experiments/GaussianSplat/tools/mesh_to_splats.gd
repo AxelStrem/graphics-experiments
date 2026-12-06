@@ -28,7 +28,9 @@ extends SceneTree
 ## Gaussian lying in the triangle's plane, sized to the sample spacing. Its colour is the
 ## albedo at the sample's UV (nearest texel) times the material's albedo colour, and the
 ## vertex colour where the material uses it. Samples a material's alpha scissor would cut
-## are dropped. Materials that are not a BaseMaterial3D give a mid grey, and are listed.
+## are dropped. A ShaderMaterial is read the same way from its albedo texture, colour and
+## alpha scissor uniforms (the EZ-Tree leaf shader's albedo_texture, tint, alpha_scissor).
+## Other materials give a mid grey, and are listed.
 ##
 ## The splats are unlit, so lighting is baked into the colour unless --flat: the scene's
 ## first DirectionalLight3D as N.L with the WorldEnvironment's ambient colour, in linear
@@ -335,6 +337,8 @@ func _material_info(m: Material) -> Dictionary:
 	if m == null:
 		return info
 	info.name = m.resource_name if m.resource_name != "" else m.resource_path.get_file()
+	if m is ShaderMaterial and _shader_material_info(m as ShaderMaterial, info):
+		return info
 	if not m is BaseMaterial3D:
 		_unknown_materials[info.name] = true
 		return info
@@ -347,6 +351,59 @@ func _material_info(m: Material) -> Dictionary:
 	if bm.albedo_texture != null:
 		info.image = _image_of(bm.albedo_texture)
 	return info
+
+
+## Fills info from a ShaderMaterial whose shader has albedo-like uniforms: a texture
+## (albedo_texture or texture_albedo), a colour (tint or albedo) and an alpha scissor
+## threshold (alpha_scissor or alpha_scissor_threshold) - the EZ-Tree leaf shader has the
+## first of each, a converted StandardMaterial3D the second. Returns false when the shader
+## has none of them, so the material is drawn grey and listed.
+func _shader_material_info(sm: ShaderMaterial, info: Dictionary) -> bool:
+	if sm.shader == null:
+		return false
+	var uniforms := {}
+	for u in sm.shader.get_shader_uniform_list():
+		uniforms[u.name] = true
+	var tex_name := _first_of(uniforms, ["albedo_texture", "texture_albedo"])
+	var color_name := _first_of(uniforms, ["tint", "albedo"])
+	var scissor_name := _first_of(uniforms, ["alpha_scissor", "alpha_scissor_threshold"])
+	if tex_name == "" and color_name == "" and scissor_name == "":
+		return false
+	# A parameter never set on the material reads null; the shader then uses its own
+	# default, which RenderingServer knows.
+	var rid := sm.shader.get_rid()
+	if color_name != "":
+		var c = _shader_param(sm, rid, color_name)
+		if c is Color:
+			# A source_color uniform holds sRGB, as BaseMaterial3D's albedo_color does.
+			info.color = c.srgb_to_linear()
+			info.color.a = c.a
+		else:
+			info.color = Color(1, 1, 1, 1)
+	else:
+		info.color = Color(1, 1, 1, 1)
+	if scissor_name != "":
+		var s = _shader_param(sm, rid, scissor_name)
+		info.scissor = float(s) if s != null else 0.5
+	if tex_name != "":
+		var t = _shader_param(sm, rid, tex_name)
+		if t is Texture2D:
+			info.image = _image_of(t)
+	return true
+
+
+func _first_of(uniforms: Dictionary, names: Array) -> String:
+	for n in names:
+		if uniforms.has(n):
+			return n
+	return ""
+
+
+func _shader_param(sm: ShaderMaterial, rid: RID, name: String) -> Variant:
+	var v = sm.get_shader_parameter(name)
+	if v == null:
+		v = RenderingServer.shader_get_parameter_default(rid, name)
+	return v
 
 
 func _image_of(tex: Texture2D) -> Image:

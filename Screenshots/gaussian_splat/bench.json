@@ -1,5 +1,5 @@
 {
-  "captured": "2026-12-06T01:12:24Z",
+  "captured": "2026-12-06T06:47:57Z",
   "godot": "4.8-dev (custom_build)",
   "adapter": "NVIDIA GeForce RTX 3090",
   "adapter_vendor": "NVIDIA",
@@ -21,6 +21,20 @@
       "max_ms": 23.7150001525879,
       "low_1pct_fps": 84.4943180682295,
       "avg_gpu_ms": 4.15510858014939,
+      "avg_draw_calls": 1,
+      "avg_primitives": 2
+    },
+    "Grove": {
+      "seconds": 25.0,
+      "frames": 7968,
+      "avg_fps": 318.707583055594,
+      "avg_ms": 3.13767244071367,
+      "p50_ms": 2.84100008010864,
+      "p95_ms": 4.92000007629395,
+      "p99_ms": 5.625,
+      "max_ms": 7.01900005340576,
+      "low_1pct_fps": 167.67412675362,
+      "avg_gpu_ms": 2.68145619962649,
       "avg_draw_calls": 1,
       "avg_primitives": 2
     }
