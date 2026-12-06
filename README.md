@@ -11,6 +11,7 @@ screenshots of the untouched scenes.
 | --- | --- |
 | `Prefabs/ Meshes/ Materials/ Textures/ Shaders/` | The "Raft on the Desert" low-poly pack (EmacEArt, see `Documentation/`). **Read-only**: shared by every scene. |
 | `addons/EZ-Tree-Godot-Port/` | Procedural tree generator, third-party (MIT). Patched locally: the patches are listed under "Local patches" in its `README.md`. Otherwise read-only. |
+| `addons/gdgs/` | GDGS, a Gaussian splat renderer, third-party (MIT), vendored unchanged; see its `README.md`. Read-only. |
 | `Scenes/DemoScene.tscn` | The pack's own demo scene, as shipped. |
 | `Scenes/Baseline/<Name>/` | The baseline test scenes, one folder each. |
 | `Screenshots/baseline/` | Baseline stills (`<Scene>/<Shot>.png`) and `bench.json`. Godot ignores this folder (`.gdignore`). |
@@ -191,6 +192,54 @@ godot --headless --path . -s res://Experiments/NeuralImpostor/tools/import_weigh
 godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- --only PropShowcase --force
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostor --out res://Screenshots/neural_impostor --bench
 ```
+
+## Gaussian splats
+
+Scenes, or their objects, drawn as clouds of 3D Gaussian splats. The renderer is GDGS
+(`addons/gdgs/`, vendored unchanged, MIT). Its compute backend projects the splats every
+frame, radix-sorts them on the GPU by tile and depth, blends them tile by tile, and
+composites the result over the frame through a `CompositorEffect`, tested against the
+scene's depth. So meshes hide splats and splats hide meshes, and it works inside the
+capture tool's SubViewport. The editor plugin is **not** enabled, and nothing depends on
+it. It would add an importer for splat files, gizmos, and editor panels for relighting
+and collision. Our code is in `Experiments/GaussianSplat/`.
+
+- `GaussianSplat` (`gaussian_splat.gd`, a `Node3D`) draws a splat file (`source_path`: a
+  standard 3DGS `.ply`, `.splat`, `.sog` or `.compressed.ply`) in its own local space.
+  - Pass `set_canonical()` a GDGS canonical dictionary instead, for generated clouds.
+  - `y_down_source` turns upright files in COLMAP's y-down convention.
+  - `size_scale` and `opacity_scale` scale every splat; `max_splats` keeps every n-th one.
+  - The file is decoded at run time in GDScript (about 5 s for a million splats). The
+    decode is cached for the session.
+- The splats only show when the scene's WorldEnvironment has GDGS's
+  `GaussianCompositorEffect` in its Compositor. Add it in code with
+  `GaussianSplat.add_effect(env)`, or in a saved copy with the `add_splat_effect` tool
+  below.
+- `SplatClouds` (`splat_clouds.gd`) makes test clouds: `nested_spheres` (a translucent
+  striped shell round an opaque ball, which shows sorting errors) and `box_volume` (for
+  timing). Its `set_color` writes an sRGB colour as the degree-0 SH term.
+- The splat colours are sRGB, as in 3DGS. GDGS converts them to linear before
+  compositing, which runs before glow and tonemapping. The splats are unlit: what is
+  baked into their colour is what shows.
+- Splat files go in `Experiments/GaussianSplat/data/`, which Godot and git ignore.
+
+```
+python Experiments/GaussianSplat/tools/fetch_sample.py
+godot --path . -s res://Experiments/GaussianSplat/tools/splat_test.gd -- look
+godot --path . -s res://Experiments/GaussianSplat/tools/splat_test.gd -- bench
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/add_splat_effect.gd -- <copy.tscn> [--splat <file> --at x,y,z [--y-down]]
+```
+
+- `fetch_sample` downloads GDGS's sample, a bonsai of 271k splats, as `data/demo.sog`.
+- `splat_test look` puts the test spheres (half sunk into the ground and pushed into a
+  barrel) and the sample into PropShowcase's light. It writes an orbit, a fine orbit one
+  degree a frame (for popping), a close frame and an occlusion frame to
+  `Screenshots/gaussian_splat/`.
+- `splat_test bench` times 100k, 500k and 1M splats filling a 1920x1080 frame
+  (`renderer_bench.json`). On an RTX 3090 they cost 0.6, 1.2 and 1.9 ms over the empty
+  frame.
+- `add_splat_effect` readies a copy made with `Tools/copy_scene.gd` for splats, and can
+  place a `GaussianSplat` in it. The copy then captures like any other.
 
 ## Rebuilding the baseline scenes
 

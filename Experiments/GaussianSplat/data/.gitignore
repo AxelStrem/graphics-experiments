@@ -1,0 +1,4 @@
+# Sample splat files (tools/fetch_sample.py) and generated or trained clouds: regenerated, not tracked.
+*
+!.gitignore
+!.gdignore

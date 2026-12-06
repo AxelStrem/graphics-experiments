@@ -1,0 +1,26 @@
+{
+	"box_volume": {
+		"100000": {
+			"build_ms": 972,
+			"gpu_ms": 1.50100004673004,
+			"minus_empty_ms": 0.578000068664551,
+			"splats": 100000
+		},
+		"1000000": {
+			"build_ms": 5251,
+			"gpu_ms": 2.83200001716614,
+			"minus_empty_ms": 1.90900003910065,
+			"splats": 1000000
+		},
+		"500000": {
+			"build_ms": 4591,
+			"gpu_ms": 2.08400011062622,
+			"minus_empty_ms": 1.16100013256073,
+			"splats": 500000
+		}
+	},
+	"empty_ms": 0.922999978065491,
+	"godot": "4.8-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"size": "1920x1080"
+}
