@@ -1,0 +1,306 @@
+{
+  "val": {
+    "frames": {
+      "shell:0009.png": {
+        "psnr": 31.29,
+        "ssim": 0.9637
+      },
+      "shell:0019.png": {
+        "psnr": 30.146,
+        "ssim": 0.9669
+      },
+      "shell:0029.png": {
+        "psnr": 24.608,
+        "ssim": 0.9419
+      },
+      "shell:0039.png": {
+        "psnr": 27.725,
+        "ssim": 0.9572
+      },
+      "shell:0049.png": {
+        "psnr": 28.154,
+        "ssim": 0.9566
+      },
+      "shell:0059.png": {
+        "psnr": 27.07,
+        "ssim": 0.9533
+      },
+      "shell:0069.png": {
+        "psnr": 26.284,
+        "ssim": 0.9277
+      },
+      "shell:0079.png": {
+        "psnr": 31.593,
+        "ssim": 0.9794
+      },
+      "shell:0089.png": {
+        "psnr": 26.22,
+        "ssim": 0.9526
+      },
+      "shell:0099.png": {
+        "psnr": 29.489,
+        "ssim": 0.962
+      },
+      "shell:0109.png": {
+        "psnr": 29.628,
+        "ssim": 0.9564
+      },
+      "shell:0119.png": {
+        "psnr": 26.425,
+        "ssim": 0.9507
+      },
+      "shell:0129.png": {
+        "psnr": 34.304,
+        "ssim": 0.9806
+      },
+      "shell:0139.png": {
+        "psnr": 28.443,
+        "ssim": 0.9712
+      },
+      "shell:0149.png": {
+        "psnr": 25.697,
+        "ssim": 0.9482
+      },
+      "shell:0159.png": {
+        "psnr": 28.524,
+        "ssim": 0.9609
+      },
+      "shell:0169.png": {
+        "psnr": 27.091,
+        "ssim": 0.9566
+      },
+      "shell:0179.png": {
+        "psnr": 26.565,
+        "ssim": 0.9538
+      },
+      "path:0189.png": {
+        "psnr": 33.957,
+        "ssim": 0.9734
+      },
+      "path:0199.png": {
+        "psnr": 33.782,
+        "ssim": 0.9735
+      },
+      "path:0209.png": {
+        "psnr": 32.717,
+        "ssim": 0.9693
+      },
+      "path:0219.png": {
+        "psnr": 32.867,
+        "ssim": 0.9714
+      },
+      "path:0229.png": {
+        "psnr": 31.568,
+        "ssim": 0.9714
+      },
+      "path:0239.png": {
+        "psnr": 40.533,
+        "ssim": 0.9968
+      },
+      "path:0249.png": {
+        "psnr": 32.903,
+        "ssim": 0.9819
+      },
+      "path:0259.png": {
+        "psnr": 29.856,
+        "ssim": 0.9685
+      },
+      "prop:0269.png": {
+        "psnr": 29.509,
+        "ssim": 0.963
+      },
+      "prop:0279.png": {
+        "psnr": 23.915,
+        "ssim": 0.9181
+      },
+      "prop:0289.png": {
+        "psnr": 24.654,
+        "ssim": 0.96
+      },
+      "prop:0299.png": {
+        "psnr": 30.084,
+        "ssim": 0.963
+      },
+      "prop:0309.png": {
+        "psnr": 21.231,
+        "ssim": 0.8912
+      },
+      "prop:0319.png": {
+        "psnr": 24.78,
+        "ssim": 0.8905
+      },
+      "prop:0329.png": {
+        "psnr": 27.704,
+        "ssim": 0.9665
+      },
+      "prop:0339.png": {
+        "psnr": 27.833,
+        "ssim": 0.9651
+      },
+      "prop:0349.png": {
+        "psnr": 25.064,
+        "ssim": 0.9511
+      },
+      "prop:0359.png": {
+        "psnr": 25.16,
+        "ssim": 0.9352
+      },
+      "prop:0369.png": {
+        "psnr": 20.351,
+        "ssim": 0.965
+      },
+      "prop:0379.png": {
+        "psnr": 24.519,
+        "ssim": 0.9651
+      },
+      "prop:0389.png": {
+        "psnr": 18.797,
+        "ssim": 0.9436
+      },
+      "prop:0399.png": {
+        "psnr": 23.76,
+        "ssim": 0.9665
+      },
+      "prop:0409.png": {
+        "psnr": 23.406,
+        "ssim": 0.9532
+      },
+      "prop:0419.png": {
+        "psnr": 20.512,
+        "ssim": 0.9477
+      },
+      "prop:0429.png": {
+        "psnr": 25.756,
+        "ssim": 0.9647
+      },
+      "prop:0439.png": {
+        "psnr": 23.353,
+        "ssim": 0.9341
+      },
+      "prop:0449.png": {
+        "psnr": 19.088,
+        "ssim": 0.9579
+      },
+      "prop:0459.png": {
+        "psnr": 24.65,
+        "ssim": 0.9148
+      },
+      "prop:0469.png": {
+        "psnr": 26.047,
+        "ssim": 0.9499
+      },
+      "low:0479.png": {
+        "psnr": 25.421,
+        "ssim": 0.9806
+      },
+      "low:0489.png": {
+        "psnr": 28.42,
+        "ssim": 0.9845
+      },
+      "low:0499.png": {
+        "psnr": 27.803,
+        "ssim": 0.9758
+      },
+      "low:0509.png": {
+        "psnr": 26.419,
+        "ssim": 0.9854
+      },
+      "low:0519.png": {
+        "psnr": 24.956,
+        "ssim": 0.9473
+      },
+      "low:0529.png": {
+        "psnr": 24.58,
+        "ssim": 0.9834
+      },
+      "low:0539.png": {
+        "psnr": 29.694,
+        "ssim": 0.974
+      },
+      "low:0549.png": {
+        "psnr": 19.73,
+        "ssim": 0.9393
+      },
+      "low:0559.png": {
+        "psnr": 28.658,
+        "ssim": 0.9739
+      },
+      "low:0569.png": {
+        "psnr": 27.578,
+        "ssim": 0.9591
+      },
+      "low:0579.png": {
+        "psnr": 24.746,
+        "ssim": 0.9555
+      },
+      "low:0589.png": {
+        "psnr": 24.765,
+        "ssim": 0.9299
+      },
+      "low:0599.png": {
+        "psnr": 23.933,
+        "ssim": 0.9742
+      },
+      "low:0609.png": {
+        "psnr": 25.679,
+        "ssim": 0.9745
+      },
+      "low:0619.png": {
+        "psnr": 32.851,
+        "ssim": 0.9866
+      },
+      "low:0629.png": {
+        "psnr": 26.247,
+        "ssim": 0.973
+      },
+      "low:0639.png": {
+        "psnr": 29.81,
+        "ssim": 0.9866
+      },
+      "low:0649.png": {
+        "psnr": 26.041,
+        "ssim": 0.9802
+      },
+      "low:0659.png": {
+        "psnr": 15.646,
+        "ssim": 0.8984
+      },
+      "low:0669.png": {
+        "psnr": 28.053,
+        "ssim": 0.987
+      },
+      "low:0679.png": {
+        "psnr": 26.526,
+        "ssim": 0.9712
+      },
+      "low:0689.png": {
+        "psnr": 24.465,
+        "ssim": 0.9834
+      }
+    },
+    "psnr": 26.951,
+    "ssim": 0.9597
+  },
+  "shot": {
+    "frames": {
+      "Shot_D_Horizon:0692.png": {
+        "psnr": 32.388,
+        "ssim": 0.973
+      },
+      "Shot_C_Aerial:0693.png": {
+        "psnr": 28.128,
+        "ssim": 0.9482
+      },
+      "Shot_B_Gate:0694.png": {
+        "psnr": 27.028,
+        "ssim": 0.9502
+      },
+      "Shot_A_Wide:0695.png": {
+        "psnr": 32.641,
+        "ssim": 0.9757
+      }
+    },
+    "psnr": 30.046,
+    "ssim": 0.9618
+  }
+}

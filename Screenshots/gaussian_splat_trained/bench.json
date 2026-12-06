@@ -23,6 +23,21 @@
       "avg_gpu_ms": 5.17932963112126,
       "avg_draw_calls": 0,
       "avg_primitives": 0
+    },
+    "RuinsVista": {
+      "seconds": 25.0,
+      "frames": 5362,
+      "avg_fps": 214.469722674688,
+      "avg_ms": 4.6626628109965,
+      "p50_ms": 4.53800010681152,
+      "p95_ms": 6.43900012969971,
+      "p99_ms": 7.27600002288818,
+      "max_ms": 9.94900035858154,
+      "low_1pct_fps": 131.272275516181,
+      "avg_gpu_ms": 4.41510798272158,
+      "avg_draw_calls": 0,
+      "avg_primitives": 0
     }
-  }
+  },
+  "captured_RuinsVista": "2026-12-06T08:32:34Z"
 }

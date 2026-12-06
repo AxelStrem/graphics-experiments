@@ -410,6 +410,10 @@ godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experim
     fell 0.8 dB, and up to 8 dB on the lowest views.
   - No camera is placed below the ground. One that was saw through the one-sided ground
     plane, and taught the ground's splats to be transparent.
+  - No camera stands inside a mesh's box either: an object's, or a large one's (over
+    `--max-object`) that is not flat, such as a terrain piece. RuinsVista's 300 m mesas
+    held low cameras, whose frames showed their dark undersides and trained splats up to
+    866 m across.
 - **Training** uses gsplat's default strategy (3DGS clone, split and prune), 30k steps,
   SH degree 1, in a frame normalised to the cameras.
   - Its MCMC strategy is there (`--strategy mcmc`) but fails on these views. Each splat is
@@ -445,6 +449,56 @@ Results (RTX 3090):
 - The trainer scores 2-3 dB above Godot on the same views. It compares linear frames
   through the tonemapper, with no glow and no MSAA; Godot compares final frames.
 - The `.ply` is not committed. Run the first three commands before opening the copy.
+
+#### RuinsVista
+
+`Scenes/Experiments/GaussianSplatTrained/RuinsVista/` is the same for RuinsVista: the fort,
+rocks and cacti spread over about 430 x 480 m, far mesas, and cloud meshes 55-90 m up,
+all one `GaussianSplat`. The commands are those above with `RuinsVista`, but for
+`render_views` and the trainer:
+
+```
+godot --path . -s res://Experiments/GaussianSplat/tools/render_views.gd -- res://Scenes/Baseline/RuinsVista/RuinsVista.tscn --shell 180 --shells 0.25,0.5,0.9 --path 80 --prop 2 --low 240
+python Experiments/GaussianSplat/train/train_splats.py Experiments/GaussianSplat/data/views/RuinsVista --seeds 500000
+```
+
+- **Camera layout.** The object box spans 430 x 480 m, so the default shells (0.55, 0.85
+  and 1.3 times its half-diagonal of 321 m) stand 180-420 m out. That is too far for the
+  fort, which is 50 m across at the centre. `--shells 0.25,0.5,0.9` brings them to
+  80-290 m.
+  - The scene has 111 objects (90 of them rocks and cacti), so `--prop 2` instead of 8
+    keeps the view count at 696. The trainer holds every view on the GPU in half floats
+    (11 MB a view at 1280x720).
+  - The four smaller clouds are objects too (under 100 m) and get prop cameras of their
+    own. The cloud ring is not.
+- 696 views (1.5 GB) took 100 s.
+- Training with the defaults (30k steps) grows only to 648k splats: densification stops
+  at 15k steps.
+
+| | |
+| --- | --- |
+| Splats | 648k (seeded from 500k depth points), `splats.ply` 64 MB |
+| Training | 32 min for 30k steps (1905 s of GPU time, 60 s to load the views), peak 7.9 GB |
+| Held-out views (69), trainer | PSNR 27.20 dB, SSIM 0.965 |
+| Held-out views (69), in Godot | PSNR 26.95 dB, SSIM 0.960 (path 33.5, shell 28.3, low 26.0, prop 24.3 dB; worst 15.6 dB, a low camera) |
+| Shot captures against the baseline captures, 1920x1080 (A / B / C / D) | 32.9 / 27.0 / 28.2 / 32.4 dB |
+| Training views (every 10th), trainer | PSNR 32.2 dB |
+| Bench path GPU time | 4.42 ms (baseline meshes 1.84 ms) |
+
+- The files are in `Screenshots/gaussian_splat_trained/`: the stills in `RuinsVista/`,
+  `RuinsVista_baseline_vs_trained.png`, `RuinsVista_heldout.png`,
+  `RuinsVista_godot_psnr.json`, `RuinsVista_train_metrics.json`, and a `RuinsVista`
+  entry in `bench.json`.
+- The wide shots hold up (A and D, 32-33 dB): the fort's silhouette, the clouds, the far
+  mesas and the horizon.
+- Close up they fall apart (B, at the gate, 27 dB). The shaded wall smears, and the grey
+  rocks smudge where they meet the sand.
+- Colour drifts over the large flat areas: the sand takes a faint pink or green tint, and
+  the grey rocks a purple one, which SH degree 1 fits as view-dependent colour.
+- Thin things fade: cacti, and the cracks in the walls.
+- Held-out views score 5 dB below the training views, against 3 dB for PropShowcase.
+  Most cameras see the 400 m of scene from far away, so each surface is seen by few of
+  them.
 
 #### Installing gsplat
 

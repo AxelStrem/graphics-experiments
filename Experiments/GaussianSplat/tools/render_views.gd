@@ -12,6 +12,9 @@ extends SceneTree
 ##   --out <dir>          where the views go (default res://Experiments/GaussianSplat/data/views/<Scene>)
 ##   --size <WxH>         image size (default 1280x720)
 ##   --shell <n>          cameras on shells round the scene's objects (default 160)
+##   --shells <a,b,..>    the shells' radii, as fractions of half the object box's
+##                        horizontal diagonal (default 0.55,0.85,1.3). A scene whose objects
+##                        spread far round a small centre of detail wants them smaller.
 ##   --path <n>           cameras along the scene's BenchPath (default 60)
 ##   --prop <n>           cameras round each object, close up (default 8)
 ##   --low <n>            cameras near the ground, looking at the objects or out along it (default 200)
@@ -58,6 +61,7 @@ var _scene_path := ""
 var _out_dir := ""
 var _size := Vector2i(1280, 720)
 var _n_shell := 160
+var _shells: PackedFloat32Array = [0.55, 0.85, 1.3]
 var _n_path := 60
 var _n_prop := 8
 var _n_low := 200
@@ -67,6 +71,7 @@ var _max_object := 100.0
 var _seed := 7
 var _floor := 0.0  # the lowest a camera may stand: just above the ground (_layout)
 var _replay := ""
+var _blockers := []  # meshes too large to be objects that a camera must not stand in (_large_solids)
 var _splits: PackedStringArray = ["val", "shot"]
 
 var _rng := RandomNumberGenerator.new()
@@ -91,6 +96,8 @@ func _parse_args(args: PackedStringArray) -> void:
 				_size = Vector2i(int(parts[0]), int(parts[1])); i += 1
 			"--shell":
 				_n_shell = value.to_int(); i += 1
+			"--shells":
+				_shells = PackedFloat32Array(Array(value.split(",", false)).map(func(x: String) -> float: return x.to_float())); i += 1
 			"--path":
 				_n_path = value.to_int(); i += 1
 			"--prop":
@@ -237,9 +244,10 @@ func _run_views(packed: PackedScene) -> void:
 	var box: AABB = objects[0].aabb
 	for o in objects:
 		box = box.merge(o.aabb)
+	_blockers = _large_solids(scene)
 	var frames := _layout(scene, objects, box)
-	print("render_views: %s, %d objects, box %s, %d frames at %dx%d -> %s" % [
-		scene_name, objects.size(), box, frames.size(), _size.x, _size.y, out_abs])
+	print("render_views: %s, %d objects, %d large solids, box %s, %d frames at %dx%d -> %s" % [
+		scene_name, objects.size(), _blockers.size(), box, frames.size(), _size.x, _size.y, out_abs])
 
 	var started := Time.get_ticks_msec()
 	var json_frames := []
@@ -314,6 +322,23 @@ func _objects(scene: Node3D) -> Array:
 	return result
 
 
+## Every visible mesh instance larger than --max-object that is not flat: terrain pieces
+## and mesas. Cameras are not aimed at them, but one standing inside one sees its
+## underside or back faces, a dark frame that trains junk (RuinsVista's mesas, 300 m wide
+## and 60 m tall, held cameras placed far out along the ground). The ground plane is flat
+## and stays out, so cameras may stand on it.
+func _large_solids(scene: Node3D) -> Array:
+	var result := []
+	for node in scene.find_children("*", "GeometryInstance3D", true, false):
+		var gi := node as GeometryInstance3D
+		if not gi.is_visible_in_tree():
+			continue
+		var aabb := gi.global_transform * gi.get_aabb()
+		if aabb.size.length() > _max_object and aabb.size.y > 1.0:
+			result.append({"node": gi, "aabb": aabb})
+	return result
+
+
 ## The cameras: random but repeatable (the seed), each checked to stand outside every
 ## object's box. Every --val-every-th is held out; the scene's Shot_* cameras come last.
 func _layout(scene: Node3D, objects: Array, box: AABB) -> Array:
@@ -325,9 +350,8 @@ func _layout(scene: Node3D, objects: Array, box: AABB) -> Array:
 	# Aim points stay low, where most of the detail is, whatever the tallest object.
 	var aim_box := AABB(box.position, Vector3(box.size.x, minf(box.size.y, 4.0), box.size.z))
 
-	var shells := [0.55, 0.85, 1.3]
 	for k in _n_shell:
-		var r: float = shells[k % shells.size()] * radius * _rng.randf_range(0.9, 1.1)
+		var r: float = _shells[k % _shells.size()] * radius * _rng.randf_range(0.9, 1.1)
 		var elev := asin(_rng.randf_range(sin(deg_to_rad(4.0)), sin(deg_to_rad(70.0))))
 		var az := _rng.randf() * TAU
 		var pos := Vector3(center.x, ground, center.z) + r * Vector3(cos(elev) * cos(az), sin(elev), cos(elev) * sin(az))
@@ -395,14 +419,15 @@ func _random_in(box: AABB) -> Vector3:
 	return box.position + box.size * Vector3(_rng.randf(), _rng.randf(), _rng.randf())
 
 
-## Adds a camera at `pos` looking at `target`, unless it stands inside an object; a
+## Adds a camera at `pos` looking at `target`, unless it stands inside an object or a
+## large solid (_large_solids); a
 ## rejected camera is tried again a little farther out, a few times. No camera goes below
 ## _floor: one under the ground sees through it (the plane is one-sided), and training on
 ## that view teaches the ground's splats to be transparent, a haze from low views.
 func _add(frames: Array, objects: Array, kind: String, pos: Vector3, target: Vector3, fov: float) -> void:
 	for attempt in 6:
 		pos.y = maxf(pos.y, _floor)
-		if not _inside_object(pos, objects) and pos.distance_to(target) > 0.5:
+		if not _inside_object(pos, objects) and not _inside_object(pos, _blockers) and pos.distance_to(target) > 0.5:
 			var up := Vector3.UP if absf((target - pos).normalized().y) < 0.98 else Vector3.BACK
 			var xform := Transform3D.IDENTITY.translated(pos).looking_at(target, up)
 			frames.append({"kind": kind, "xform": xform, "fov": fov, "near": 0.05, "far": 1500.0})
