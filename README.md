@@ -598,6 +598,56 @@ python -c "import gsplat.csrc"
   Windows, so build from source instead.
 - The trainer then needs only `python`, with `numpy`, `opencv-python` and `torch`.
 
+## Neural splats
+
+The neural impostors and the splats combined: each mesh drawn as one Gaussian splat
+whose shader runs a small network, as the impostor's quad does, refined into more splats,
+each with its own network, as the camera nears. Its code is in `Experiments/NeuralSplat/`.
+It starts from the impostors' dataset (`Experiments/NeuralImpostor/data/`, see above).
+
+The first step builds each mesh's tree of splats:
+
+```
+python Experiments/NeuralSplat/tools/build_tree.py [--only <mesh>] [--sheet]
+```
+
+- The root is one splat for the whole mesh. Each node splits its part of the surface in
+  four by k-means. Three levels by default: 1 + 4 + 16 splats; `--levels` and `--branch`
+  change that.
+- A node's splat is the smallest ellipsoid holding its part of the surface, read as the
+  3-sigma ellipsoid of a Gaussian. It is tighter than the bounding sphere the impostor
+  uses: 0.1 to 0.67 of its volume for the PropShowcase props.
+- A surface point belongs to the child whose centroid is nearest among its siblings',
+  level by level from the root. `tools/splat_tree.py` holds that rule, and every tool
+  that labels points uses it.
+- It writes `Experiments/NeuralSplat/weights/<mesh>/tree.json`, which is committed. The
+  headers of `build_tree.py` and `splat_tree.py` give its fields and the splat's
+  whitened frame. `--sheet` draws the tree to
+  `Experiments/NeuralSplat/data/_preview/<mesh>/tree.png`.
+
+The second step renders each node's training views. These are the impostor dataset's
+images, framed on the node's sphere:
+
+```
+godot --path . -s res://Experiments/NeuralImpostor/tools/render_dataset.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn --under Props --trees res://Experiments/NeuralSplat/weights
+python Experiments/NeuralSplat/tools/check_tree.py [--only <mesh>] [--sheet]
+```
+
+- The views go to `Experiments/NeuralSplat/data/<mesh>/node_NN/`, which Godot and git
+  ignore. The root's views are the impostor dataset itself.
+- Each node gets 256 + 16 views at 192 px (`--node-views`, `--node-val`, `--node-size`).
+  The whole mesh is drawn, so other parts can stand in front of the node's own.
+- This takes about 3 minutes and 1 GB per mesh: about 40 minutes and 12 GB for the 13
+  props.
+- `check_tree` finds whose part each covered pixel's surface point is. It reports each
+  node's own share, overall and among the rays that cross its splat. It fails a mesh if
+  an own pixel lies more than 2% outside its splat (`--tol`). That happens on a few
+  edge-on slivers, which the root's 256 px views sample more coarsely than a node's
+  closer views do. `--sheet` writes `nodes.png`: a view of every node, its own pixels
+  tinted and its splat outlined.
+- Within a leaf's splat, only about a third of the covered rays (14-72%) hit its own
+  part. The rest hit neighbouring parts, so they are trained as empty.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
