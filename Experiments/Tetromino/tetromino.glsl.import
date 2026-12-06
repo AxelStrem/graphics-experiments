@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://uq4i4l1i4gmy"
+path="res://.godot/imported/tetromino.glsl-214ea7f807d69891514ef58ee6af5cca.res"
+
+[deps]
+
+source_file="res://Experiments/Tetromino/tetromino.glsl"
+dest_files=["res://.godot/imported/tetromino.glsl-214ea7f807d69891514ef58ee6af5cca.res"]
+
+[params]
+

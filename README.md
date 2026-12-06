@@ -99,7 +99,55 @@ the capture runs the new one.
 | Experiment | Effect | Copies | Shots |
 | --- | --- | --- | --- |
 | Cel shading | `Experiments/Cel/cel_effect.gd` | `Scenes/Experiments/Cel/` | `Screenshots/cel/` |
+| Tetromino mosaic | `Experiments/Tetromino/tetromino_effect.gd` | `Scenes/Experiments/Tetromino/` | `Screenshots/tetromino/`, `Screenshots/tetromino_c14/` |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
+
+### Tetromino mosaic
+
+"Pixel art" made of tetrominoes, not square pixels. The screen is tiled with tetrominoes
+of all 19 fixed orientations. Each piece is one flat colour, the mean of the frame under
+it, with a bevel along its outline: lit on its top and left edges, shaded on its bottom
+and right, and a thin dark line round it. The tiling is fixed in screen space. It is a
+32 x 32-cell torus of 256 pieces, repeated across the screen with no seam, made by
+`Experiments/Tetromino/tools/gen_tiling.py` and compiled into the shader as
+`tetromino_tiling.glslinc`:
+
+```
+python Experiments/Tetromino/tools/gen_tiling.py [--size 32] [--seed 7]
+```
+
+Run `--import` after regenerating it.
+
+`TetrominoEffect` parameters, all in the inspector:
+
+- `cell_px`: the side of a cell, in pixels of a 1080-high frame. Sizes scale with the
+  frame, so the editor viewport shows the same pieces as the capture. The default is 8,
+  so a piece spans 16 to 32 px.
+- `samples`: points averaged per cell along each axis (2: 16 taps per piece).
+- `levels`: posterising per channel, in gamma space; 0 is off.
+- `saturation`: saturation of the piece colour.
+- `piece_jitter`: a random brightness per piece, so neighbours of one colour read apart.
+- `detail`: how much of the frame's own brightness shows through inside a piece.
+- `bevel`, `bevel_px`, `gap`: the strength and width of the bevel, and the darkness of the
+  line round each piece.
+- `cell_lines`: seams between the cells inside a piece; off by default.
+- `mode`:
+  - `PASS_THROUGH` leaves the frame as it was.
+  - `PIECES` gives each piece a random colour, to check the tiling.
+  - `CELLS` is plain square pixelation over the same cells, for comparison.
+
+`Screenshots/tetromino/` holds the default (8 px cells) with `bench.json`.
+`Screenshots/tetromino_c14/` holds stills with 14 px cells, made from scratch copies
+(`--set cell_px=14`) that were not kept.
+
+The lookup tables are copied into workgroup shared memory before use. Indexed per pixel
+straight from the const arrays, they cost about 0.6–1.0 ms. From shared memory, the
+whole pass costs about 0.23 ms of GPU time at 1920x1080 on an RTX 3090, including
+PostFXEffect's colour copy, measured with GPU timestamps around the effect. Other
+programs were using the GPU while `Screenshots/tetromino/bench.json` was taken. A
+baseline benchmark run the same afternoon gave numbers anywhere from 30 % faster to 35 %
+slower than the tetromino run, so that file cannot resolve a cost this small. Compare it
+with `baseline/bench.json` only on a quiet machine.
 
 ## Neural impostors
 
