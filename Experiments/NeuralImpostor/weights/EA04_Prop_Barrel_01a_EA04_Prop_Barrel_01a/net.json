@@ -135,5 +135,11 @@
 			],
 			"size": 256
 		}
-	]
+	],
+	"occupancy": {
+		"dirs": 16,
+		"disc": 32,
+		"empty_rays": 0.3014,
+		"net_cut": 3e-05
+	}
 }

@@ -182,6 +182,21 @@ must reproduce. These are committed. Previews of each mesh go to
 full orbit over both poles). The header of `train.py` gives the input encoding and the
 weight layout.
 
+Next, each mesh gets an occupancy texture: which rays can hit it at all. It is built from
+the dataset, and the shader uses it to skip the network on empty rays:
+
+```
+python Experiments/NeuralImpostor/tools/build_occupancy.py Experiments/NeuralImpostor/data [--only <mesh>]
+```
+
+It writes `occupancy.png` into the mesh's weights folder: 16 x 16 octahedral direction
+cells of 32 x 32 texels over the disc of `p`, 512 x 512 texels. It also adds
+`"occupancy"` to `net.json`. The texture errs on the side of keeping rays: it is dilated
+by how far a ray can drift within its direction cell. The builder fails a mesh if any
+covered pixel of the dataset lands on an empty texel. It also prints the share of rays
+inside the sphere that come out empty, and the share of the network's own coverage it
+cuts (about 0). The header of `build_occupancy.py` gives the layout and the argument.
+
 The third step draws them. `NeuralImpostor` (`neural_impostor.gd`, a `MeshInstance3D`)
 takes a weights folder, and is given the transform of the mesh it stands in for. Its
 quad turns to face the camera, and its shader (`neural_impostor.gdshader`) runs the
@@ -197,7 +212,8 @@ godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- ben
 ```
 
 - `import_weights` saves each folder's weights as `weights.res`, a float texture the
-  scenes reference. Run it again after training a mesh again.
+  scenes reference, and its occupancy as `occupancy.res`. Run it again after training a
+  mesh again or building its occupancy.
 - `check_parity` renders every mesh unshaded from its four reference views and compares
   the result with `ref_NNNN.png`. It should differ by at most a few levels in 255.
 - `impostor_test orbit` shows a PropShowcase prop beside its impostor in that scene's
@@ -213,7 +229,10 @@ pixel inside its bounding sphere, and so do the depth prepass, each overlapping 
 each shadow cascade. Early depth testing cannot skip any of this work, because the shader
 writes its own depth. On an RTX 3090 at 1920x1080, one impostor filling the screen costs
 about 10 ms. The 13 PropShowcase props cost 22-88 ms as impostors, against 1-2 ms as
-meshes (`shader_bench.json`).
+meshes. The occupancy test brings that down to 15-49 ms, and 7.5 ms for one impostor at
+full screen (`shader_bench.json`; `bench` also times each case with the test off). It
+skips only the empty rays, so a prop that covers the screen still pays for the network on
+every pixel it covers.
 
 The fourth step stands the impostors in for the meshes of a copy of a scene, and captures
 it like the baseline:
@@ -236,6 +255,7 @@ theirs have no weights yet.
 ```
 godot --path . -s res://Experiments/NeuralImpostor/tools/render_dataset.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn --under Props
 python Experiments/NeuralImpostor/train/train.py Experiments/NeuralImpostor/data
+python Experiments/NeuralImpostor/tools/build_occupancy.py Experiments/NeuralImpostor/data
 godot --headless --path . -s res://Experiments/NeuralImpostor/tools/import_weights.gd
 godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- --only PropShowcase --force
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostor --out res://Screenshots/neural_impostor --bench

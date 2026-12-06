@@ -1,10 +1,11 @@
 {
 	"fullscreen_EA04_Prop_Barrel_01a": {
-		"empty_ms": 0.899999976158142,
-		"impostor_minus_empty_ms": 10.2210003137589,
-		"impostor_ms": 11.121000289917,
-		"impostor_no_shadow_ms": 11.2430000305176,
-		"mesh_ms": 0.959999978542328
+		"empty_ms": 0.929000020027161,
+		"impostor_minus_empty_ms": 6.61899983882904,
+		"impostor_ms": 7.5479998588562,
+		"impostor_no_occupancy_ms": 9.29199981689453,
+		"impostor_no_shadow_ms": 7.48099994659424,
+		"mesh_ms": 0.950999975204468
 	},
 	"godot": "4.8-dev (custom_build)",
 	"gpu": "NVIDIA GeForce RTX 3090",
@@ -12,24 +13,28 @@
 		"impostors": 13,
 		"shots": {
 			"Shot_A_Overview": {
-				"impostor_ms": 22.3719997406006,
-				"impostor_no_shadow_ms": 17.2150001525879,
-				"mesh_ms": 1.22099995613098
+				"impostor_ms": 15.0699996948242,
+				"impostor_no_occupancy_ms": 19.3050003051758,
+				"impostor_no_shadow_ms": 11.9670000076294,
+				"mesh_ms": 1.10800004005432
 			},
 			"Shot_B_Raft": {
-				"impostor_ms": 37.9609985351562,
-				"impostor_no_shadow_ms": 27.0849990844727,
-				"mesh_ms": 1.31599998474121
+				"impostor_ms": 23.3939990997314,
+				"impostor_no_occupancy_ms": 34.507999420166,
+				"impostor_no_shadow_ms": 15.1160001754761,
+				"mesh_ms": 1.23800003528595
 			},
 			"Shot_C_Bus": {
-				"impostor_ms": 72.6910018920898,
-				"impostor_no_shadow_ms": 72.5690002441406,
-				"mesh_ms": 1.90699994564056
+				"impostor_ms": 44.439998626709,
+				"impostor_no_occupancy_ms": 68.6340026855469,
+				"impostor_no_shadow_ms": 35.5559997558594,
+				"mesh_ms": 1.70799994468689
 			},
 			"Shot_D_Low": {
-				"impostor_ms": 88.5,
-				"impostor_no_shadow_ms": 87.6780014038086,
-				"mesh_ms": 1.92299997806549
+				"impostor_ms": 48.9860000610352,
+				"impostor_no_occupancy_ms": 83.2730026245117,
+				"impostor_no_shadow_ms": 43.1049995422363,
+				"mesh_ms": 1.72800004482269
 			}
 		}
 	},

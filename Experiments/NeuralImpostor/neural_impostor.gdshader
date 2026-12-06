@@ -5,7 +5,8 @@
 // The network sees a ray (d, p) in the object frame: the mesh's local space, centred on
 // `center` and divided by `radius`. d is the unit direction from the object towards the
 // eye, p the ray's point closest to the centre. Rays that miss the bounding sphere are
-// discarded before the network runs. In the shadow pass the light is the camera, so the
+// discarded before the network runs, and so are rays the mesh's occupancy texture
+// (tools/build_occupancy.py) says cannot hit it. In the shadow pass the light is the camera, so the
 // same code casts the impostor's shadow from the light's rays.
 //
 // The network itself is net_eval.gdshaderinc, which tools/gen_net_shader.py writes for
@@ -30,6 +31,13 @@ uniform float specular : hint_range(0.0, 1.0) = 0.5;
 // the network's depth seen from the light and from the camera disagree a little, and
 // without it the impostor shadows itself in blotches.
 uniform float shadow_depth_bias = 0.03;
+// Which rays can hit the mesh: tools/build_occupancy.py's texture, occ_dirs x occ_dirs
+// octahedral direction cells of occ_disc x occ_disc texels over the disc of p. Off when
+// the weights folder has none.
+uniform bool use_occupancy = false;
+uniform sampler2D occupancy : filter_nearest, repeat_disable;
+uniform int occ_dirs = 16;
+uniform int occ_disc = 32;
 
 // The quad's point and the ray through it, in the mesh's local space. Both are affine in
 // the view-space position, so they interpolate exactly across the quad.
@@ -38,6 +46,41 @@ varying vec3 v_obj_ray;
 
 vec3 srgb_to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec2 oct_encode(vec3 d) {
+	vec3 p = d / (abs(d.x) + abs(d.y) + abs(d.z));
+	vec2 xy = p.xy;
+	if (p.z < 0.0) {
+		vec2 s = vec2(xy.x >= 0.0 ? 1.0 : -1.0, xy.y >= 0.0 ? 1.0 : -1.0);
+		xy = (1.0 - abs(p.yx)) * s;
+	}
+	return xy;
+}
+
+vec3 oct_decode(vec2 uv) {
+	vec3 v = vec3(uv, 1.0 - abs(uv.x) - abs(uv.y));
+	if (v.z < 0.0) {
+		vec2 s = vec2(uv.x >= 0.0 ? 1.0 : -1.0, uv.y >= 0.0 ? 1.0 : -1.0);
+		v.xy = (1.0 - abs(uv.yx)) * s;
+	}
+	return normalize(v);
+}
+
+// Whether the occupancy texture lets the ray (d, p) through. The same lookup as
+// build_occupancy.py's lookup(): d's octahedral cell, then p projected onto the plane
+// perpendicular to the cell's centre direction, in a frame fixed by that direction.
+bool ray_occupied(vec3 d, vec3 p) {
+	float n = float(occ_dirs);
+	ivec2 cell = clamp(ivec2(floor((oct_encode(d) * 0.5 + 0.5) * n)), ivec2(0), ivec2(occ_dirs - 1));
+	vec3 c = oct_decode((vec2(cell) + 0.5) / n * 2.0 - 1.0);
+	vec3 ref = abs(c.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+	vec3 right = normalize(cross(ref, c));
+	vec3 up = cross(c, right);
+	vec3 q = p - dot(p, c) * c;
+	vec2 uv = vec2(dot(q, right), dot(q, up));
+	ivec2 t = clamp(ivec2(floor((uv * 0.5 + 0.5) * float(occ_disc))), ivec2(0), ivec2(occ_disc - 1));
+	return texelFetch(occupancy, cell * occ_disc + t, 0).r > 0.5;
 }
 
 void vertex() {
@@ -80,6 +123,9 @@ void fragment() {
 	vec3 o = (v_obj_pos - center) / radius;
 	vec3 p = o - dot(o, d) * d;
 	if (dot(p, p) >= 1.0) {
+		discard;
+	}
+	if (use_occupancy && !ray_occupied(d, p)) {
 		discard;
 	}
 

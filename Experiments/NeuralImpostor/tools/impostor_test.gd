@@ -2,18 +2,20 @@ extends SceneTree
 ## Looks at the neural impostors in PropShowcase's light and times them.
 ##
 ## Run windowed (a --headless run renders nothing):
-##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit [--prop <name>] [--out <dir>]
+##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit [--prop <name>] [--out <dir>] [--no-occupancy]
 ##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench [--out <dir>]
 ##
 ## orbit: PropShowcase's ground, sky and sun, one prop (default EA04_Prop_Barrel_01a) with
 ## its impostor beside it (the real mesh on the left) and a shadowed point light, seen
 ## from an orbit of 36 cameras: 24 low, 12 high. Writes orbit_<prop>.png (a contact
 ## sheet, row by row) and orbit_<prop>_close.png (one 1920x1080 frame) to --out
-## (default res://Screenshots/neural_impostor).
+## (default res://Screenshots/neural_impostor). --no-occupancy runs the network on every
+## ray inside the sphere, for comparing with the occupancy test on (build_occupancy.py).
 ##
 ## bench: GPU time at 1920x1080, vsync off, of (a) one impostor filling the screen
 ## against the real mesh in its place and an empty frame, and (b) PropShowcase from its
-## Shot_* cameras with every prop as itself and as impostors. Writes shader_bench.json.
+## Shot_* cameras with every prop as itself and as impostors. Each impostor case is also
+## timed casting no shadow and with the occupancy test off. Writes shader_bench.json.
 
 const NeuralImpostorScript := preload("res://Experiments/NeuralImpostor/neural_impostor.gd")
 const SCENE := "res://Scenes/Baseline/PropShowcase/PropShowcase.tscn"
@@ -26,6 +28,7 @@ var _mode := ""
 var _prop := "EA04_Prop_Barrel_01a"
 var _out := "res://Screenshots/neural_impostor"
 var _errors := 0
+var _occupancy := true
 
 
 func _initialize() -> void:
@@ -38,6 +41,8 @@ func _initialize() -> void:
 				_prop = value; i += 1
 			"--out":
 				_out = value; i += 1
+			"--no-occupancy":
+				_occupancy = false
 			_:
 				_mode = args[i]
 		i += 1
@@ -129,6 +134,7 @@ func _orbit() -> void:
 	if imps.is_empty():
 		_errors += 1
 		return
+	_set_occupancy(imps, _occupancy)
 	var target := Vector3(0.0, (b[0] as Vector3).y, 0.0)
 
 	var omni := OmniLight3D.new()
@@ -254,10 +260,13 @@ func _bench() -> void:
 	_set_shadows(imps, false)
 	fs["impostor_no_shadow_ms"] = await _measure(vp)
 	_set_shadows(imps, true)
+	_set_occupancy(imps, false)
+	fs["impostor_no_occupancy_ms"] = await _measure(vp)
+	_set_occupancy(imps, true)
 	vp.get_texture().get_image().save_png(ProjectSettings.globalize_path(_out).path_join("bench_fullscreen.png"))
 	fs["impostor_minus_empty_ms"] = fs.impostor_ms - fs.empty_ms
 	result["fullscreen_%s" % _prop] = fs
-	print("impostor_test: fullscreen %s: empty %.2f ms, mesh %.2f ms, impostor %.2f ms (%.2f ms casting no shadow)" % [_prop, fs.empty_ms, fs.mesh_ms, fs.impostor_ms, fs.impostor_no_shadow_ms])
+	print("impostor_test: fullscreen %s: empty %.2f ms, mesh %.2f ms, impostor %.2f ms (%.2f ms casting no shadow, %.2f ms without occupancy)" % [_prop, fs.empty_ms, fs.mesh_ms, fs.impostor_ms, fs.impostor_no_shadow_ms, fs.impostor_no_occupancy_ms])
 	vp.queue_free()
 
 	# (b) PropShowcase, every prop as itself and as impostors.
@@ -284,10 +293,21 @@ func _bench() -> void:
 		_set_shadows(imps, false)
 		var flat_ms := await _measure(vp)
 		_set_shadows(imps, true)
-		shots[String(cm.name)] = {"mesh_ms": mesh_ms, "impostor_ms": imp_ms, "impostor_no_shadow_ms": flat_ms}
-		print("impostor_test: PropShowcase %s: meshes %.2f ms, %d impostors %.2f ms (%.2f ms casting no shadow)" % [cm.name, mesh_ms, imps.size(), imp_ms, flat_ms])
+		_set_occupancy(imps, false)
+		var full_ms := await _measure(vp)
+		_set_occupancy(imps, true)
+		shots[String(cm.name)] = {"mesh_ms": mesh_ms, "impostor_ms": imp_ms, "impostor_no_shadow_ms": flat_ms, "impostor_no_occupancy_ms": full_ms}
+		print("impostor_test: PropShowcase %s: meshes %.2f ms, %d impostors %.2f ms (%.2f ms casting no shadow, %.2f ms without occupancy)" % [cm.name, mesh_ms, imps.size(), imp_ms, flat_ms, full_ms])
 	result["propshowcase"] = {"impostors": imps.size(), "shots": shots}
 
 	var f := FileAccess.open(ProjectSettings.globalize_path(_out).path_join("shader_bench.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(result, "\t"))
 	f.close()
+
+
+## Turns the occupancy test on or off in the impostors' materials (shared by every
+## impostor of a mesh); on only where the material has an occupancy texture.
+func _set_occupancy(imps: Array, on: bool) -> void:
+	for imp in imps:
+		var mat := (imp as MeshInstance3D).material_override as ShaderMaterial
+		mat.set_shader_parameter("use_occupancy", on and mat.get_shader_parameter("occupancy") != null)

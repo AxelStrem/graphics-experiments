@@ -62,6 +62,12 @@ func rebuild() -> bool:
 		mat.set_shader_parameter("weights", tex)
 		mat.set_shader_parameter("center", _vec3(net.center))
 		mat.set_shader_parameter("radius", float(net.radius))
+		var occ := load_occupancy_texture(weights_dir, net)
+		mat.set_shader_parameter("use_occupancy", occ != null)
+		if occ != null:
+			mat.set_shader_parameter("occupancy", occ)
+			mat.set_shader_parameter("occ_dirs", int(net.occupancy.dirs))
+			mat.set_shader_parameter("occ_disc", int(net.occupancy.disc))
 		_materials[key] = mat
 	if _quad == null:
 		_quad = QuadMesh.new()
@@ -125,6 +131,31 @@ static func load_weights_texture(dir: String, net_data: Dictionary) -> Texture2D
 	if ResourceLoader.exists(res_path):
 		return load(res_path) as Texture2D
 	return texture_from_bin(dir, net_data)
+
+
+## The occupancy texture of a folder (tools/build_occupancy.py), or null if net.json names
+## none: occupancy.res if it is there, else built from occupancy.png. Without it the shader
+## runs the network on every ray inside the sphere.
+static func load_occupancy_texture(dir: String, net_data: Dictionary) -> Texture2D:
+	if not net_data.has("occupancy"):
+		return null
+	var res_path := dir.path_join("occupancy.res")
+	if ResourceLoader.exists(res_path):
+		return load(res_path) as Texture2D
+	return occupancy_from_png(dir, net_data)
+
+
+## occupancy.png read as is, not through the importer, which may compress a texture it
+## sees on a 3D material; returns null with an error if it is missing or the wrong size.
+static func occupancy_from_png(dir: String, net_data: Dictionary) -> ImageTexture:
+	var png_path := dir.path_join("occupancy.png")
+	var img := Image.load_from_file(png_path)
+	var side := int(net_data.occupancy.dirs) * int(net_data.occupancy.disc)
+	if img == null or img.get_width() != side or img.get_height() != side:
+		push_error("NeuralImpostor: %s is missing or not %d x %d" % [png_path, side, side])
+		return null
+	img.convert(Image.FORMAT_R8)
+	return ImageTexture.create_from_image(img)
 
 
 static func texture_from_bin(dir: String, net_data: Dictionary) -> ImageTexture:
