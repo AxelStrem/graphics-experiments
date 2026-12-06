@@ -98,11 +98,12 @@ the capture runs the new one.
 | Experiment | Effect | Copies | Shots |
 | --- | --- | --- | --- |
 | Cel shading | `Experiments/Cel/cel_effect.gd` | `Scenes/Experiments/Cel/` | `Screenshots/cel/` |
+| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
 
 ## Neural impostors
 
 Each mesh drawn as one camera-facing quad whose shader evaluates a small network trained
-on that mesh (in progress). Its code is in `Experiments/NeuralImpostor/`. The first step
+on that mesh. Its code is in `Experiments/NeuralImpostor/`. The first step
 renders the training dataset: every unique mesh of a scene, seen from 512 directions over
 the whole sphere plus 32 held-out ones, as unshaded albedo with coverage (PNG), and
 object-space normal and depth (EXR). It runs windowed:
@@ -164,6 +165,32 @@ each shadow cascade. Early depth testing cannot skip any of this work, because t
 writes its own depth. On an RTX 3090 at 1920x1080, one impostor filling the screen costs
 about 10 ms. The 13 PropShowcase props cost 22-88 ms as impostors, against 1-2 ms as
 meshes (`shader_bench.json`).
+
+The fourth step stands the impostors in for the meshes of a copy of a scene, and captures
+it like the baseline:
+
+```
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- --only PropShowcase [--report] [--force]
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostor --out res://Screenshots/neural_impostor --bench
+```
+
+`apply_impostors` copies the scene into `Scenes/Experiments/NeuralImpostor/<Scene>/`, and
+beside every `MeshInstance3D` whose mesh has weights adds a `NeuralImpostor`
+(`<mesh>_Impostor`) with the same transform, and hides the mesh. The prefabs stay
+instances, marked editable in the copy. Meshes without weights stay as meshes, and the
+tool lists them. `--report` only lists which meshes of each scene have weights. Only
+PropShowcase is trained in full; the other scenes share a few of its meshes, but most of
+theirs have no weights yet.
+
+### The whole pipeline, in order
+
+```
+godot --path . -s res://Experiments/NeuralImpostor/tools/render_dataset.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn --under Props
+python Experiments/NeuralImpostor/train/train.py Experiments/NeuralImpostor/data
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/import_weights.gd
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- --only PropShowcase --force
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostor --out res://Screenshots/neural_impostor --bench
+```
 
 ## Rebuilding the baseline scenes
 
