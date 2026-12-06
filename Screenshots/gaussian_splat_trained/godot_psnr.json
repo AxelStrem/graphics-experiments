@@ -1,0 +1,256 @@
+{
+  "val": {
+    "frames": {
+      "shell:0009.png": {
+        "psnr": 32.921,
+        "ssim": 0.98
+      },
+      "shell:0019.png": {
+        "psnr": 31.352,
+        "ssim": 0.9755
+      },
+      "shell:0029.png": {
+        "psnr": 25.6,
+        "ssim": 0.9225
+      },
+      "shell:0039.png": {
+        "psnr": 30.095,
+        "ssim": 0.9694
+      },
+      "shell:0049.png": {
+        "psnr": 31.38,
+        "ssim": 0.9763
+      },
+      "shell:0059.png": {
+        "psnr": 30.982,
+        "ssim": 0.9773
+      },
+      "shell:0069.png": {
+        "psnr": 29.036,
+        "ssim": 0.96
+      },
+      "shell:0079.png": {
+        "psnr": 30.312,
+        "ssim": 0.9806
+      },
+      "shell:0089.png": {
+        "psnr": 29.612,
+        "ssim": 0.9653
+      },
+      "shell:0099.png": {
+        "psnr": 31.011,
+        "ssim": 0.9767
+      },
+      "shell:0109.png": {
+        "psnr": 32.19,
+        "ssim": 0.9753
+      },
+      "shell:0119.png": {
+        "psnr": 31.29,
+        "ssim": 0.9767
+      },
+      "shell:0129.png": {
+        "psnr": 35.395,
+        "ssim": 0.9905
+      },
+      "shell:0139.png": {
+        "psnr": 31.266,
+        "ssim": 0.9805
+      },
+      "shell:0149.png": {
+        "psnr": 29.353,
+        "ssim": 0.9716
+      },
+      "path:0159.png": {
+        "psnr": 31.171,
+        "ssim": 0.9736
+      },
+      "path:0169.png": {
+        "psnr": 31.248,
+        "ssim": 0.9768
+      },
+      "path:0179.png": {
+        "psnr": 30.34,
+        "ssim": 0.9725
+      },
+      "path:0189.png": {
+        "psnr": 30.409,
+        "ssim": 0.971
+      },
+      "path:0199.png": {
+        "psnr": 30.088,
+        "ssim": 0.9723
+      },
+      "path:0209.png": {
+        "psnr": 31.383,
+        "ssim": 0.9786
+      },
+      "prop:0219.png": {
+        "psnr": 30.962,
+        "ssim": 0.9717
+      },
+      "prop:0229.png": {
+        "psnr": 29.675,
+        "ssim": 0.9692
+      },
+      "prop:0239.png": {
+        "psnr": 27.901,
+        "ssim": 0.9538
+      },
+      "prop:0249.png": {
+        "psnr": 27.42,
+        "ssim": 0.9233
+      },
+      "prop:0259.png": {
+        "psnr": 32.853,
+        "ssim": 0.9777
+      },
+      "prop:0269.png": {
+        "psnr": 31.991,
+        "ssim": 0.9844
+      },
+      "prop:0279.png": {
+        "psnr": 30.033,
+        "ssim": 0.973
+      },
+      "prop:0289.png": {
+        "psnr": 29.531,
+        "ssim": 0.9669
+      },
+      "prop:0299.png": {
+        "psnr": 30.42,
+        "ssim": 0.9733
+      },
+      "prop:0309.png": {
+        "psnr": 30.475,
+        "ssim": 0.9707
+      },
+      "prop:0319.png": {
+        "psnr": 34.818,
+        "ssim": 0.9867
+      },
+      "low:0329.png": {
+        "psnr": 31.344,
+        "ssim": 0.9796
+      },
+      "low:0339.png": {
+        "psnr": 26.232,
+        "ssim": 0.9472
+      },
+      "low:0349.png": {
+        "psnr": 27.738,
+        "ssim": 0.9573
+      },
+      "low:0359.png": {
+        "psnr": 29.84,
+        "ssim": 0.9811
+      },
+      "low:0369.png": {
+        "psnr": 25.878,
+        "ssim": 0.9666
+      },
+      "low:0379.png": {
+        "psnr": 30.211,
+        "ssim": 0.9734
+      },
+      "low:0389.png": {
+        "psnr": 30.234,
+        "ssim": 0.9763
+      },
+      "low:0399.png": {
+        "psnr": 31.68,
+        "ssim": 0.9771
+      },
+      "low:0409.png": {
+        "psnr": 26.947,
+        "ssim": 0.9063
+      },
+      "low:0419.png": {
+        "psnr": 30.431,
+        "ssim": 0.9721
+      },
+      "low:0429.png": {
+        "psnr": 28.48,
+        "ssim": 0.963
+      },
+      "low:0439.png": {
+        "psnr": 29.89,
+        "ssim": 0.9843
+      },
+      "low:0449.png": {
+        "psnr": 26.784,
+        "ssim": 0.9665
+      },
+      "low:0459.png": {
+        "psnr": 24.425,
+        "ssim": 0.9261
+      },
+      "low:0469.png": {
+        "psnr": 29.513,
+        "ssim": 0.9661
+      },
+      "low:0479.png": {
+        "psnr": 30.62,
+        "ssim": 0.9784
+      },
+      "low:0489.png": {
+        "psnr": 34.247,
+        "ssim": 0.9892
+      },
+      "low:0499.png": {
+        "psnr": 28.297,
+        "ssim": 0.9666
+      },
+      "low:0509.png": {
+        "psnr": 29.104,
+        "ssim": 0.9819
+      },
+      "low:0519.png": {
+        "psnr": 25.602,
+        "ssim": 0.9714
+      }
+    },
+    "psnr": 30.0,
+    "ssim": 0.9693
+  },
+  "shot": {
+    "frames": {
+      "Shot_A_Overview:0523.png": {
+        "psnr": 31.561,
+        "ssim": 0.9776
+      },
+      "Shot_B_Raft:0524.png": {
+        "psnr": 32.733,
+        "ssim": 0.9796
+      },
+      "Shot_C_Bus:0525.png": {
+        "psnr": 29.393,
+        "ssim": 0.9709
+      },
+      "Shot_D_Low:0526.png": {
+        "psnr": 27.421,
+        "ssim": 0.9673
+      }
+    },
+    "psnr": 30.277,
+    "ssim": 0.9739
+  },
+  "captures_1920x1080_vs_baseline": {
+    "Shot_A_Overview": {
+      "psnr": 33.51,
+      "ssim": 0.9847
+    },
+    "Shot_B_Raft": {
+      "psnr": 31.86,
+      "ssim": 0.9762
+    },
+    "Shot_C_Bus": {
+      "psnr": 29.45,
+      "ssim": 0.9714
+    },
+    "Shot_D_Low": {
+      "psnr": 27.73,
+      "ssim": 0.9708
+    }
+  }
+}

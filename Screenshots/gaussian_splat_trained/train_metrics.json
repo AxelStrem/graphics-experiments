@@ -1,0 +1,137 @@
+{
+  "scene": "res://Scenes/Baseline/PropShowcase/PropShowcase.tscn",
+  "views": "Experiments/GaussianSplat/data/views/PropShowcase",
+  "image_size": [
+    1280,
+    720
+  ],
+  "frames": {
+    "train": 471,
+    "val": 52,
+    "shot": 4
+  },
+  "strategy": "default",
+  "cap": null,
+  "noise_lr": null,
+  "gdgs_cull_in_training": false,
+  "steps": 30000,
+  "sh_degree": 1,
+  "seeds": 300000,
+  "normalised_frame": {
+    "centre": [
+      1.2619649644490267,
+      4.563225016994462,
+      -9.506126733532376
+    ],
+    "scale_m": 38.80484611031316
+  },
+  "splats": 644200,
+  "ply_bytes": 66997432,
+  "train_seconds": 1519.9,
+  "gpu_seconds": 1508.8,
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "peak_gpu_memory_gb": 6.12,
+  "torch": "2.9.1+cu130",
+  "gsplat": "1.5.3",
+  "space": "PSNR/SSIM after the scene's tonemapper and sRGB, against the linear frames; glow not modelled",
+  "val": {
+    "psnr": 32.03904590815478,
+    "ssim": 0.9766384764359548,
+    "per_view_psnr": [
+      36.986,
+      33.753,
+      26.19,
+      33.02,
+      34.364,
+      33.511,
+      30.844,
+      32.214,
+      31.624,
+      33.721,
+      35.728,
+      33.904,
+      41.75,
+      36.072,
+      30.871,
+      33.171,
+      32.735,
+      32.186,
+      32.548,
+      32.148,
+      33.785,
+      33.151,
+      30.954,
+      29.788,
+      28.381,
+      33.5,
+      34.967,
+      31.596,
+      31.59,
+      33.142,
+      32.82,
+      39.936,
+      32.579,
+      26.937,
+      28.768,
+      32.472,
+      26.321,
+      34.166,
+      31.408,
+      33.399,
+      28.995,
+      32.398,
+      30.105,
+      30.666,
+      27.908,
+      25.034,
+      31.496,
+      33.888,
+      35.196,
+      27.747,
+      29.733,
+      25.864
+    ]
+  },
+  "shots": {
+    "Shot_A_Overview": 32.817,
+    "Shot_B_Raft": 34.068,
+    "Shot_C_Bus": 32.711,
+    "Shot_D_Low": 28.293
+  },
+  "train_subset": {
+    "psnr": 35.317999803982275,
+    "ssim": 0.9864432848989964
+  },
+  "history": [
+    {
+      "step": 5000,
+      "splats": 412830,
+      "val_psnr": 28.753653365921984,
+      "val_ssim": 0.959683372424199
+    },
+    {
+      "step": 10000,
+      "splats": 537862,
+      "val_psnr": 30.251177086584295,
+      "val_ssim": 0.9681230244728235
+    },
+    {
+      "step": 15000,
+      "splats": 644200,
+      "val_psnr": 31.328029657890195,
+      "val_ssim": 0.9734642918293293
+    },
+    {
+      "step": 20000,
+      "splats": 644200,
+      "val_psnr": 31.87917827636866,
+      "val_ssim": 0.9758806985158187
+    },
+    {
+      "step": 25000,
+      "splats": 644200,
+      "val_psnr": 32.02095606899094,
+      "val_ssim": 0.9765953341355691
+    }
+  ]
+}

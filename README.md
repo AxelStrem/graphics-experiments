@@ -332,6 +332,118 @@ godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_look.gd
   editor.
 - The unstyled Blockout stills are in `Screenshots/gaussian_splat/Blockout/`.
 
+### Trained splats
+
+`Scenes/Experiments/GaussianSplatTrained/PropShowcase/` is PropShowcase drawn entirely as
+splats trained with gsplat (nerfstudio) from renders of the baseline scene. Every mesh is
+hidden, the ground included, and one `GaussianSplat` at the identity stands in for them.
+Only the sky stays, as it is the environment's background. The poses are known, so no
+COLMAP is needed, and the seed points come from depth renders, not from structure from
+motion.
+
+```
+godot --path . -s res://Experiments/GaussianSplat/tools/render_views.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn
+python Experiments/GaussianSplat/train/train_splats.py Experiments/GaussianSplat/data/views/PropShowcase
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_trained.gd -- PropShowcase [--force]
+godot --path . -s res://Experiments/GaussianSplat/tools/render_views.gd -- --replay Experiments/GaussianSplat/data/views/PropShowcase/transforms.json res://Scenes/Experiments/GaussianSplatTrained/PropShowcase/PropShowcase.tscn --out Experiments/GaussianSplat/data/replay/PropShowcase
+python Experiments/GaussianSplat/train/compare_views.py Experiments/GaussianSplat/data/views/PropShowcase Experiments/GaussianSplat/data/replay/PropShowcase --json Screenshots/gaussian_splat_trained/godot_psnr.json --sheet Screenshots/gaussian_splat_trained/heldout.png
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/GaussianSplatTrained --out res://Screenshots/gaussian_splat_trained --bench
+```
+
+- **`render_views`** (windowed, about 75 s) renders 527 cameras at 1280x720 into
+  `data/views/<Scene>/` (830 MB, ignored):
+  - 160 on shells round the objects, 60 along the BenchPath, 8 round each object, and 200
+    near the ground. Every 10th camera is held out for validation. The scene's `Shot_*`
+    cameras are rendered too, but never trained on.
+  - Per camera it writes four images: the final frame (`images/`), the same frame before
+    tonemapping (`linear/`, EXR), the sky alone (`sky/`), and, for every 4th camera,
+    depth (`depth/`).
+  - It also writes a `transforms.json` in the nerfstudio convention: camera to world in
+    OpenGL axes, in the scene's own y-up world.
+  - The script's header gives the details. `--replay` renders a scene from the cameras of
+    an existing `transforms.json`.
+- **What is fitted.** GDGS composites splats before tonemapping and glow. It blends their
+  sRGB-encoded colours, converts the result to linear, and lays it over the frame, which is
+  the sky here.
+  - Each training step does the same over the view's sky render, and compares the result
+    with the linear frame.
+  - The comparison is made after the scene's ACES tonemapper (its exposure and white, as
+    in Godot's shader) and sRGB, with 0.8 L1 + 0.2 (1 - SSIM).
+  - The trainer's evaluation culls splats as GDGS does: a splat whose centre lies off
+    screen by more than 20% is not drawn. gsplat would draw it, and a large ground splat
+    just beside a low camera projects to a smear over the whole frame.
+  - Training draws those smears all the same (`--gdgs-cull` culls them). The smears
+    penalise large ground splats near low cameras, and that keeps GDGS's low views clear.
+    With the cull in training, the trainer's held-out PSNR rose 1.3 dB, but in Godot it
+    fell 0.8 dB, and up to 8 dB on the lowest views.
+  - No camera is placed below the ground. One that was saw through the one-sided ground
+    plane, and taught the ground's splats to be transparent.
+- **Training** uses gsplat's default strategy (3DGS clone, split and prune), 30k steps,
+  SH degree 1, in a frame normalised to the cameras.
+  - Its MCMC strategy is there (`--strategy mcmc`) but fails on these views. Each splat is
+    out of view most of the time, so the opacity regulariser fades it, relocation then
+    grows it, and the held-out PSNR falls after about 2k steps.
+  - The output goes to `data/trained/<Scene>/`: `splats.ply` (standard 3DGS), `metrics.json`
+    and `preview/`. The trainer's header gives the details.
+- **`compare_views`** measures the copy end to end in Godot, through GDGS, tonemapping and
+  glow: PSNR and SSIM of the replayed held-out and shot frames against the reference
+  frames.
+
+Results (RTX 3090):
+
+| | |
+| --- | --- |
+| Splats | 644k (seeded from 300k depth points), `splats.ply` 64 MB |
+| Training | 25 min for 30k steps (1509 s of GPU time in the steps, 43 s to load the views), peak 6.1 GB |
+| Held-out views (52), trainer | PSNR 32.04 dB, SSIM 0.977 |
+| Held-out views (52), in Godot | PSNR 30.00 dB, SSIM 0.969 (worst view 24.4 dB, a camera 0.2 m above the ground) |
+| Shot captures against the baseline captures, 1920x1080 (A / B / C / D) | 33.5 / 31.9 / 29.5 / 27.7 dB |
+| Training views (every 10th), trainer | PSNR 35.3 dB |
+| Bench path GPU time | 5.18 ms (baseline meshes 1.86 ms; 1.19M mesh-made splats 4.16 ms) |
+
+- `Screenshots/gaussian_splat_trained/` holds the stills and `bench.json`. It also has
+  `baseline_vs_trained.png` (baseline left, splats right), `heldout.png` (reference
+  above, Godot below), `godot_psnr.json` (per frame) and `train_metrics.json` (the
+  trainer's `metrics.json`).
+- Unlike the mesh-made splats, the trained ones carry the scene's shadows, ambient
+  occlusion and the far ground out to the horizon.
+- They lose fine detail: the bus's windows and tyres, thin edges, the shadow edges. Close
+  to the ground the sand gets a faint blotchy texture. The lowest views (cameras 0.2 m up)
+  are the worst, at 24-27 dB.
+- The trainer scores 2-3 dB above Godot on the same views. It compares linear frames
+  through the tonemapper, with no glow and no MSAA; Godot compares final frames.
+- The `.ply` is not committed. Run the first three commands before opening the copy.
+
+#### Installing gsplat
+
+No prebuilt gsplat wheel matches Python 3.14 with torch 2.9.1+cu130, so it is built from
+source. What worked on this machine (Visual Studio 18 with the MSVC 14.44 toolset, CUDA
+13.1, RTX 3090):
+
+```
+python -m pip install ninja jaxtyping rich
+curl -L -o gsplat-1.5.3.tar.gz https://files.pythonhosted.org/packages/6d/94/a0963873708223385ac926112dc3e40ab08297784ac53d95309b4cb5a801/gsplat-1.5.3.tar.gz
+Experiments\GaussianSplat\train\gsplat_env.bat python -m pip install --no-build-isolation --no-deps gsplat-1.5.3.tar.gz
+python -c "import gsplat.csrc"
+```
+
+(The tarball is gsplat 1.5.3's source distribution on PyPI.)
+
+- `gsplat_env.bat` sets up the build environment, then runs the command:
+  - it loads MSVC 14.44 (`vcvars64.bat -vcvars_ver=14.44`);
+  - it points `CUDA_HOME` at CUDA 13.1, whose major version matches torch's cu130 (the 12.0
+    on PATH does not);
+  - it builds for the 3090's architecture only (`TORCH_CUDA_ARCH_LIST=8.6`).
+- The build takes about half an hour. The extension is `gsplat/csrc.pyd` in the user
+  site-packages.
+- `--no-build-isolation` lets the build see the installed torch. Without it, pip cannot
+  even read the package's requirements.
+- **JIT does not work.** gsplat's own wheel (`py3-none-any`) compiles its CUDA code the
+  first time it is imported. On Windows that compile fails, because gsplat passes the GCC
+  flag `-Wno-attributes` to `cl` (error D8021). The source build's `setup.py` handles
+  Windows, so build from source instead.
+- The trainer then needs only `python`, with `numpy`, `opencv-python` and `torch`.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
