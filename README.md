@@ -263,11 +263,14 @@ godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experim
   - Its colour is the albedo texel at its UV times the material colour (and the vertex
     colour where the material uses it). Texels an alpha scissor would cut are dropped.
   - The splats are unlit, so the scene's sun (N·L) and ambient colour are baked into the
-    colour, in linear light. `--flat` stores plain albedo instead. Shadows are neither
-    baked nor cast. `--report` lists meshes, materials and areas only.
+    colour, in linear light. `--flat` stores plain albedo instead. `--shadows` bakes
+    the sun's shadows too (see below). `--report` lists meshes, materials and areas only.
 - `apply_splats` copies the manifest's scene, hides each listed mesh, and puts a
   `GaussianSplat` named `<mesh>_Splats` beside it with the same transform. It adds the
   compositor effect too.
+- `apply_splats --mesh-shadows` keeps each replaced mesh as a shadow caster only, instead
+  of hiding it, so the props cast onto the ground. Such a mesh writes no depth to the main
+  pass, so it hides no splats and needs no bias.
 - At the defaults PropShowcase has 1.19M splats. The tower (753 m²) and the bus (170 m²)
   hit the cap; everything else is at 4000/m². Stills and `bench.json` are in
   `Screenshots/gaussian_splat/`.
@@ -280,6 +283,35 @@ godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experim
   | 0.25x (1000/m²) | 0.30M | 2.29 | soft, lumpy edges; the sampling pattern shows as diagonal rows |
   | 1x (4000/m²) | 1.19M | 4.16 | close; fine scaly texture and ragged edges up close |
   | 4x (16000/m²) | 4.76M | 11.14 | hard to tell from the mesh, but loading takes minutes (GDScript decode) |
+
+### Splat shadows
+
+The splat copy alone has no shadows: the meshes are hidden, so nothing casts onto the
+ground, and the baked light is only N·L. There are two remedies, and they combine:
+
+```
+godot --path . -s res://Experiments/GaussianSplat/tools/mesh_to_splats.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn --under Props --shadows --out res://Experiments/GaussianSplat/data/meshes_shadowed/PropShowcase
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- --out res://Scenes/Experiments/GaussianSplatShadowMesh --mesh-shadows
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- --data res://Experiments/GaussianSplat/data/meshes_shadowed/PropShowcase --out res://Scenes/Experiments/GaussianSplatShadowBaked
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- --data res://Experiments/GaussianSplat/data/meshes_shadowed/PropShowcase --out res://Scenes/Experiments/GaussianSplatShadowBoth --mesh-shadows
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/GaussianSplatShadow<Variant> --out res://Screenshots/gaussian_splat_shadows/<variant> --bench
+python Experiments/GaussianSplat/tools/shadow_sheet.py . Shot_B_Raft Screenshots/gaussian_splat_shadows/compare_Shot_B_Raft.png 0.4
+```
+
+- **Mesh shadows** (`apply_splats --mesh-shadows`): the hidden meshes stay in the shadow
+  maps (`SHADOWS_ONLY`), so the ground gets the baseline's shadows exactly. The splats
+  themselves receive none, as they are unlit.
+- **Baked shadows** (`mesh_to_splats --shadows`): every shadow-casting mesh of the scene
+  (the ground too) gets a Jolt trimesh collider, and each sunlit sample casts a ray
+  towards the sun from `--shadow-bias` (default 1 cm) off its face; a hit leaves only the
+  ambient. Every node gets its own file, as the light now depends on position. For
+  PropShowcase: 622k rays, 36.6% blocked, 5.2 s in all (4 s without). Alpha-scissored
+  meshes would shadow as solid triangles.
+- **Both** is the closest to the baseline. Sheets of the five (baseline, plain, mesh,
+  baked, both) per shot: `Screenshots/gaussian_splat_shadows/compare_<Shot>.png`.
+- GPU time on the bench path, RTX 3090, 1920x1080: mesh 3.70 ms, baked 3.71 ms, both
+  3.75 ms, against 4.16 ms for the plain copy, an earlier run (the bench varies by about
+  ±1 ms between runs). So the shadow pass adds nothing measurable. The baseline is 1.86 ms.
 
 ### Splat looks
 

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Copies a baseline scene and draws its meshes as the splat clouds mesh_to_splats.gd made.
 ##
-##   godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- [--data <dir>] [--out <root>] [--force]
+##   godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- [--data <dir>] [--out <root>] [--mesh-shadows] [--force]
 ##
 ## --data is the folder mesh_to_splats.gd wrote (default
 ## res://Experiments/GaussianSplat/data/meshes/PropShowcase); its manifest.json names the
@@ -12,6 +12,11 @@ extends SceneTree
 ## same transform, so the cloud (in the mesh's object space) lands where the mesh was.
 ## GDGS's compositor effect is added to the WorldEnvironment. Meshes the manifest does not
 ## name (the ground, the sky) stay meshes. --force replaces a copy that exists.
+##
+## --mesh-shadows keeps each replaced mesh as a shadow caster only
+## (SHADOW_CASTING_SETTING_SHADOWS_ONLY) instead of hiding it: it is drawn into the sun's
+## shadow maps but not into the main pass, so it casts the props' shadows onto the ground
+## while the splats draw the colour, and it writes no depth the splats could be hidden by.
 ##
 ## The copy then captures like the baseline:
 ##   godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/GaussianSplat --out res://Screenshots/gaussian_splat --bench
@@ -26,6 +31,7 @@ func _init() -> void:
 	var data := DEFAULT_DATA
 	var out := DEFAULT_OUT
 	var force := false
+	var mesh_shadows := false
 	var i := 0
 	while i < args.size():
 		match args[i]:
@@ -35,15 +41,17 @@ func _init() -> void:
 				out = args[i + 1].trim_suffix("/"); i += 1
 			"--force":
 				force = true
+			"--mesh-shadows":
+				mesh_shadows = true
 			_:
-				printerr("usage: godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- [--data <dir>] [--out <root>] [--force]")
+				printerr("usage: godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- [--data <dir>] [--out <root>] [--mesh-shadows] [--force]")
 				quit(2)
 				return
 		i += 1
-	quit(0 if _apply(data, out, force) == OK else 1)
+	quit(0 if _apply(data, out, force, mesh_shadows) == OK else 1)
 
 
-func _apply(data: String, out_root: String, force: bool) -> Error:
+func _apply(data: String, out_root: String, force: bool, mesh_shadows: bool) -> Error:
 	var text := FileAccess.get_file_as_string(data.path_join("manifest.json"))
 	var manifest = JSON.parse_string(text) if text != "" else null
 	if not manifest is Dictionary:
@@ -95,7 +103,10 @@ func _apply(data: String, out_root: String, force: bool) -> Error:
 			splat.transform = mi.transform
 			mi.get_parent().add_child(splat)
 			splat.owner = root
-			mi.visible = false
+			if mesh_shadows:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			else:
+				mi.visible = false
 			# A property changed on a node inside an instanced scene is only saved when
 			# every instance it sits in is marked editable ("Editable Children").
 			var up := mi.get_parent()
@@ -113,7 +124,7 @@ func _apply(data: String, out_root: String, force: bool) -> Error:
 	if err != OK:
 		printerr("apply_splats: cannot save %s (error %d)" % [scene_path, err])
 		return err
-	print("apply_splats: %s -> %s, %d splat nodes, %d splats in all" % [src, dst, placed, int(manifest.get("total_splats", 0))])
+	print("apply_splats: %s -> %s, %d splat nodes, %d splats in all%s" % [src, dst, placed, int(manifest.get("total_splats", 0)), ", meshes cast shadows" if mesh_shadows else ""])
 	return ERR_DOES_NOT_EXIST if missing > 0 else OK
 
 

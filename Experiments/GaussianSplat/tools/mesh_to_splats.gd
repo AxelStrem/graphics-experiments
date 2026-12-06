@@ -18,6 +18,9 @@ extends SceneTree
 ##   --thin <f>         the thin axis, along the normal, as a fraction of that (default 0.1)
 ##   --opacity <f>      every splat's opacity (default 0.98)
 ##   --flat             store the plain albedo, without the baked lighting
+##   --shadows          bake the sun's shadows too: drop the sun term where a ray towards
+##                      the sun is blocked by any shadow-casting mesh of the scene
+##   --shadow-bias <m>  how far along the face normal the ray starts (default 0.01)
 ##   --report           only list the meshes, their materials and areas; write nothing
 ##
 ## Each mesh is sampled area-uniformly: every triangle gets area * density samples on
@@ -29,9 +32,16 @@ extends SceneTree
 ##
 ## The splats are unlit, so lighting is baked into the colour unless --flat: the scene's
 ## first DirectionalLight3D as N.L with the WorldEnvironment's ambient colour, in linear
-## light, with the interpolated vertex normal turned into world space. No shadows are
-## baked or cast. As the light depends on the instance's orientation, a lit mesh used at
-## several orientations gets one file per orientation; a --flat mesh gets one file.
+## light, with the interpolated vertex normal turned into world space. As the light depends
+## on the instance's orientation, a lit mesh used at several orientations gets one file
+## per orientation; a --flat mesh gets one file.
+##
+## With --shadows the sun term is also tested for shadow: every MeshInstance3D of the scene
+## that casts shadows (not only the converted ones; the ground too) gets a trimesh
+## collider, and each sample the sun faces casts a physics ray towards the sun, from
+## --shadow-bias metres off its face. A hit drops the sun term, leaving the ambient. The
+## light then depends on where an instance stands too, so every node gets its own file.
+## Alpha-scissored meshes shadow as solid triangles.
 ##
 ## manifest.json lists, per file: the mesh, the splat count, the surface area, the density
 ## used, and the scene paths of the MeshInstance3Ds it stands in for. Experiments/
@@ -61,6 +71,8 @@ var _thin := 0.1
 var _opacity := 0.98
 var _flat := false
 var _report := false
+var _shadows := false
+var _shadow_bias := 0.01
 
 var _sun_dir := Vector3.UP  # towards the light, world space
 var _sun_color := Color.BLACK  # linear, times energy
@@ -68,6 +80,10 @@ var _ambient := Color.BLACK  # linear, times energy
 var _images := {}  # Texture2D -> Image (RGBA8, sRGB)
 var _unknown_materials := {}
 var _errors := 0
+var _space: PhysicsDirectSpaceState3D
+var _ray: PhysicsRayQueryParameters3D
+var _rays := 0
+var _shadowed := 0
 
 
 func _initialize() -> void:
@@ -101,6 +117,10 @@ func _parse_args(args: PackedStringArray) -> void:
 				_flat = true
 			"--report":
 				_report = true
+			"--shadows":
+				_shadows = true
+			"--shadow-bias":
+				_shadow_bias = value.to_float(); i += 1
 			_:
 				_scene_path = a
 		i += 1
@@ -108,7 +128,7 @@ func _parse_args(args: PackedStringArray) -> void:
 
 func _run() -> void:
 	if _scene_path == "" or _density <= 0.0 or _cap <= 0:
-		printerr("usage: godot --path . -s res://Experiments/GaussianSplat/tools/mesh_to_splats.gd -- <scene.tscn> [--out <dir>] [--under A,B] [--exclude A,B] [--density n] [--cap n] [--size f] [--thin f] [--opacity f] [--flat] [--report]")
+		printerr("usage: godot --path . -s res://Experiments/GaussianSplat/tools/mesh_to_splats.gd -- <scene.tscn> [--out <dir>] [--under A,B] [--exclude A,B] [--density n] [--cap n] [--size f] [--thin f] [--opacity f] [--flat] [--shadows] [--shadow-bias m] [--report]")
 		quit(2)
 		return
 	var packed := load(_scene_path) as PackedScene
@@ -126,8 +146,11 @@ func _run() -> void:
 	var out_abs := ProjectSettings.globalize_path(_out_dir)
 	if not _report:
 		DirAccess.make_dir_recursive_absolute(out_abs)
+	if _shadows and not _flat and not _report:
+		await _build_occluders(root)
 	print("mesh_to_splats: %s, %d files, density %.0f/m2, cap %d, %s -> %s" % [
-		scene_name, entries.size(), _density, _cap, "flat albedo" if _flat else "lit", out_abs])
+		scene_name, entries.size(), _density, _cap,
+		"flat albedo" if _flat else ("lit, shadowed" if _space != null else "lit"), out_abs])
 
 	var started := Time.get_ticks_msec()
 	var manifest_entries := []
@@ -169,12 +192,16 @@ func _run() -> void:
 			"thin": _thin,
 			"opacity": _opacity,
 			"lit": not _flat,
+			"shadows": _space != null,
 			"total_splats": total,
 			"entries": manifest_entries,
 		}
 		var f := FileAccess.open(out_abs.path_join("manifest.json"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(manifest, "  "))
 		f.close()
+	if _space != null:
+		print("mesh_to_splats: %d shadow rays, %d blocked (%.1f%% of the sunlit samples)" % [
+			_rays, _shadowed, 100.0 * _shadowed / maxf(_rays, 1)])
 	print("mesh_to_splats: %d splats in %.1f s, %d errors" % [total, (Time.get_ticks_msec() - started) / 1000.0, _errors])
 	quit(1 if _errors > 0 else 0)
 
@@ -208,9 +235,42 @@ func _global_transform(node: Node, root: Node) -> Transform3D:
 	return t
 
 
+## Gives every shadow-casting mesh of the scene a trimesh collider in this SceneTree's
+## world, and readies the ray query the shadow test uses. The scene itself stays out of
+## the tree; only the colliders are added, at the meshes' transforms.
+func _build_occluders(root: Node) -> void:
+	var holder := Node3D.new()
+	holder.name = "ShadowOccluders"
+	get_root().add_child(holder)
+	var shapes := 0
+	for node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree() \
+				or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		var shape := mi.mesh.create_trimesh_shape()
+		if shape == null:
+			continue
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		body.add_child(col)
+		body.transform = _global_transform(mi, root)
+		holder.add_child(body)
+		shapes += 1
+	# Let the physics server take the bodies in before querying it.
+	await physics_frame
+	await physics_frame
+	_space = holder.get_world_3d().direct_space_state
+	_ray = PhysicsRayQueryParameters3D.new()
+	_ray.hit_back_faces = true
+	print("mesh_to_splats: %d shadow casters" % shapes)
+
+
 ## Groups the scene's MeshInstance3Ds into files: one per mesh, or with baked light one
-## per mesh and orientation. Each entry gives the file name, the mesh, the materials of
-## its first node, the normal matrix of that node (world space) and the node paths.
+## per mesh and orientation (with --shadows, one per node). Each entry gives the file
+## name, the mesh, the materials of its first node, its transform and normal matrix
+## (world space) and the node paths.
 func _collect(root: Node) -> Array:
 	var by_key := {}
 	var result := []
@@ -219,13 +279,16 @@ func _collect(root: Node) -> Array:
 		var mi := node as MeshInstance3D
 		if mi.mesh == null or not mi.is_visible_in_tree() or not _wanted(mi, root):
 			continue
-		var basis := _global_transform(mi, root).basis
+		var xform := _global_transform(mi, root)
+		var basis := xform.basis
+		var path := String(root.get_path_to(mi))
 		var key: Variant = mi.mesh
-		if not _flat:
+		if _shadows and not _flat:
+			key = path
+		elif not _flat:
 			# Orientations that light the same up to rounding share one file.
 			var b := basis.orthonormalized()
 			key = "%d|%s" % [mi.mesh.get_instance_id(), str([b.x.snappedf(0.01), b.y.snappedf(0.01), b.z.snappedf(0.01)])]
-		var path := String(root.get_path_to(mi))
 		if by_key.has(key):
 			by_key[key].nodes.append(path)
 			continue
@@ -246,7 +309,7 @@ func _collect(root: Node) -> Array:
 		used_names[name] = true
 		var entry := {
 			"name": name, "mesh_name": mesh_name, "mesh": mi.mesh, "materials": materials,
-			"normal_basis": basis.inverse().transposed(), "nodes": [path],
+			"xform": xform, "normal_basis": basis.inverse().transposed(), "nodes": [path],
 		}
 		by_key[key] = entry
 		result.append(entry)
@@ -352,6 +415,8 @@ func _convert(entry: Dictionary) -> Dictionary:
 	var log_thin := log(sigma * _thin)
 	var opacity_logit := log(_opacity / (1.0 - _opacity))
 	var normal_basis: Basis = entry.normal_basis
+	var xform: Transform3D = entry.xform
+	var ray_length := 1000.0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(entry.name)
 	var rows := PackedFloat32Array()
@@ -381,6 +446,7 @@ func _convert(entry: Dictionary) -> Dictionary:
 			var face_n := e1.cross(e2).normalized()
 			if face_n == Vector3.ZERO:
 				continue
+			var face_nw := (normal_basis * face_n).normalized()
 			# Flat along the face: the splat's z axis (its thin one) turned onto the normal.
 			var rot := Quaternion(Vector3.BACK, face_n) if face_n.dot(Vector3.BACK) > -0.999 else Quaternion(Vector3.UP, PI)
 			var off_u := rng.randf()
@@ -413,13 +479,23 @@ func _convert(entry: Dictionary) -> Dictionary:
 					if nn.length_squared() > 1e-12:
 						n = nn.normalized()
 				var col := albedo
+				var p := a + e1 * u + e2 * v
 				if not _flat:
 					var nw := (normal_basis * n).normalized()
-					var light := _ambient + _sun_color * maxf(nw.dot(_sun_dir), 0.0)
+					var n_dot_l := maxf(nw.dot(_sun_dir), 0.0)
+					if n_dot_l > 0.0 and _space != null:
+						# Start off the face itself, so the ray does not hit its own triangle.
+						var wp := xform * p + face_nw * _shadow_bias
+						_ray.from = wp
+						_ray.to = wp + _sun_dir * ray_length
+						_rays += 1
+						if not _space.intersect_ray(_ray).is_empty():
+							n_dot_l = 0.0
+							_shadowed += 1
+					var light := _ambient + _sun_color * n_dot_l
 					col = Color(albedo.r * light.r, albedo.g * light.g, albedo.b * light.b)
 				# The SH colour is sRGB, as in 3DGS (GDGS linearises it when compositing).
 				col = col.linear_to_srgb()
-				var p := a + e1 * u + e2 * v
 				var o := count * PLY_PROPERTIES.size()
 				if o + PLY_PROPERTIES.size() > rows.size():
 					rows.resize(rows.size() * 2)
