@@ -34,6 +34,10 @@ enum DebugView {
 	get:
 		return _display_mode
 @export_enum("Composite", "GS Alpha", "GS Color", "GS Depth", "Scene Depth", "Depth Reject Mask") var debug_view: int = DebugView.COMPOSITE
+# Local patch (graphics-experiments): a stylisation of every splat, any Resource with a
+# pack() -> PackedFloat32Array laid out as the projection shader's style block (the
+# project's SplatStyle). Null leaves the splats as they are.
+@export var style: Resource
 
 var rd: RenderingDevice
 var shader: RID
@@ -128,7 +132,8 @@ func _render_callback(_effect_callback_type: int, render_data: RenderData) -> vo
 			camera_data["transform"],
 			camera_data["projection"],
 			camera_data["world_position"],
-			_get_depth_capture_alpha()
+			_get_depth_capture_alpha(),
+			_get_style_floats()
 		)
 		if gsplat_result.is_empty():
 			continue
@@ -246,6 +251,11 @@ func _projection_to_column_major_floats(matrix: Projection) -> Array:
 		matrix.z[0], matrix.z[1], matrix.z[2], matrix.z[3],
 		matrix.w[0], matrix.w[1], matrix.w[2], matrix.w[3]
 	]
+
+func _get_style_floats() -> PackedFloat32Array:
+	if style != null and style.has_method("pack"):
+		return style.pack()
+	return PackedFloat32Array()
 
 func _get_depth_capture_alpha() -> float:
 	if depth_capture_alpha == null:

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SplatStyle" format=3]
+
+[ext_resource type="Script" path="res://Experiments/GaussianSplat/splat_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+keep_fraction = 0.1
+anisotropy = 2
+elongation = 5.0
+stroke_angle = 45.0
+saturation = 0.0
+metadata/description = "Hatching on screen: one splat in 10 as 5x strokes at 45 degrees, in grey."

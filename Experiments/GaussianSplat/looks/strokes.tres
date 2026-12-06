@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SplatStyle" format=3]
+
+[ext_resource type="Script" path="res://Experiments/GaussianSplat/splat_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+keep_fraction = 0.16
+elongation = 3.0
+saturation = 1.2
+metadata/description = "Brush strokes: one splat in 6, grown, stretched 3x along its own major axis."

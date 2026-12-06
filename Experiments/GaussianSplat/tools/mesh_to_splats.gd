@@ -312,7 +312,10 @@ func _convert(entry: Dictionary) -> Dictionary:
 	var surfaces := []
 	var area := 0.0
 	for s in mesh.get_surface_count():
-		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+		# Only an ArrayMesh says its primitive type; the PrimitiveMesh shapes (boxes,
+		# capsules, tori: Blockout's) are all triangles but PointMesh.
+		var triangles: bool = mesh.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES if mesh is ArrayMesh 				else not mesh is PointMesh
+		if not triangles:
 			continue
 		var arrays := mesh.surface_get_arrays(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

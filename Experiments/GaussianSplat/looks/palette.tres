@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="SplatStyle" format=3]
+
+[ext_resource type="Script" path="res://Experiments/GaussianSplat/splat_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+palette = PackedColorArray(0.11, 0.09, 0.13, 1, 0.36, 0.2, 0.17, 1, 0.71, 0.38, 0.2, 1, 0.93, 0.71, 0.38, 1, 0.44, 0.55, 0.38, 1, 0.96, 0.93, 0.82, 1)
+metadata/description = "Snapped to a six-colour warm palette."

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Experiments/GaussianSplat/tools/capture_looks.gd" id="1_looks"]
+
+[node name="CaptureLooks" type="Node"]
+script = ExtResource("1_looks")

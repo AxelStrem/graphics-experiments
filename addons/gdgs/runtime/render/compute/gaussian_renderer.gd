@@ -5,6 +5,18 @@ class_name GaussianRenderer
 const RenderingDeviceContext := preload("res://addons/gdgs/runtime/render/compute/gaussian_rendering_device_context.gd")
 const RADIX := 256
 const MAX_SORT_ELEMENTS_PER_SPLAT := 10
+# Local patch (graphics-experiments): the style block that follows the 8 scalars of the
+# projection shader's Uniforms - 5 vec4 of parameters and an 8-colour palette, as
+# SplatStyle.pack() writes them. This one leaves every splat as it is.
+const STYLE_FLOAT_COUNT := 52
+const STYLE_IDENTITY := [
+	1.0, 0.0, 0.0, 1.0,
+	0.0, 1.0, 0.0, 0.0,
+	0.0, 1.0, 0.0, 0.0,
+	0.0, 1.0, 2.0, 40.0,
+	0.25, 1.0, 0.0, 0.0,
+]
+const UNIFORMS_BYTES := (8 + STYLE_FLOAT_COUNT) * 4
 
 func render_for_compositor(
 	state_cache: GaussianGpuStateCache,
@@ -13,7 +25,8 @@ func render_for_compositor(
 	camera_transform: Transform3D,
 	camera_projection: Projection,
 	camera_world_position: Vector3,
-	depth_capture_alpha: float = 0.5
+	depth_capture_alpha: float = 0.5,
+	style_floats: PackedFloat32Array = PackedFloat32Array()
 ) -> Dictionary:
 	state_cache.flush_pending_cleanup()
 
@@ -49,7 +62,7 @@ func render_for_compositor(
 	if state.camera_push_constants.is_empty():
 		return {}
 
-	_rasterize_state(state, point_count, scene_registry.get_light_count())
+	_rasterize_state(state, point_count, scene_registry.get_light_count(), style_floats)
 	if state.descriptors.has("render_texture") and state.descriptors.has("depth_texture"):
 		return {
 			"color_alpha_texture": state.descriptors["render_texture"].rid,
@@ -57,7 +70,7 @@ func render_for_compositor(
 		}
 	return {}
 
-func _rasterize_state(state, point_count: int, light_count: int) -> void:
+func _rasterize_state(state, point_count: int, light_count: int, style_floats := PackedFloat32Array()) -> void:
 	if state.context == null:
 		return
 
@@ -74,6 +87,11 @@ func _rasterize_state(state, point_count: int, light_count: int) -> void:
 		light_count
 	])
 	state.context.device.buffer_update(state.descriptors["uniforms"].rid, 0, 8 * 4, uniforms)
+	var style := PackedFloat32Array(STYLE_IDENTITY)
+	style.resize(STYLE_FLOAT_COUNT)
+	for i in mini(style_floats.size(), STYLE_FLOAT_COUNT):
+		style[i] = style_floats[i]
+	state.context.device.buffer_update(state.descriptors["uniforms"].rid, 8 * 4, STYLE_FLOAT_COUNT * 4, style.to_byte_array())
 	state.context.device.buffer_clear(state.descriptors["histogram"].rid, 0, 4 + 4 * RADIX * 4)
 	state.context.device.buffer_clear(state.descriptors["tile_bounds"].rid, 0, state.tile_dims.x * state.tile_dims.y * 2 * 4)
 

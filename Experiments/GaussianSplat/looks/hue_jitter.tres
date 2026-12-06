@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SplatStyle" format=3]
+
+[ext_resource type="Script" path="res://Experiments/GaussianSplat/splat_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+hue_jitter = 0.2
+saturation = 1.6
+metadata/description = "Confetti: each splat's hue turned by up to a fifth of a turn, colour boosted."

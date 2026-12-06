@@ -11,7 +11,7 @@ screenshots of the untouched scenes.
 | --- | --- |
 | `Prefabs/ Meshes/ Materials/ Textures/ Shaders/` | The "Raft on the Desert" low-poly pack (EmacEArt, see `Documentation/`). **Read-only**: shared by every scene. |
 | `addons/EZ-Tree-Godot-Port/` | Procedural tree generator, third-party (MIT). Patched locally: the patches are listed under "Local patches" in its `README.md`. Otherwise read-only. |
-| `addons/gdgs/` | GDGS, a Gaussian splat renderer, third-party (MIT), vendored unchanged; see its `README.md`. Read-only. |
+| `addons/gdgs/` | GDGS, a Gaussian splat renderer, third-party (MIT). Patched locally: the patches are listed under "Local patches" in its `README.md`. Otherwise read-only. |
 | `Scenes/DemoScene.tscn` | The pack's own demo scene, as shipped. |
 | `Scenes/Baseline/<Name>/` | The baseline test scenes, one folder each. |
 | `Screenshots/baseline/` | Baseline stills (`<Scene>/<Shot>.png`) and `bench.json`. Godot ignores this folder (`.gdignore`). |
@@ -196,7 +196,7 @@ godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experim
 ## Gaussian splats
 
 Scenes, or their objects, drawn as clouds of 3D Gaussian splats. The renderer is GDGS
-(`addons/gdgs/`, vendored unchanged, MIT). Its compute backend projects the splats every
+(`addons/gdgs/`, vendored with a few local patches, MIT). Its compute backend projects the splats every
 frame, radix-sorts them on the GPU by tile and depth, blends them tile by tile, and
 composites the result over the frame through a `CompositorEffect`, tested against the
 scene's depth. So meshes hide splats and splats hide meshes, and it works inside the
@@ -280,6 +280,57 @@ godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experim
   | 0.25x (1000/m²) | 0.30M | 2.29 | soft, lumpy edges; the sampling pattern shows as diagonal rows |
   | 1x (4000/m²) | 1.19M | 4.16 | close; fine scaly texture and ragged edges up close |
   | 4x (16000/m²) | 4.76M | 11.14 | hard to tell from the mesh, but loading takes minutes (GDScript decode) |
+
+### Splat looks
+
+A `SplatStyle` (`splat_style.gd`, a Resource) restyles every splat of a scene. Set it as
+the `style` of the scene's `GaussianCompositorEffect` (a local patch of GDGS). The
+shaders apply it every frame, so it can be tuned live in the editor, with no new splat
+file. The defaults change nothing, and with no style the output matches upstream GDGS
+(checked: it differs from an unpatched capture by no more than two unpatched runs
+differ from each other).
+
+- **Size:** `size_scale`, and a floor and a ceiling on each screen axis's sigma in pixels
+  (`min_pixels`, `max_pixels`). `opacity_scale`.
+- **Count:** `keep_fraction` draws a fixed hashed subset. With `compensate`, the kept
+  splats grow by 1/sqrt(fraction) so the surface stays covered.
+- **Anisotropy:** `KEEP` (stretched by `elongation`), `ROUND` (same screen area),
+  `SCREEN` (strokes at `stroke_angle` on screen), or `SURFACE` (strokes along world up laid
+  into each splat's plane, turned by `stroke_angle`; flat tops fall back to world x). In
+  the stroke modes, `elongation` sets the stroke's length to width ratio, at equal area.
+- **Colour:** `color_mode` SH / DEPTH (cold to warm over `depth_near`..`depth_far`) /
+  NORMAL (view space), blended by `color_mix`. Then `saturation`, `hue_jitter` (per
+  splat), `palette` (nearest of up to 8 sRGB colours), and `levels` per channel.
+- **Kernel:** `GAUSSIAN`, `DISC` (hard edge at 2 sigma), or `RING` (the outer `ring_width`
+  of the disc).
+
+Large splats ask for more sort-buffer room than GDGS reserves (10 tile entries a splat on
+average). The overflow guard (a local patch) drops what does not fit, so a look that grows
+splats a lot should also thin them with `keep_fraction`, as `blobs` does.
+
+```
+godot --path . -s res://Experiments/GaussianSplat/tools/mesh_to_splats.gd -- res://Scenes/Baseline/Blockout/Blockout.tscn --exclude Ground --density 400 --cap 100000
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- --data res://Experiments/GaussianSplat/data/meshes/Blockout [--force]
+godot --path . res://Experiments/GaussianSplat/tools/capture_looks.tscn -- --scenes res://Scenes/Experiments/GaussianSplat [--looks a,b]
+python Experiments/GaussianSplat/tools/contact_sheet.py PropShowcase Shot_B_Raft
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_look.gd -- <copy.tscn> <look.tres | none>
+```
+
+- The presets are in `Experiments/GaussianSplat/looks/`; each one's
+  `metadata/description` says what it does.
+- `Scenes/Experiments/GaussianSplat/Blockout/` is Blockout as splats: every block but the
+  ground, at 400 splats/m² (1.65M splats; the blocks are large). Run the first two
+  commands before opening it. Grove is not converted: its EZ-Tree trees use
+  ShaderMaterials, which `mesh_to_splats` draws grey, with their leaves uncut.
+- `capture_looks` loads each scene once and switches the looks between shots. It writes
+  `Screenshots/gaussian_splat_<look>/<Scene>/<Shot>.png`, plus each shot's GPU time
+  (noisy: about ±1 ms between identical runs) in `Screenshots/gaussian_splat_looks.json`.
+  With `--looks none`, it captures with no style.
+- `contact_sheet` lays one shot of the baseline, the plain splats and every look side by
+  side: `Screenshots/gaussian_splat_looks_<Scene>_<Shot>.png`.
+- `apply_look` sets a preset on a saved copy, so that it opens with that look in the
+  editor.
+- The unstyled Blockout stills are in `Screenshots/gaussian_splat/Blockout/`.
 
 ## Rebuilding the baseline scenes
 

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SplatStyle" format=3]
+
+[ext_resource type="Script" path="res://Experiments/GaussianSplat/splat_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+min_pixels = 5.0
+opacity_scale = 0.7
+metadata/description = "A 5 px floor on splat size: distant things turn into soft blobs, near ones keep detail."

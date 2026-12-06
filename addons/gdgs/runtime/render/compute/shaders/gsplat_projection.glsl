@@ -21,6 +21,9 @@
 #define SH_C3_6 0.5900435899266435
 
 #define TILE_SIZE                (16)
+// Must match MAX_SORT_ELEMENTS_PER_SPLAT in gaussian_gpu_state_cache.gd: the sort buffers
+// hold this many tile entries per splat on average.
+#define MAX_SORT_ELEMENTS_PER_SPLAT (10u)
 #define NUM_BLOCKS_PER_WORKGROUP (32)
 #define SORT_WORKGROUP_SIZE      (512)
 #define SORT_PARTITION_DIVISION  (8)
@@ -87,6 +90,15 @@ layout (std140, set = 0, binding = 8) restrict uniform Uniforms {
 	ivec2 dims; // Texture size
 	int point_count;
 	int light_count; // relighting; 0 disables the loop entirely
+	// Local patch (graphics-experiments): the style block, as SplatStyle.pack() in
+	// Experiments/GaussianSplat/splat_style.gd writes it. GaussianRenderer.STYLE_IDENTITY
+	// is the block that changes nothing.
+	vec4 style_size;   // size scale, min sigma px, max sigma px, keep fraction
+	vec4 style_shape;  // anisotropy mode, elongation, stroke angle (rad), kernel
+	vec4 style_color;  // levels, saturation, hue jitter, palette size
+	vec4 style_tint;   // colour mode, colour mix, depth near, depth far
+	vec4 style_misc;   // ring width, opacity scale, -, -
+	vec4 style_palette[8];
 };
 
 // --- relighting (see CLAUDE.md, phase R4) ------------------------------------
@@ -236,6 +248,143 @@ vec3 relight_factor(
 	return vec3(unlit_level) + gain * irradiance;
 }
 
+// --- stylisation (local patch, graphics-experiments) ---------------------------
+
+/** A well-mixed hash of a 32-bit integer (PCG), as a float in [0, 1). */
+float hash01(in uint v) {
+	uint state = v * 747796405u + 2891336453u;
+	uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+	return float((word >> 22u) ^ word) / 4294967296.0;
+}
+
+/** The splat's normal: the direction of least spread of its 3D covariance, read off the
+    largest column of the adjugate (for a flat splat that matrix is nearly rank one). */
+vec3 covariance_normal(in mat3 m) {
+	vec3 c0 = cross(m[1], m[2]);
+	vec3 c1 = cross(m[2], m[0]);
+	vec3 c2 = cross(m[0], m[1]);
+	vec3 n = c0;
+	if (dot(c1, c1) > dot(n, n)) n = c1;
+	if (dot(c2, c2) > dot(n, n)) n = c2;
+	float len = length(n);
+	return len > 0.0 ? n / len : vec3(0.0, 1.0, 0.0);
+}
+
+/** A world point in the pixel coordinates of image_pos. */
+vec2 world_to_pixels(in vec3 world, in ivec2 dims) {
+	vec4 clip = projection_matrix * (view_matrix * vec4(world, 1.0));
+	return (clip.xy / clip.w + 1.0) * 0.5 * vec2(dims - 1);
+}
+
+/** Reshapes a projected 2D covariance (xx, xy, yy, in pixels squared) by the style's
+    anisotropy and pixel limits. */
+vec3 restyle_covariance(in vec3 cov, in mat3 world_covariance, in vec3 world_pos, in float view_depth, in ivec2 dims) {
+	float mid = 0.5 * (cov.x + cov.z);
+	float disc = sqrt(max(0.0, mid * mid - (cov.x * cov.z - cov.y * cov.y)));
+	float s1 = sqrt(mid + disc);
+	float s2 = sqrt(max(mid - disc, 1e-4));
+	vec2 v1 = abs(cov.y) > 1e-6 ? normalize(vec2(cov.y, mid + disc - cov.x)) : (cov.x >= cov.z ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+	int mode = int(style_shape.x + 0.5);
+	float elongation = max(style_shape.y, 1e-3);
+	if (mode == 0) {
+		s1 *= elongation;
+		s2 /= elongation;
+	} else {
+		float g = sqrt(s1 * s2);
+		s1 = g;
+		s2 = g;
+		if (mode >= 2) {
+			float angle = style_shape.z;
+			vec2 d;
+			if (mode == 2) {
+				d = vec2(cos(angle), sin(angle));
+			} else {
+				vec3 n = covariance_normal(world_covariance);
+				vec3 t = vec3(0.0, 1.0, 0.0) - n.y * n;
+				if (dot(t, t) < 1e-4) t = vec3(1.0, 0.0, 0.0) - n.x * n;
+				t = normalize(t);
+				t = cos(angle) * t + sin(angle) * cross(n, t);
+				float eps = 1e-3 * max(view_depth, 0.01);
+				d = world_to_pixels(world_pos + t * eps, dims) - world_to_pixels(world_pos, dims);
+			}
+			if (dot(d, d) > 1e-12) v1 = normalize(d);
+			s1 = g * elongation;
+			s2 = g / elongation;
+		}
+	}
+	if (style_size.y > 0.0) {
+		s1 = max(s1, style_size.y);
+		s2 = max(s2, style_size.y);
+	}
+	if (style_size.z > 0.0) {
+		s1 = min(s1, style_size.z);
+		s2 = min(s2, style_size.z);
+	}
+	vec2 v2 = vec2(-v1.y, v1.x);
+	float l1 = s1 * s1, l2 = s2 * s2;
+	return vec3(
+		l1 * v1.x * v1.x + l2 * v2.x * v2.x,
+		l1 * v1.x * v1.y + l2 * v2.x * v2.y,
+		l1 * v1.y * v1.y + l2 * v2.y * v2.y);
+}
+
+vec3 rgb_to_hsv(in vec3 c) {
+	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+}
+
+vec3 hsv_to_rgb(in vec3 c) {
+	vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+	return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
+
+/** The style's colour changes, on the splat's sRGB colour. */
+vec3 restyle_color(in vec3 c, in uint id, in float view_depth, in vec3 view_normal) {
+	int mode = int(style_tint.x + 0.5);
+	if (mode == 1) {
+		float t = clamp((view_depth - style_tint.z) / max(style_tint.w - style_tint.z, 1e-3), 0.0, 1.0);
+		vec3 ramp = t < 0.5
+			? mix(vec3(0.10, 0.25, 0.85), vec3(0.85, 0.85, 0.80), t * 2.0)
+			: mix(vec3(0.85, 0.85, 0.80), vec3(0.95, 0.40, 0.08), t * 2.0 - 1.0);
+		c = mix(c, ramp, style_tint.y);
+	} else if (mode == 2) {
+		c = mix(c, view_normal * 0.5 + 0.5, style_tint.y);
+	}
+	if (style_color.y != 1.0) {
+		float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		c = max(vec3(0.0), mix(vec3(luma), c, style_color.y));
+	}
+	if (style_color.z > 0.0) {
+		vec3 hsv = rgb_to_hsv(max(c, vec3(0.0)));
+		hsv.x = fract(hsv.x + (hash01(id ^ 0x9e3779b9u) * 2.0 - 1.0) * style_color.z);
+		c = hsv_to_rgb(hsv);
+	}
+	int palette_size = int(style_color.w + 0.5);
+	if (palette_size > 0) {
+		vec3 best = style_palette[0].rgb;
+		float best_d = 1e20;
+		for (int i = 0; i < palette_size; i++) {
+			vec3 d = c - style_palette[i].rgb;
+			// Weighted by the eye's sensitivity, so a palette's greys and greens are not
+			// picked over a closer hue.
+			float dist = dot(d * d, vec3(0.3, 0.59, 0.11));
+			if (dist < best_d) {
+				best_d = dist;
+				best = style_palette[i].rgb;
+			}
+		}
+		c = best;
+	}
+	if (style_color.x >= 2.0) {
+		float steps = style_color.x - 1.0;
+		c = floor(clamp(c, 0.0, 1.0) * steps + 0.5) / steps;
+	}
+	return c;
+}
+
 /** Computes a 2D projected covariance matrix from the given Gaussian parameters. */
 vec3 project_covariance(in mat3 covariance_3d, in float scale_modifier, in vec3 mean, in ivec2 dims) {
 	const mat3 cov_3d = covariance_3d * scale_modifier*scale_modifier;
@@ -283,6 +432,9 @@ void main() {
 	float is_visible = model_matrix[0][3];
 	if (is_visible < 0.5) return;
 	model_matrix[0][3] = 0.0;
+
+	// --- STYLE: COUNT --- (local patch) a fixed hashed subset of the splats.
+	if (style_size.w < 1.0 && hash01(uint(id)) >= style_size.w) return;
 	
 	// --- FRUSTUM CULLING ---
 	mat3 object_linear = mat3(model_matrix);
@@ -300,10 +452,15 @@ void main() {
 	float time_factor = ease_out_cubic(clamp(splat_time, 0, 1));
 	float time_factor_late = ease_out_cubic(clamp(splat_time - 0.35, 0, 1));
 
-	float splat_opacity = splat.opacity * time_factor_late*time_factor_late;
-	float splat_scale = mix(2.0, 1.0, time_factor_late);
+	float splat_opacity = min(splat.opacity * style_misc.y, 1.0) * time_factor_late*time_factor_late;
+	float splat_scale = mix(2.0, 1.0, time_factor_late) * style_size.x;
 
-	const vec3 covariance = project_covariance(world_covariance, splat_scale, view_pos.xyz, dims);
+	vec3 covariance = project_covariance(world_covariance, splat_scale, view_pos.xyz, dims);
+	// --- STYLE: SHAPE --- (local patch) only when it changes something, so that the
+	// identity style draws exactly what upstream does.
+	if (style_shape.x > 0.5 || style_shape.y != 1.0 || style_size.y > 0.0 || style_size.z > 0.0) {
+		covariance = restyle_covariance(covariance, world_covariance * splat_scale * splat_scale, world_pos.xyz, -view_pos.z, dims);
+	}
 	float det = covariance.x*covariance.z - covariance.y*covariance.y;
 	if (det == 0.0) return;
 
@@ -318,12 +475,24 @@ void main() {
 	// fewer screen tiles. This has the effect of making the image *slightly* brighter while
 	// minimizing perceptible tile artifacts.
 	float radius = pow(splat_opacity, 0.2) * 2.5*sqrt(max(eigenvalues.x, eigenvalues.y));
+	// Local patch: the hard kernels reach 2 sigma at full alpha, whatever the opacity.
+	float kernel = style_shape.w;
+	if (kernel > 0.5) radius = 2.0*sqrt(max(eigenvalues.x, eigenvalues.y)) + 1.0;
 	uvec4 rect_bounds = get_rect(image_pos, radius, grid_size);
 	uint num_tiles_touched = (rect_bounds.z - rect_bounds.x)*(rect_bounds.w - rect_bounds.y);
 
 	if (num_tiles_touched == 0 /*|| num_tiles_touched > grid_size.x*grid_size.y/3*/) return;
 
 	const uint buffer_size = atomicAdd(sort_buffer_size, num_tiles_touched);
+	// Local patch: the sort buffers hold MAX_SORT_ELEMENTS_PER_SPLAT entries per splat, and
+	// large splats (a style's size, or a near camera) can ask for more. A splat that does
+	// not fit gives its reservation back and is dropped. Any reservation made while this
+	// one was counted also overflows and is given back, so the kept entries stay
+	// contiguous from 0 and the final count never exceeds the buffers.
+	if (buffer_size + num_tiles_touched > uint(point_count) * MAX_SORT_ELEMENTS_PER_SPLAT) {
+		atomicAdd(sort_buffer_size, 0u - num_tiles_touched);
+		return;
+	}
 	uint sort_buffer_offset = buffer_size;
 	// SH coefficients live in the splat's object space, so the view direction
 	// must be brought into that space (issue #29). inverse(), not transpose():
@@ -345,13 +514,22 @@ void main() {
 		);
 	}
 
+	// --- STYLE: COLOUR --- (local patch)
+	if (style_tint.x > 0.5 || style_color.x >= 2.0 || style_color.y != 1.0 || style_color.z > 0.0 || style_color.w > 0.5) {
+		vec3 view_normal = mat3(view_matrix) * covariance_normal(world_covariance);
+		view_normal = normalize(view_normal);
+		if (dot(view_normal, view_pos.xyz) > 0.0) view_normal = -view_normal;
+		base_color = restyle_color(base_color, uint(id), -view_pos.z, view_normal);
+	}
+
 	RasterizeData data;
 	data.image_pos = image_pos;
 	data.conic = vec3(covariance.z, -covariance.y, covariance.x) / det; // Inverse 2D covariance
 	data.color = vec4(base_color, splat_opacity);
 	data.pos_xy = world_pos.xy;
 	data.pos_z = world_pos.z;
-	data.depth_data = vec4(-view_pos.z, 0.0, 0.0, 0.0);
+	// Local patch: y and z carry the kernel and the ring width to gsplat_render.glsl.
+	data.depth_data = vec4(-view_pos.z, kernel, style_misc.x, 0.0);
 	culled_buffer[id] = data;
 	barrier();
 

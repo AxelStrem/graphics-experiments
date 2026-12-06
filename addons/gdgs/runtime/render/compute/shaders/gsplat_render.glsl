@@ -51,6 +51,7 @@ shared vec3[WORKGROUP_SIZE] conic_tile;
 shared vec4[WORKGROUP_SIZE] color_tile;
 shared vec2[WORKGROUP_SIZE] image_pos_tile;
 shared float[WORKGROUP_SIZE] depth_tile;
+shared vec2[WORKGROUP_SIZE] kernel_tile; // local patch: kernel, ring width
 shared uint shared_t;
 
 const float INVALID_DEPTH = 1e20;
@@ -96,6 +97,7 @@ void main() {
         color_tile[id_local] = data.color;
         image_pos_tile[id_local] = data.image_pos;
         depth_tile[id_local] = data.depth_data.x;
+        kernel_tile[id_local] = data.depth_data.yz;
         if (id_local == 0) {
             shared_t = 0u; // Reset shared alpha
         }
@@ -110,6 +112,18 @@ void main() {
             float power = -0.5 * (conic.x * offset.x*offset.x + conic.z * offset.y*offset.y) - conic.y * offset.x*offset.y;
             // if (power > 0.0) continue; // Branching is slowwwwww
             float alpha = color.a * exp(power);
+            // Local patch (graphics-experiments): the style's hard kernels, on the
+            // Mahalanobis distance d = sqrt(-2 power), with the disc's edge at d = 2.
+            vec2 kernel = kernel_tile[j];
+            if (kernel.x > 0.5) {
+                float d = sqrt(max(-2.0 * power, 0.0));
+                float inside = 1.0 - smoothstep(1.9, 2.0, d);
+                if (kernel.x > 1.5) {
+                    float inner = 2.0 * (1.0 - kernel.y);
+                    inside *= smoothstep(inner - 0.1, inner, d);
+                }
+                alpha = color.a * inside;
+            }
             // if (alpha < MIN_ALPHA) continue;
             float next_t = t * (1.0 - alpha);
             if (

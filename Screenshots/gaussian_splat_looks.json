@@ -1,0 +1,234 @@
+{
+  "captured": "2026-12-06T02:06:08Z",
+  "adapter": "NVIDIA GeForce RTX 3090",
+  "size": [
+    1920,
+    1080
+  ],
+  "gpu_ms": {
+    "blobs": {
+      "Blockout": {
+        "Shot_A_Plaza": 1.99,
+        "Shot_B_Street": 2.98,
+        "Shot_C_Aerial": 2.18,
+        "Shot_D_Arch": 2.57
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 4.22,
+        "Shot_B_Raft": 3.58,
+        "Shot_C_Bus": 4.0,
+        "Shot_D_Low": 4.5
+      }
+    },
+    "depth": {
+      "Blockout": {
+        "Shot_A_Plaza": 4.52,
+        "Shot_B_Street": 5.26,
+        "Shot_C_Aerial": 4.2,
+        "Shot_D_Arch": 4.77
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 5.41,
+        "Shot_B_Raft": 2.21,
+        "Shot_C_Bus": 3.71,
+        "Shot_D_Low": 4.49
+      }
+    },
+    "disc": {
+      "Blockout": {
+        "Shot_A_Plaza": 3.67,
+        "Shot_B_Street": 5.1,
+        "Shot_C_Aerial": 4.91,
+        "Shot_D_Arch": 5.1
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 6.26,
+        "Shot_B_Raft": 2.16,
+        "Shot_C_Bus": 3.71,
+        "Shot_D_Low": 4.23
+      }
+    },
+    "hatch_screen": {
+      "Blockout": {
+        "Shot_A_Plaza": 7.61,
+        "Shot_B_Street": 6.4,
+        "Shot_C_Aerial": 4.62,
+        "Shot_D_Arch": 6.12
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 4.5,
+        "Shot_B_Raft": 3.93,
+        "Shot_C_Bus": 4.74,
+        "Shot_D_Low": 4.17
+      }
+    },
+    "hatch_surface": {
+      "Blockout": {
+        "Shot_A_Plaza": 8.1,
+        "Shot_B_Street": 6.29,
+        "Shot_C_Aerial": 4.74,
+        "Shot_D_Arch": 6.71
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 3.87,
+        "Shot_B_Raft": 3.54,
+        "Shot_C_Bus": 4.97,
+        "Shot_D_Low": 4.57
+      }
+    },
+    "hue_jitter": {
+      "Blockout": {
+        "Shot_A_Plaza": 3.58,
+        "Shot_B_Street": 5.44,
+        "Shot_C_Aerial": 4.52,
+        "Shot_D_Arch": 4.57
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 5.46,
+        "Shot_B_Raft": 2.16,
+        "Shot_C_Bus": 4.17,
+        "Shot_D_Low": 4.53
+      }
+    },
+    "min_size": {
+      "Blockout": {
+        "Shot_A_Plaza": 5.01,
+        "Shot_B_Street": 6.92,
+        "Shot_C_Aerial": 7.36,
+        "Shot_D_Arch": 5.59
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 7.32,
+        "Shot_B_Raft": 2.46,
+        "Shot_C_Bus": 4.29,
+        "Shot_D_Low": 5.1
+      }
+    },
+    "normals": {
+      "Blockout": {
+        "Shot_A_Plaza": 3.67,
+        "Shot_B_Street": 5.38,
+        "Shot_C_Aerial": 3.99,
+        "Shot_D_Arch": 4.58
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 5.49,
+        "Shot_B_Raft": 2.3,
+        "Shot_C_Bus": 3.71,
+        "Shot_D_Low": 3.39
+      }
+    },
+    "palette": {
+      "Blockout": {
+        "Shot_A_Plaza": 4.35,
+        "Shot_B_Street": 4.7,
+        "Shot_C_Aerial": 4.58,
+        "Shot_D_Arch": 5.14
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 6.95,
+        "Shot_B_Raft": 2.24,
+        "Shot_C_Bus": 3.57,
+        "Shot_D_Low": 4.39
+      }
+    },
+    "pointillist": {
+      "Blockout": {
+        "Shot_A_Plaza": 3.0,
+        "Shot_B_Street": 4.21,
+        "Shot_C_Aerial": 4.54,
+        "Shot_D_Arch": 4.0
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 3.47,
+        "Shot_B_Raft": 2.64,
+        "Shot_C_Bus": 3.35,
+        "Shot_D_Low": 4.1
+      }
+    },
+    "posterize": {
+      "Blockout": {
+        "Shot_A_Plaza": 4.99,
+        "Shot_B_Street": 5.28,
+        "Shot_C_Aerial": 4.79,
+        "Shot_D_Arch": 5.38
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 5.74,
+        "Shot_B_Raft": 2.29,
+        "Shot_C_Bus": 3.79,
+        "Shot_D_Low": 4.63
+      }
+    },
+    "ring": {
+      "Blockout": {
+        "Shot_A_Plaza": 2.89,
+        "Shot_B_Street": 3.79,
+        "Shot_C_Aerial": 4.03,
+        "Shot_D_Arch": 4.4
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 3.25,
+        "Shot_B_Raft": 2.93,
+        "Shot_C_Bus": 3.81,
+        "Shot_D_Low": 4.1
+      }
+    },
+    "round": {
+      "Blockout": {
+        "Shot_A_Plaza": 5.37,
+        "Shot_B_Street": 5.8,
+        "Shot_C_Aerial": 3.71,
+        "Shot_D_Arch": 4.13
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 5.6,
+        "Shot_B_Raft": 2.13,
+        "Shot_C_Bus": 3.89,
+        "Shot_D_Low": 4.4
+      }
+    },
+    "saturate": {
+      "Blockout": {
+        "Shot_A_Plaza": 4.49,
+        "Shot_B_Street": 4.81,
+        "Shot_C_Aerial": 5.24,
+        "Shot_D_Arch": 4.78
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 5.57,
+        "Shot_B_Raft": 2.29,
+        "Shot_C_Bus": 4.16,
+        "Shot_D_Low": 5.09
+      }
+    },
+    "sketch": {
+      "Blockout": {
+        "Shot_A_Plaza": 5.5,
+        "Shot_B_Street": 5.51,
+        "Shot_C_Aerial": 5.73,
+        "Shot_D_Arch": 5.28
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 3.96,
+        "Shot_B_Raft": 2.94,
+        "Shot_C_Bus": 4.25,
+        "Shot_D_Low": 3.86
+      }
+    },
+    "strokes": {
+      "Blockout": {
+        "Shot_A_Plaza": 7.01,
+        "Shot_B_Street": 5.91,
+        "Shot_C_Aerial": 4.61,
+        "Shot_D_Arch": 7.6
+      },
+      "PropShowcase": {
+        "Shot_A_Overview": 4.33,
+        "Shot_B_Raft": 3.75,
+        "Shot_C_Bus": 5.19,
+        "Shot_D_Low": 4.22
+      }
+    }
+  }
+}

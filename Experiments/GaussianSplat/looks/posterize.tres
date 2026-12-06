@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SplatStyle" format=3]
+
+[ext_resource type="Script" path="res://Experiments/GaussianSplat/splat_style.gd" id="1_style"]
+
+[resource]
+script = ExtResource("1_style")
+levels = 4
+saturation = 1.3
+metadata/description = "Four levels a channel, colour boosted."
