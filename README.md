@@ -241,6 +241,46 @@ godot --headless --path . -s res://Experiments/GaussianSplat/tools/add_splat_eff
 - `add_splat_effect` readies a copy made with `Tools/copy_scene.gd` for splats, and can
   place a `GaussianSplat` in it. The copy then captures like any other.
 
+### Splats from meshes
+
+`Scenes/Experiments/GaussianSplat/PropShowcase/` is PropShowcase with every prop drawn as
+splats made from its mesh. The ground and the sky stay meshes.
+
+```
+godot --path . -s res://Experiments/GaussianSplat/tools/mesh_to_splats.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn --under Props
+godot --headless --path . -s res://Experiments/GaussianSplat/tools/apply_splats.gd -- [--force]
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/GaussianSplat --out res://Screenshots/gaussian_splat --bench
+```
+
+- `mesh_to_splats` (run windowed: a headless run has no mesh data) writes one `.ply` per
+  unique mesh, in the mesh's object space, to `data/meshes/<Scene>/`, with a
+  `manifest.json` naming the nodes each file stands in for. The `.ply` files are ignored
+  (80 MB for PropShowcase), so run it before opening the copy; it takes about 4 s.
+  - Each mesh is sampled area-uniformly, `--density` splats per m² (default 4000), at most
+    `--cap` per mesh (default 300k; a larger mesh is sampled more sparsely).
+  - Each sample is one flat Gaussian in its triangle's plane, sized to the sample spacing
+    (`--size`, `--thin`).
+  - Its colour is the albedo texel at its UV times the material colour (and the vertex
+    colour where the material uses it). Texels an alpha scissor would cut are dropped.
+  - The splats are unlit, so the scene's sun (N·L) and ambient colour are baked into the
+    colour, in linear light. `--flat` stores plain albedo instead. Shadows are neither
+    baked nor cast. `--report` lists meshes, materials and areas only.
+- `apply_splats` copies the manifest's scene, hides each listed mesh, and puts a
+  `GaussianSplat` named `<mesh>_Splats` beside it with the same transform. It adds the
+  compositor effect too.
+- At the defaults PropShowcase has 1.19M splats. The tower (753 m²) and the bus (170 m²)
+  hit the cap; everything else is at 4000/m². Stills and `bench.json` are in
+  `Screenshots/gaussian_splat/`.
+- Density sweep (density and cap scaled together; Shot_B_Raft and the bench in
+  `Screenshots/gaussian_splat_d<factor>/`), RTX 3090, 1920x1080, bench path GPU time:
+
+  | Density | Splats | GPU ms | Look |
+  | --- | --- | --- | --- |
+  | baseline meshes | - | 1.86 | - |
+  | 0.25x (1000/m²) | 0.30M | 2.29 | soft, lumpy edges; the sampling pattern shows as diagonal rows |
+  | 1x (4000/m²) | 1.19M | 4.16 | close; fine scaly texture and ragged edges up close |
+  | 4x (16000/m²) | 4.76M | 11.14 | hard to tell from the mesh, but loading takes minutes (GDScript decode) |
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
