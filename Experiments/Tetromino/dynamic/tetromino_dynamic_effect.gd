@@ -7,7 +7,8 @@ extends TetrominoEffect
 ##   1. edges.glsl measures, per cell boundary, how strongly the depth buffer breaks along it;
 ##   2. repair.glsl re-tiles windows of 4 x 4 cells where a piece straddles an edge, changing
 ##      as few pieces as it can: only for a clear gain, and only max_changes windows a frame;
-##   3. tetromino_dynamic.glsl draws the mosaic from the buffer.
+##   3. tetromino_dynamic_prepass.glsl works out each piece's colour, as TetrominoEffect's
+##      pre-pass does, and tetromino_dynamic.glsl draws the mosaic from the two buffers.
 ## The tiling lives in screen space, as the fixed one does: a moving camera makes pieces
 ## re-snap to edges as the edges slide under them. See repair.glsl for the search.
 
@@ -67,6 +68,10 @@ func _get_shader_path() -> String:
 	return SHADER_DIR + "tetromino_dynamic.glsl"
 
 
+func _get_prepass_path() -> String:
+	return SHADER_DIR + "tetromino_dynamic_prepass.glsl"
+
+
 func _get_params() -> PackedFloat32Array:
 	var params := super._get_params()
 	var cell := _cell_size(_raster_size)
@@ -91,6 +96,8 @@ func _notification(what: int) -> void:
 				_rd.free_rid(rid)
 
 
+## The edge and repair passes, then TetrominoEffect's pre-pass, which reads the tiling as
+## the repair pass left it.
 func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> void:
 	if not _ensure_passes():
 		return
@@ -115,8 +122,12 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> v
 	_rd.compute_list_dispatch(list, groups.x, groups.y, 1)
 	_rd.compute_list_end()
 
-	if not adapt:
-		return
+	if adapt:
+		_repair(frame)
+	super(size, uniforms, frame)
+
+
+func _repair(frame: int) -> void:
 	var windows := (_grid.x / WINDOW) * (_grid.y / WINDOW)
 	var h := (frame * 0x9E3779B1) & 0xffffffff
 	var perm_a := 1
@@ -135,7 +146,7 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> v
 		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, [_counter]),
 	] as Array[RDUniform])
 	_rd.buffer_clear(_counter, 0, 4)
-	list = _rd.compute_list_begin()
+	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _repair_pipeline)
 	_rd.compute_list_bind_uniform_set(list, repair_set, 0)
 	_rd.compute_list_set_push_constant(list, repair_push, repair_push.size())
@@ -143,13 +154,13 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> v
 	_rd.compute_list_end()
 
 
-func _get_extra_uniforms(_view: int) -> Array[RDUniform]:
+func _get_extra_uniforms(view: int) -> Array[RDUniform]:
 	if not _state.is_valid():
 		return []
-	return [
-		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, [_state]),
-		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 6, [_edges]),
-	]
+	var extra := super(view)
+	extra.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, [_state]))
+	extra.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 6, [_edges]))
+	return extra
 
 
 ## The grid is a whole number of tori, so the generated tiling repeats across it exactly,

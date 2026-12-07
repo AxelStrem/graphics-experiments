@@ -168,6 +168,27 @@ baseline benchmark run the same afternoon gave numbers anywhere from 30 % faster
 slower than the tetromino run, so that file cannot resolve a cost this small. Compare it
 with `baseline/bench.json` only on a quiet machine.
 
+**Two passes.** All three tetromino effects run a pre-pass before the mosaic
+(`tetromino_prepass.glsl`, and `dynamic/` and `palette/` twins: the same
+`tetromino_mosaic.glslinc` with `PREPASS` defined). It runs one thread per cell, and writes the
+colour of the cell's piece to a buffer at binding 7: the mean, posterise, saturation and
+jitter, and for the palette effect the cell's palette index too. The main pass, one thread
+per pixel, reads that, applies `detail` (which depends on the pixel) and draws the bevel.
+Before, every pixel worked out its piece's mean again (4 x `samples`² taps), and in the
+palette effect its palette pair too. The output is the same: the stills of all three effects,
+the palette variants, 14 px cells, CELLS and PIECES modes and the palette effect with `detail`
+are pixel-identical to the code before, or within the run-to-run noise above.
+
+Cost of the effect, GPU time with the effect on minus off, alternating, at the four shots, 1920x1080,
+RTX 3090. The code before and after were measured in the same session; the "after" range is
+two runs:
+
+| Effect | Blockout before | after | RuinsVista before | after |
+| --- | --- | --- | --- | --- |
+| `TetrominoEffect` | 0.36 ms | 0.27–0.30 ms | 0.64 ms | 0.39–0.52 ms |
+| `TetrominoPaletteEffect` | 1.00 ms | 0.43–0.51 ms | 1.86 ms | 0.71–1.07 ms |
+| `TetrominoDynamicEffect` | 0.58 ms | 0.31–0.54 ms | 0.68 ms | 0.51–0.53 ms |
+
 ### Tetromino mosaic with a dynamic tiling
 
 `TetrominoDynamicEffect` (`Experiments/Tetromino/dynamic/`) is the same mosaic over a tiling
@@ -200,6 +221,9 @@ All on the GPU, with no readback, in three passes a frame:
    than `max_changes` windows have changed this frame. A window with next to no edge in it
    is skipped at once. Pieces straddling the window's border stay, so threads never write
    the same cell, and the tiling stays valid however many windows change at once.
+
+Then the mosaic's pre-pass (see "Two passes" above) works out the piece colours from the
+tiling as the repair pass left it, and the main pass draws them.
 
 The tiling is in screen space, like the fixed one: a moving camera makes pieces re-snap to
 edges as the edges slide under them. Carrying the tiling along with the camera (by motion
@@ -266,7 +290,7 @@ Checked:
 Godot does not reimport a `.glsl` when only a `.glslinc` it includes changed: after editing
 `tetromino_mosaic.glslinc` or `postfx_inc.glslinc`, delete the shader's file in
 `.godot/imported/` (or change the `.glsl` itself) before `--import`, or the capture runs the
-old shader. An `#include` inside an include is not resolved either, so the wrappers include
+old shader. That means every wrapper that includes it, the `*_prepass.glsl` ones too. An `#include` inside an include is not resolved either, so the wrappers include
 the three files one after another.
 
 ### Tetromino mosaic in a small palette
@@ -375,6 +399,12 @@ So the pair search costs about 0.45 ms, and the in-palette bevel about 0.3 ms. B
 work per piece done again for every pixel of it, as the plain mosaic does with its mean.
 The absolute numbers are higher than the 0.23 ms the plain mosaic measured before; GPU
 clocks on this machine vary between runs.
+
+That was before the pre-pass. The pre-pass now makes the choice once per cell, and the bevel
+shades come from a table of 32 colours x 9 shade factors that the pre-pass fills once a frame.
+The default now costs 0.4–1.1 ms, from 1.0–1.9 ms, about 0.1–0.5 ms over the plain mosaic in
+the same runs (see the table under "Two passes"). With `detail` above 0 the choice depends on
+each pixel's brightness, so the main pass still makes it per pixel, and costs what it did.
 
 ## Neural impostors
 

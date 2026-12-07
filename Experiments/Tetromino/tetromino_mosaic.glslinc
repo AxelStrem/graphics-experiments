@@ -9,6 +9,13 @@
 // pass keeps changing (see dynamic/tetromino_dynamic_effect.gd). palette/tetromino_palette.glsl
 // defines PALETTE: the piece colours are then tonemapped and chosen from a small palette,
 // by palette/tetromino_palette.glslinc, which it includes after this file.
+//
+// Each effect runs two passes of this file. The pre-pass (a wrapper that defines PREPASS:
+// tetromino_prepass.glsl and its dynamic/ and palette/ twins) runs one thread per cell and
+// works out the colour of the cell's piece, and under PALETTE its palette colour, into the
+// piece buffer. The main pass, one thread per pixel, reads that and draws the bevel. Done in
+// the main pass, the piece's mean and its palette choice were worked out again for every
+// pixel of the piece, which made the palette effect cost twice the plain mosaic.
 
 #define CELL_PX       pc.p0.x
 #define SAMPLES       int(pc.p0.y)
@@ -49,9 +56,28 @@ ivec2 wrap_cell(ivec2 cell) {
 }
 #endif
 
+// Written by the pre-pass, read by the main pass. First a table of in-palette bevel shades,
+// shade_buf[i * SHADE_KINDS + kind] = palette_shade(i, shade_factor(kind)), written under
+// PALETTE only; then one entry per cell of a grid of ceil(raster / cell) cells: rgb is the
+// colour of the cell's piece before DETAIL (in CELLS mode, the cell's final colour) and w,
+// under PALETTE, the cell's palette index, as a float (int bits would be denormals, which a
+// GPU may flush). The table is 32 x 9 uints, a multiple of 16 bytes, so piece_buf starts on
+// a vec4 boundary in std430.
+const int SHADE_KINDS = 9;
+const int SHADE_TABLE = 32 * SHADE_KINDS;
+#ifdef PREPASS
+layout(set = 0, binding = 7, std430) restrict writeonly buffer PieceBuffer {
+#else
+layout(set = 0, binding = 7, std430) restrict readonly buffer PieceBuffer {
+#endif
+	uint shade_buf[SHADE_TABLE];
+	vec4 piece_buf[];
+};
+
 #ifdef PALETTE
 // Defined in palette/tetromino_palette.glslinc, which uses this file's tables and hash.
 void palette_load_tables();
+int palette_count();
 vec3 palette_tonemap(vec3 color);
 int palette_pick(vec3 rgb, ivec2 cell, ivec2 rank_key, int shape, int k);
 int palette_pick_cell(vec3 rgb, ivec2 cell);
@@ -69,6 +95,22 @@ const int MODE_CELLS = 3;
 // viewport shows the same pieces as the capture, only smaller.
 float frame_scale() {
 	return pc.raster_size.y / 1080.0;
+}
+
+// The side of a cell in pixels. The effects' GDScript allocates the piece buffer from the
+// same sum, in double precision, with a margin for the rounding (TetrominoEffect._grid_cell).
+int cell_size() {
+#ifdef DYNAMIC
+	return DYN_CELL_PX;
+#else
+	return max(int(CELL_PX * frame_scale() + 0.5), 2);
+#endif
+}
+
+// The cell's entry in piece_buf.
+int piece_index(ivec2 cell, int cs) {
+	int w = (int(pc.raster_size.x) + cs - 1) / cs;
+	return cell.y * w + cell.x;
 }
 
 // The tables in workgroup memory. Indexed by a value computed per pixel, the const arrays
@@ -158,6 +200,56 @@ vec3 posterise(vec3 c) {
 	return q / (1.0 - q);
 }
 
+// The colour of a piece, before DETAIL: the mean of the frame over its four cells,
+// posterised, saturated and given its own brightness.
+vec3 piece_colour(ivec2 anchor, int shape, int cs, int samples) {
+	vec3 piece = vec3(0.0);
+	for (int j = 0; j < 4; j++) {
+		piece += cell_mean(anchor + cells_s[shape * 4 + j], cs, samples);
+	}
+	piece *= 0.25;
+	piece = posterise(piece);
+	float l = postfx_luma(piece);
+	piece = max(mix(vec3(l), piece, SATURATION), vec3(0.0));
+	// A little brightness of its own per piece, so neighbours of one flat colour still
+	// read as separate pieces.
+	piece *= 1.0 + PIECE_JITTER * (hash(anchor) * 2.0 - 1.0);
+	return piece;
+}
+
+// The factor a bevel kind scales the piece by: kind / 3 is the bevel (none, lit, shaded),
+// kind % 3 the line (none, the dark line round the piece, the seam between its cells),
+// multiplied in the order the main pass multiplies them, so the factor is the same float.
+float shade_factor(int kind) {
+	float r = 1.0;
+	int b = kind / 3;
+	int l = kind % 3;
+	if (b == 1) {
+		r *= 1.0 + BEVEL;
+	} else if (b == 2) {
+		r *= 1.0 - BEVEL;
+	}
+	if (l == 1) {
+		r *= 1.0 - GAP;
+	} else if (l == 2) {
+		r *= 1.0 - CELL_LINES;
+	}
+	return r;
+}
+
+#ifdef PALETTE
+// The palette index of a piece of colour rgb (scene-linear) at the given cell of it.
+int piece_pick(vec3 rgb, ivec2 cell, ivec2 anchor, int shape) {
+	int k = 0;
+	for (int j = 1; j < 4; j++) {
+		if (anchor + cells_s[shape * 4 + j] == cell) {
+			k = j;
+		}
+	}
+	return palette_pick(palette_tonemap(rgb), cell, anchor, shape, k);
+}
+#endif
+
 #ifdef DYNAMIC
 // EDGES: the measured boundary strengths over the mosaic, red or, where a piece crosses them, yellow; CHANGES: pieces changed in
 // the last few frames, tinted red and fading; INVALID: magenta wherever a cell's piece
@@ -205,6 +297,57 @@ vec3 debug_view(vec3 result, ivec2 cell, ivec2 f, int cs, ivec2 anchor, int shap
 }
 #endif
 
+#ifdef PREPASS
+// One thread per cell: the colour of the cell's piece, and its palette index.
+void main() {
+	// Before any thread returns: every thread of the group must reach the barrier.
+	load_tables();
+#ifdef PALETTE
+	// The bevel shades, by the first group: 288 searches over the palette, once a frame.
+	if (gl_WorkGroupID.x == 0u && gl_WorkGroupID.y == 0u) {
+		uint threads = gl_WorkGroupSize.x * gl_WorkGroupSize.y;
+		for (uint i = gl_LocalInvocationIndex; i < uint(SHADE_TABLE); i += threads) {
+			int pal = int(i) / SHADE_KINDS;
+			shade_buf[i] = pal < palette_count() ? uint(palette_shade(pal, shade_factor(int(i) % SHADE_KINDS))) : 0u;
+		}
+	}
+#endif
+	if (MODE == MODE_PASS_THROUGH || MODE == MODE_PIECES) {
+		return;
+	}
+	int cs = cell_size();
+	ivec2 grid = (ivec2(pc.raster_size) + cs - 1) / cs;
+	ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(cell, grid))) {
+		return;
+	}
+	int samples = clamp(SAMPLES, 1, 4);
+	int index = cell.y * grid.x + cell.x;
+	if (MODE == MODE_CELLS) {
+		vec3 m = cell_mean(cell, cs, samples);
+#ifdef PALETTE
+		m = palette_color(palette_pick_cell(palette_tonemap(m), cell));
+#endif
+		piece_buf[index] = vec4(m, 0.0);
+		return;
+	}
+	int shape;
+	ivec2 anchor;
+	piece_at(cell, shape, anchor);
+	// Each of a piece's four cells works out the same mean: four times the work of one
+	// thread per piece, but a 64th of what the main pass did at 8 px cells, and with no
+	// second pass to spread the result over the piece's cells.
+	vec3 piece = piece_colour(anchor, shape, cs, samples);
+	float pal = 0.0;
+#ifdef PALETTE
+	// With DETAIL, the choice depends on each pixel's brightness, and the main pass makes it.
+	if (DETAIL == 0.0) {
+		pal = float(piece_pick(piece, cell, anchor, shape));
+	}
+#endif
+	piece_buf[index] = vec4(piece, pal);
+}
+#else
 void main() {
 	// Before any thread returns: every thread of the group must reach the barrier.
 	load_tables();
@@ -224,23 +367,14 @@ void main() {
 		return;
 	}
 
-#ifdef DYNAMIC
-	int cs = DYN_CELL_PX;
-#else
-	int cs = max(int(CELL_PX * frame_scale() + 0.5), 2);
-#endif
-	int samples = clamp(SAMPLES, 1, 4);
+	int cs = cell_size();
 	ivec2 cell = pixel / cs;
 	ivec2 f = pixel - cell * cs;
 
 	if (MODE == MODE_CELLS) {
-		// Plain square pixelation over the same cells, for comparison.
-#ifdef PALETTE
-		vec3 m = palette_tonemap(cell_mean(cell, cs, samples));
-		imageStore(color, pixel, vec4(palette_color(palette_pick_cell(m, cell)), c.a));
-		return;
-#endif
-		imageStore(color, pixel, vec4(cell_mean(cell, cs, samples), c.a));
+		// Plain square pixelation over the same cells, for comparison, its colour (and
+		// palette colour) worked out by the pre-pass.
+		imageStore(color, pixel, vec4(piece_buf[piece_index(cell, cs)].rgb, c.a));
 		return;
 	}
 
@@ -258,17 +392,8 @@ void main() {
 		piece = vec3(hash(anchor), hash(anchor + ivec2(17, 0)), hash(anchor + ivec2(0, 29)));
 		piece = piece * piece;
 	} else {
-		piece = vec3(0.0);
-		for (int j = 0; j < 4; j++) {
-			piece += cell_mean(anchor + cells_s[shape * 4 + j], cs, samples);
-		}
-		piece *= 0.25;
-		piece = posterise(piece);
-		float l = postfx_luma(piece);
-		piece = max(mix(vec3(l), piece, SATURATION), vec3(0.0));
-		// A little brightness of its own per piece, so neighbours of one flat colour still
-		// read as separate pieces.
-		piece *= 1.0 + PIECE_JITTER * (hash(anchor) * 2.0 - 1.0);
+		vec4 pre = piece_buf[piece_index(cell, cs)];
+		piece = pre.rgb;
 		// Some of the frame's own detail kept inside the piece, as relative brightness.
 		float lp = postfx_luma(c.rgb);
 		float lm = postfx_luma(piece);
@@ -276,13 +401,8 @@ void main() {
 			piece *= mix(1.0, clamp(lp / lm, 0.25, 4.0), DETAIL);
 		}
 #ifdef PALETTE
-		int k = 0;
-		for (int j = 1; j < 4; j++) {
-			if (anchor + cells_s[shape * 4 + j] == cell) {
-				k = j;
-			}
-		}
-		pal = palette_pick(palette_tonemap(piece), cell, anchor, shape, k);
+		// Without DETAIL the piece's colour is the pre-pass's, and so is its choice.
+		pal = DETAIL == 0.0 ? int(pre.w) : piece_pick(piece, cell, anchor, shape);
 		piece = palette_color(pal);
 #endif
 	}
@@ -342,21 +462,27 @@ void main() {
 #else
 	vec3 result = piece;
 #endif
+	// Which of shade_factor's kinds this pixel is, for the in-palette shade table.
+	int kind = 0;
 	if (edge_d < bw) {
-		result *= lit_d <= shade_d ? 1.0 + BEVEL : 1.0 - BEVEL;
+		bool lit = lit_d <= shade_d;
+		result *= lit ? 1.0 + BEVEL : 1.0 - BEVEL;
+		kind = lit ? 3 : 6;
 	}
 	// A dark line one pixel wide (at 1080) round each piece, on its outer pixels.
 	float gw = max(s, 1.0);
 	if (edge_d < gw) {
 		result *= 1.0 - GAP;
+		kind += 1;
 	} else if ((dl < gw && !l_out) || (dt < gw && !t_out)) {
 		// The seam between two cells of one piece, on the left and top of the cell only,
 		// so it is one pixel wide.
 		result *= 1.0 - CELL_LINES;
+		kind += 2;
 	}
 #ifdef PALETTE
 	if (pal >= 0) {
-		result = palette_bevel_in_palette() ? palette_color(palette_shade(pal, result.x)) : piece * result.x;
+		result = palette_bevel_in_palette() ? palette_color(int(shade_buf[pal * SHADE_KINDS + kind])) : piece * result.x;
 	}
 #endif
 #ifdef DYNAMIC
@@ -364,3 +490,4 @@ void main() {
 #endif
 	imageStore(color, pixel, vec4(max(result, vec3(0.0)), c.a));
 }
+#endif

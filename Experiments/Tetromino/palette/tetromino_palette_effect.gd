@@ -25,6 +25,7 @@ enum Dither { NEAREST, PIECE_RANK, PIECE_HASH, CELL_SPLIT }
 enum Preset { EARTH_16, CUBE_8, CUSTOM }
 
 const SHADER := "res://Experiments/Tetromino/palette/tetromino_palette.glsl"
+const PREPASS_SHADER := "res://Experiments/Tetromino/palette/tetromino_palette_prepass.glsl"
 const MAX_COLOURS := 32
 const FLAG_BEVEL := 1
 
@@ -82,6 +83,10 @@ func _get_shader_path() -> String:
 	return SHADER
 
 
+func _get_prepass_path() -> String:
+	return PREPASS_SHADER
+
+
 func _get_params() -> PackedFloat32Array:
 	var params := super._get_params()
 	params[11] = dither
@@ -125,7 +130,8 @@ static func aces_white(w: float) -> float:
 	return (w * (w + A) - B) / (w * (C * w + D) + E)
 
 
-func _before_render(_size: Vector2i, _uniforms: Array[RDUniform], _frame_number: int) -> void:
+## Writes the palette, then runs the pre-pass, which chooses from it.
+func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame_number: int) -> void:
 	var cols := colours()
 	var data := PackedFloat32Array([exposure, aces_white(white), cols.size(),
 			FLAG_BEVEL if bevel_in_palette else 0])
@@ -139,7 +145,10 @@ func _before_render(_size: Vector2i, _uniforms: Array[RDUniform], _frame_number:
 	elif bytes != _palette_bytes:
 		_rd.buffer_update(_palette_buf, 0, bytes.size(), bytes)
 		_palette_bytes = bytes
+	super(size, uniforms, frame_number)
 
 
-func _get_extra_uniforms(_view: int) -> Array[RDUniform]:
-	return [_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, [_palette_buf])]
+func _get_extra_uniforms(view: int) -> Array[RDUniform]:
+	var extra := super(view)
+	extra.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, [_palette_buf]))
+	return extra

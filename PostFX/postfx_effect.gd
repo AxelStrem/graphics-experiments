@@ -39,6 +39,9 @@ var _failed := false
 var _frame := 0
 ## The raster size of the callback being run, for _get_params and _before_render.
 var _raster_size := Vector2i.ZERO
+## The main pass's push constant for view 0, for a _before_render pass that reads the same
+## parameters (raster size, frame counter and _get_params, as postfx_inc.glslinc lays them out).
+var _push := PackedFloat32Array()
 
 
 func _init() -> void:
@@ -57,8 +60,8 @@ func _get_params() -> PackedFloat32Array:
 
 ## Called once per frame before the main pass, on the render thread, for a subclass that
 ## runs compute passes of its own. `uniforms` are bindings 0 to 4 of the first view, as the
-## main pass gets them; add the shader's own after them. `_rd`, `_sampler`, `_load_shader`
-## and `_uniform` are for its use.
+## main pass gets them; add the shader's own after them. `_rd`, `_sampler`, `_load_shader`,
+## `_uniform` and `_push` are for its use.
 func _before_render(_size: Vector2i, _uniforms: Array[RDUniform], _frame_number: int) -> void:
 	pass
 
@@ -136,6 +139,7 @@ func _render_callback(_callback_type: int, render_data: RenderData) -> void:
 	var push := PackedFloat32Array([size.x, size.y, 0.0, _frame])
 	push.append_array(params)
 	push.resize(4 + MAX_PARAMS)
+	_push = push
 
 	var has_normals := needs_normal_roughness and buffers.has_texture(&"forward_clustered", &"normal_roughness")
 	if needs_color_copy:

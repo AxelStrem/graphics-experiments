@@ -52,15 +52,26 @@ int palette_count() {
 void palette_load_tables() {
 	uint t = gl_LocalInvocationIndex;
 	uint threads = gl_WorkGroupSize.x * gl_WorkGroupSize.y;
-	for (uint i = t; i < uint(TILING_SIZE * TILING_SIZE / 4); i += threads) {
-		ranks_s[i] = PIECE_RANKS[i];
+#ifdef PREPASS
+	bool choose = true;
+#else
+	// The main pass only draws the colours the pre-pass chose, but for DETAIL, with which it
+	// chooses them itself (see the mosaic's main): the ranks and Oklab colours are for that.
+	bool choose = DETAIL != 0.0;
+#endif
+	if (choose) {
+		for (uint i = t; i < uint(TILING_SIZE * TILING_SIZE / 4); i += threads) {
+			ranks_s[i] = PIECE_RANKS[i];
+		}
 	}
 	int n = palette_count();
 	if (int(t) < n) {
 		vec3 c = palette_buf[t].rgb;
 		pal_rgb_s[t] = c;
-		pal_lab_s[t] = oklab(c);
-		pal_luma_s[t] = postfx_luma(c);
+		if (choose) {
+			pal_lab_s[t] = oklab(c);
+			pal_luma_s[t] = postfx_luma(c);
+		}
 	}
 }
 

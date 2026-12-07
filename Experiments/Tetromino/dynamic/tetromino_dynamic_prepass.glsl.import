@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://3jguuaxkvw2w"
+path="res://.godot/imported/tetromino_dynamic_prepass.glsl-cfab6cc73785f015fed451c2689669a7.res"
+
+[deps]
+
+source_file="res://Experiments/Tetromino/dynamic/tetromino_dynamic_prepass.glsl"
+dest_files=["res://.godot/imported/tetromino_dynamic_prepass.glsl-cfab6cc73785f015fed451c2689669a7.res"]
+
+[params]
+
