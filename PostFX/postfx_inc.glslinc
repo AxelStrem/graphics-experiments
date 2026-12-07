@@ -23,6 +23,7 @@ layout(push_constant, std430) uniform PushConstant {
 	vec4 p0;
 	vec4 p1;
 	vec4 p2;
+	vec4 p3;
 } pc;
 
 // Raw depth of 0 is the far plane: the sky.

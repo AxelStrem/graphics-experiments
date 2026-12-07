@@ -4,7 +4,7 @@ extends CompositorEffect
 ## Base class of the full-screen post-process experiments: a compute shader run once per
 ## frame over the rendered image, after the transparent pass.
 ##
-## A subclass gives the shader's path (_get_shader_path) and up to 12 float parameters
+## A subclass gives the shader's path (_get_shader_path) and up to 16 float parameters
 ## (_get_params), and sets needs_normal_roughness / needs_color_copy in its _init if it
 ## reads those. Its shader includes res://PostFX/postfx_inc.glslinc, which declares the
 ## bindings this class fills:
@@ -14,13 +14,15 @@ extends CompositorEffect
 ##   3  scene          the renderer's scene data (projection matrices)
 ##   4  color_copy     a copy of the frame taken before the shader runs, or depth if not
 ##                     asked for - for shaders that read neighbours while writing the frame
-## and a push constant: the raster size, the view index and the parameters.
+## and a push constant: the raster size, the view index, the frame counter (`reserved`) and
+## the parameters. A subclass may add buffers or textures at bindings 5 and up
+## (_get_extra_uniforms) and run passes of its own before the main one (_before_render).
 ##
 ## POST_TRANSPARENT is the last callback Godot offers, and it runs before glow and
 ## tonemapping: the colour read here is linear HDR, and glow is added on top afterwards.
 ## Attach to a Compositor, on a WorldEnvironment or a Camera3D.
 
-const MAX_PARAMS := 12
+const MAX_PARAMS := 16
 const GROUP_SIZE := 8
 
 ## Set in a subclass's _init when its shader reads binding 4.
@@ -33,6 +35,10 @@ var _copy_shader: RID
 var _copy_pipeline: RID
 var _sampler: RID
 var _failed := false
+## Counts render callbacks; the shader reads it as pc.reserved (exact up to 2^24).
+var _frame := 0
+## The raster size of the callback being run, for _get_params and _before_render.
+var _raster_size := Vector2i.ZERO
 
 
 func _init() -> void:
@@ -47,6 +53,19 @@ func _get_shader_path() -> String:
 ## The shader's parameters, at most MAX_PARAMS floats, in the order the shader reads them.
 func _get_params() -> PackedFloat32Array:
 	return PackedFloat32Array()
+
+
+## Called once per frame before the main pass, on the render thread, for a subclass that
+## runs compute passes of its own. `uniforms` are bindings 0 to 4 of the first view, as the
+## main pass gets them; add the shader's own after them. `_rd`, `_sampler`, `_load_shader`
+## and `_uniform` are for its use.
+func _before_render(_size: Vector2i, _uniforms: Array[RDUniform], _frame_number: int) -> void:
+	pass
+
+
+## Extra uniforms of the main pass, at bindings 5 and up, for the view being drawn.
+func _get_extra_uniforms(_view: int) -> Array[RDUniform]:
+	return []
 
 
 func _notification(what: int) -> void:
@@ -108,11 +127,13 @@ func _render_callback(_callback_type: int, render_data: RenderData) -> void:
 	if size.x == 0 or size.y == 0:
 		return
 
+	_raster_size = size
 	var params := _get_params()
 	if params.size() > MAX_PARAMS:
 		push_error("PostFXEffect: more than %d parameters" % MAX_PARAMS)
 		params.resize(MAX_PARAMS)
-	var push := PackedFloat32Array([size.x, size.y, 0.0, 0.0])
+	_frame = (_frame + 1) & 0xffffff
+	var push := PackedFloat32Array([size.x, size.y, 0.0, _frame])
 	push.append_array(params)
 	push.resize(4 + MAX_PARAMS)
 
@@ -147,6 +168,9 @@ func _render_callback(_callback_type: int, render_data: RenderData) -> void:
 			_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 3, [scene_data.get_uniform_buffer()]),
 			_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4, [_sampler, copy]),
 		]
+		if view == 0:
+			_before_render(size, uniforms, _frame)
+		uniforms.append_array(_get_extra_uniforms(view))
 		var uniform_set := UniformSetCacheRD.get_cache(_shader, 0, uniforms)
 		push[2] = view
 		var bytes := push.to_byte_array()

@@ -114,6 +114,7 @@ the capture runs the new one.
 | --- | --- | --- | --- |
 | Cel shading | `Experiments/Cel/cel_effect.gd` | `Scenes/Experiments/Cel/` | `Screenshots/cel/` |
 | Tetromino mosaic | `Experiments/Tetromino/tetromino_effect.gd` | `Scenes/Experiments/Tetromino/` | `Screenshots/tetromino/`, `Screenshots/tetromino_c14/` |
+| Tetromino mosaic, dynamic tiling | `Experiments/Tetromino/dynamic/tetromino_dynamic_effect.gd` | `Scenes/Experiments/TetrominoDynamic/` | `Screenshots/tetromino_dynamic/` (and `_edges`, `_changes`, `_c2`, `_c8`, `_eager`) |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
 
 ### Tetromino mosaic
@@ -162,6 +163,107 @@ programs were using the GPU while `Screenshots/tetromino/bench.json` was taken. 
 baseline benchmark run the same afternoon gave numbers anywhere from 30 % faster to 35 %
 slower than the tetromino run, so that file cannot resolve a cost this small. Compare it
 with `baseline/bench.json` only on a quiet machine.
+
+### Tetromino mosaic with a dynamic tiling
+
+`TetrominoDynamicEffect` (`Experiments/Tetromino/dynamic/`) is the same mosaic over a tiling
+that changes from frame to frame, so that the piece boundaries settle onto the edges of
+objects instead of cutting across them. Only as few pieces as possible change per frame, so
+the tiling that is there is kept, and it is altered only where a piece straddles an edge.
+The static tiling is untouched; the same shader file draws both
+(`tetromino_mosaic.glslinc`, with `DYNAMIC` defined by `dynamic/tetromino_dynamic.glsl`).
+
+All on the GPU, with no readback, in three passes a frame:
+
+1. **State.** The tiling is a buffer with one `uint` per cell of the grid (the screen in
+   cells, rounded up to a multiple of the 32-cell torus): the piece byte as in
+   `tetromino_tiling.glslinc` (shape and the cell's index in it), and the frame of the cell's
+   last change above it. It starts as the generated torus (`init.glsl`).
+2. **Edges** (`edges.glsl`, a thread per cell). For the cell and the one right of it, and the
+   one below, the depth buffer's disparity (1 / distance, which is linear in screen space
+   along a plane) is sampled at the two cell centres, at `edge_samples` rows (or columns), a
+   cell apart. A boundary is an edge when a plane extrapolated from either side misses the
+   other side by more than `depth_edge`, relative, on both sides; optionally also when the
+   normals differ by more than `normal_edge`. The strength is the fraction of the samples
+   that break, smoothed over time by `edge_smoothing`. The test is made between cell
+   centres, not at the border: a silhouette is hardly ever on a cell border.
+3. **Repair** (`repair.glsl`, a thread per window of 4 x 4 cells). The windows are disjoint and
+   shift by a different offset every frame, and they are visited in a shuffled order. In a
+   window, the pieces lying entirely inside it are free, and a depth-first search tries every
+   tiling of the free cells with tetrominoes. A tiling costs the edge strength summed over
+   the cell pairs a piece joins, plus `change_cost` for each piece not already there; it is
+   taken only if it costs `accept_margin` less than the current one, and only while fewer
+   than `max_changes` windows have changed this frame. A window with next to no edge in it
+   is skipped at once. Pieces straddling the window's border stay, so threads never write
+   the same cell, and the tiling stays valid however many windows change at once.
+
+The tiling is in screen space, like the fixed one: a moving camera makes pieces re-snap to
+edges as the edges slide under them. Carrying the tiling along with the camera (by motion
+vectors) is not done. `PostFXEffect` got hooks for this, used by no other effect:
+`_before_render` (extra passes before the main one), `_get_extra_uniforms` (bindings 5 and
+up), a frame counter in the push constant, and a fourth parameter vector (16 parameters).
+
+Parameters, besides those of `TetrominoEffect`:
+
+- `adapt`: off freezes the tiling as it is now.
+- `max_changes`: windows changed per frame, over the whole screen (about 2500 windows at 1080p
+  with 8 px cells). Few: the pieces drift onto the edges slowly. Many: they snap.
+- `accept_margin`, `change_cost`: hysteresis and the price of a new piece, in units of edge
+  strength. Raise them to change less.
+- `depth_edge`, `normal_edge`, `edge_samples`, `edge_smoothing`: the edge measure. `normal_edge`
+  is off (0) by default, and with it no normal buffer is rendered.
+- `view`: `EDGES` draws the strengths, red where a piece boundary lies on the edge, yellow
+  where a piece still joins two cells across it; `CHANGES` tints the pieces changed in the
+  last 15 frames; `INVALID` paints magenta wherever the four cells of a piece do not all point
+  back at it, which would mean the repair broke the tiling.
+
+Making the copies, stills and clips:
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Tetromino/dynamic/tetromino_dynamic_effect.gd res://Scenes/Experiments/TetrominoDynamic
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/TetrominoDynamic --out res://Screenshots/tetromino_dynamic --bench
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/TetrominoDynamic --out res://Screenshots/tetromino_dynamic --only RuinsVista --video --no-stills --size 1280x720 --seconds 10 --crf 28
+```
+
+Stills of a still camera show a tiling that has settled; the point is the clips (the flythrough
+squeezed into 10 s, so the camera is faster than in the benchmark). Clips are `bench.mp4` in
+`Screenshots/tetromino_dynamic/{Blockout,PropShowcase,RuinsVista}`, and the fixed tiling over the
+same paths in `Screenshots/tetromino/{Blockout,RuinsVista}`, to compare. The other sets are
+RuinsVista from scratch copies that were not kept: `_c2` and `_c8` with `max_changes` 2 and 8
+(slow drift), `_eager` with `max_changes` 2048, `accept_margin` 0.1, `change_cost` 0.02 and
+`edge_smoothing` 0.2 (snaps to edges sooner, and more of the tiling is in motion). With 16 or
+256 changes the clip is the same file as with the default 64: on these paths fewer than 16
+windows a frame find a gain worth the margin, so the cap hardly binds; `accept_margin` and
+`change_cost` are what set how much changes. `_changes` is the same path in the `CHANGES`
+view (Blockout, PropShowcase, RuinsVista), `_edges` has stills in the `EDGES` view (Blockout,
+RuinsVista). Seen at 8 px cells the difference from the fixed tiling is mostly in how the
+boundaries along silhouettes sit; the flat regions keep the same pieces.
+
+Checked:
+
+- Validity. `view = INVALID` over the 10 s flythrough of each of the five scenes (300 frames
+  each): no magenta pixel in any frame (`tools/check_dynamic.py invalid <clip>`). A first version
+  did show it, from a negative `%` in the shader, which GLSL leaves undefined; the check does
+  see a broken tiling.
+- Pieces that change. In the `CHANGES` view with the default `max_changes`, the pieces changed
+  in the last 15 frames cover 0.6 to 1.8 % of the frame on average over those flythroughs
+  (`tools/check_dynamic.py changes <clip>`), so about 0.1 to 0.2 % of the pieces change in a
+  frame, in the places where the boundaries cross an edge.
+- The static effects are unchanged by the plumbing: Tetromino and Cel stills against the
+  committed ones differ by at most a few pixels (the run-to-run noise noted above).
+- Cost, GPU time at 1920x1080 with GPU timestamps around the passes, RTX 3090: edges 0.03 ms,
+  repair 0.25 to 0.35 ms (most of it the sync between the small passes: it hardly depends on
+  the scene), the mosaic itself 0.3 to 0.4 ms against about 0.23 ms for the fixed tiling, which
+  reads its tiling from shared memory and this one from a buffer. So the dynamic tiling costs
+  about 0.4 ms more than the fixed one. `Screenshots/tetromino_dynamic/bench.json` has the
+  frame times, but GPU clocks and other programs moved the frame times of the same scene by
+  a factor of 2 between runs, as for the fixed tiling, so compare passes, not that file.
+
+Godot does not reimport a `.glsl` when only a `.glslinc` it includes changed: after editing
+`tetromino_mosaic.glslinc` or `postfx_inc.glslinc`, delete the shader's file in
+`.godot/imported/` (or change the `.glsl` itself) before `--import`, or the capture runs the
+old shader. An `#include` inside an include is not resolved either, so the wrappers include
+the three files one after another.
 
 ## Neural impostors
 

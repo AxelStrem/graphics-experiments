@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b2r83s18qg6fs"
+path="res://.godot/imported/edges.glsl-4a4065bb993ad6a20a293ff26c114558.res"
+
+[deps]
+
+source_file="res://Experiments/Tetromino/dynamic/edges.glsl"
+dest_files=["res://.godot/imported/edges.glsl-4a4065bb993ad6a20a293ff26c114558.res"]
+
+[params]
+

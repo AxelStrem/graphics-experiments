@@ -19,6 +19,7 @@ extends Node
 ##                      (needs ffmpeg on PATH; not combined with --bench, which times frames)
 ##   --fps <n>          frame rate of the video (default 30)
 ##   --seconds <n>      length of the video (default: the path's "bench_seconds")
+##   --crf <n>          H.264 quality of the video, lower is better (default 20)
 ##
 ## A video renders every frame of the flythrough in order, the camera placed by frame index
 ## rather than by the clock, so a clip is the same on any machine. For TIME-driven motion
@@ -49,6 +50,7 @@ var _animate := false
 var _video := false
 var _fps := 30
 var _seconds := 0.0
+var _crf := 20
 
 var _viewport: SubViewport
 var _errors := 0
@@ -108,6 +110,8 @@ func _parse_args(args: PackedStringArray) -> void:
 				_fps = maxi(1, int(value)); i += 1
 			"--seconds":
 				_seconds = float(value); i += 1
+			"--crf":
+				_crf = clampi(int(value), 0, 51); i += 1
 			_:
 				push_warning("capture: unknown argument %s" % a)
 		i += 1
@@ -259,7 +263,7 @@ func _record_video(root: Node, scene_name: String, out_dir: String) -> void:
 	var code := OS.execute("ffmpeg", [
 		"-y", "-loglevel", "error", "-framerate", str(_fps),
 		"-i", tmp.path_join("frame_%05d.png"),
-		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart",
+		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", str(_crf), "-movflags", "+faststart",
 		video,
 	], output, true)
 	if code != OK:

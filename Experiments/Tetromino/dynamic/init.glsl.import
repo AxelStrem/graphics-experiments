@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cpwdd4pkv62c5"
+path="res://.godot/imported/init.glsl-94188b2afc99e484dc6e98ec6e09cd14.res"
+
+[deps]
+
+source_file="res://Experiments/Tetromino/dynamic/init.glsl"
+dest_files=["res://.godot/imported/init.glsl-94188b2afc99e484dc6e98ec6e09cd14.res"]
+
+[params]
+
