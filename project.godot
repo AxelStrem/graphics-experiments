@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="GraphicsExperiments"
+run/main_scene="res://Menu/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 

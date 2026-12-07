@@ -20,6 +20,7 @@ screenshots of the untouched scenes.
 | `Experiments/<Name>/` | An experiment's own code (effects, shaders). |
 | `Scenes/Experiments/<Name>/<Scene>/` | Copies of the baseline scenes with an experiment applied. |
 | `Screenshots/<experiment>/` | Its stills and `bench.json`, shot for shot with `baseline/`. |
+| `Menu/` | The test menu, the project's main scene: every scene above, opened with a first-person walker. |
 
 ## The test scenes
 
@@ -44,6 +45,72 @@ depends on. Each scene has:
 Prefabs are instanced, not copied, so every object is still a `MeshInstance3D` inside a
 prefab instance: an experiment can walk `find_children("*", "MeshInstance3D", true,
 false)` at runtime, or make the instances local in its copy and rework them.
+
+## The test menu
+
+The project's main scene, `Menu/main_menu.tscn`, is a menu of every scene above, so that
+an effect can be judged in motion as it would look in a first-person game. Run the
+project (the fork's editor binary, windowed):
+
+```
+godot --path .
+```
+
+The menu is a tree: an idea (Baseline, Post-process, Gaussian splats, Neural impostors,
+Neural splats), then its variants, then the test scenes that variant has. Only scenes that
+exist are listed: an effect made for PropShowcase alone shows PropShowcase alone. Esc or
+Backspace goes up a level.
+
+A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
+
+| Key | Does |
+| --- | --- |
+| WASD, mouse | walk, look |
+| Shift | run (fly faster when flying) |
+| Space | jump; up when flying |
+| F | fly, passing through everything (Space / Ctrl up and down) |
+| 1-9 | jump to the scene's `Shot_*` cameras, flying, to compare with the stills |
+| R | back to the start |
+| Esc | free the mouse (click to take it again); Esc again goes back to the menu |
+
+The walker starts under the scene's first `Shot_*` camera, standing on whatever is
+below it, with that camera's lens. The scene is loaded as it is and not changed on disk.
+At run time its cameras are switched off, and every mesh with no collider of its own gets
+a static trimesh body: the ground planes, Blockout's primitives and Grove's trees. Hidden
+meshes get one too, so a scene that hides its meshes behind splats keeps its ground.
+Meshes with a script, such as impostor quads, get none. The pack's prefabs bring their own
+colliders, except grass, which the walker passes through. A scene therefore needs no
+player, collision or anything else of its own to be walkable.
+
+To open a scene by path without the menu:
+`godot --path . res://Menu/play.tscn -- res://Scenes/Experiments/Cel/Grove/Grove.tscn`.
+
+### Adding a new effect to the menu
+
+1. Make its scenes as usual, `Scenes/Experiments/<Name>/<Scene>/<Scene>.tscn` (the rule
+   the capture tool uses). From then on they are in the menu, under **Unlisted**.
+2. Give it its place in the tree: add an entry to `Menu/effects.json`, under the idea it
+   belongs to, or as a new idea at the top level:
+
+   ```json
+   {
+   	"title": "Fixed colours",
+   	"description": "One line on what the variant does, shown beside the menu.",
+   	"folder": "res://Scenes/Experiments/TetrominoFixed"
+   }
+   ```
+
+   An entry with `"children": [...]` is a submenu. One with `"folder"` lists the scenes in
+   that folder. One with `"scene": "res://..."` opens that one scene, for a scene that is
+   not in the usual layout.
+3. Check it: `godot --headless --path . -s res://Tools/check_menu.gd [-- --only <Name>]`
+   prints the tree, and fails when a scene folder is missing from the menu or listed
+   twice. It then opens each scene in the play scene and checks that the walker stands on
+   something, or flies where there is nothing below the start.
+
+An effect that needs something at run time (a compositor on the WorldEnvironment,
+a script on a node) must have it saved in its scene, as the capture tool needs anyway.
+The menu adds nothing but the walker and the colliders.
 
 ## Starting an experiment on a copy
 

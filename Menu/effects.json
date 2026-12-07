@@ -1,0 +1,99 @@
+{
+	"_comment": "The test menu's tree. A node with 'children' is a submenu; a node with 'folder' lists every <Scene>/<Scene>.tscn in that folder as its last level; a node with 'scene' opens that one scene. See 'The test menu' in README.md.",
+	"menu": [
+		{
+			"title": "Baseline",
+			"description": "The untouched test scenes, to compare the effects against.",
+			"folder": "res://Scenes/Baseline"
+		},
+		{
+			"title": "Post-process",
+			"description": "Full-screen compute passes over the frame (PostFXEffect).",
+			"children": [
+				{
+					"title": "Cel shading",
+					"description": "Cel shading with outlines, as a post-process (Experiments/Cel).",
+					"folder": "res://Scenes/Experiments/Cel"
+				},
+				{
+					"title": "Tetromino mosaic",
+					"description": "Pixel art made of tetrominoes instead of square pixels.",
+					"children": [
+						{
+							"title": "Fixed tiling",
+							"description": "A screen-fixed tiling of 256 pieces; each piece the mean colour under it, bevelled.",
+							"folder": "res://Scenes/Experiments/Tetromino"
+						},
+						{
+							"title": "Dynamic tiling",
+							"description": "The tiling changes a few pieces a frame so that piece boundaries settle onto object edges.",
+							"folder": "res://Scenes/Experiments/TetrominoDynamic"
+						},
+						{
+							"title": "Small palette",
+							"description": "Every piece in one of 16 colours, dithered by whole pieces (EARTH_16, PIECE_RANK).",
+							"folder": "res://Scenes/Experiments/TetrominoPalette"
+						},
+						{
+							"title": "Fixed colours",
+							"description": "Each piece type has its own colour; the image is made by choosing the shapes.",
+							"folder": "res://Scenes/Experiments/TetrominoFixed"
+						}
+					]
+				}
+			]
+		},
+		{
+			"title": "Gaussian splats",
+			"description": "Objects or whole scenes drawn as 3D Gaussian splats (GDGS renderer).",
+			"children": [
+				{
+					"title": "Splats from meshes",
+					"description": "Every prop drawn as splats made from its mesh; ground and sky stay meshes. No shadows.",
+					"folder": "res://Scenes/Experiments/GaussianSplat"
+				},
+				{
+					"title": "Shadows: mesh shadow casters",
+					"description": "Splats from meshes, with the hidden meshes still casting shadows.",
+					"folder": "res://Scenes/Experiments/GaussianSplatShadowMesh"
+				},
+				{
+					"title": "Shadows: baked into splats",
+					"description": "Splats made from meshes with their shadows baked in.",
+					"folder": "res://Scenes/Experiments/GaussianSplatShadowBaked"
+				},
+				{
+					"title": "Shadows: both",
+					"description": "Baked shadows in the splats, plus mesh shadow casters.",
+					"folder": "res://Scenes/Experiments/GaussianSplatShadowBoth"
+				},
+				{
+					"title": "Trained splats",
+					"description": "The whole scene as one splat cloud trained with gsplat from renders of the baseline; only the sky stays.",
+					"folder": "res://Scenes/Experiments/GaussianSplatTrained"
+				}
+			]
+		},
+		{
+			"title": "Neural impostors",
+			"description": "Each mesh drawn as one camera-facing quad whose shader runs a small network trained on that mesh.",
+			"folder": "res://Scenes/Experiments/NeuralImpostor"
+		},
+		{
+			"title": "Neural splats",
+			"description": "Each mesh as a tree of splats, each running its own small network, refined as the camera nears.",
+			"children": [
+				{
+					"title": "Neural splats",
+					"description": "The splats as they are meant to look.",
+					"folder": "res://Scenes/Experiments/NeuralSplat"
+				},
+				{
+					"title": "Tinted by level",
+					"description": "The same, tinted by tree level: red root, green level 1, blue leaves.",
+					"folder": "res://Scenes/Experiments/NeuralSplatLevels"
+				}
+			]
+		}
+	]
+}
