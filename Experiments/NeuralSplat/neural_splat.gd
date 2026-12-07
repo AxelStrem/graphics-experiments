@@ -10,7 +10,9 @@ extends Node3D
 ## The folder holds tree.json (tools/build_tree.py, train/train_splats.py) and either
 ## weights.res (an ImageTexture, tools/import_weights.gd writes it) or weights.bin
 ## (train_splats.py's float texels, one network a node, 13 rows each), from which the
-## texture is built at load. Every node of every NeuralSplat of one folder shares one
+## texture is built at load. If tools/build_occupancy.py has run, it also holds
+## occupancy.res or occupancy.png, each node's tile of which rays can reach its own part,
+## and the shader skips the rest without running the network. Every node of every NeuralSplat of one folder shares one
 ## material; what differs per node is in instance uniforms.
 ##
 ## The cut. Every frame, from the root down, a node is refined into its children while
@@ -73,6 +75,13 @@ const SHADOW_BIAS := 0.03
 		coverage_bias = value
 		if is_inside_tree():
 			rebuild()
+## Skip the rays the folder's occupancy texture (tools/build_occupancy.py) says cannot
+## reach a node's own part, before its network runs. No effect without one.
+@export var use_occupancy := true:
+	set(value):
+		use_occupancy = value
+		if is_inside_tree():
+			rebuild()
 ## Whether the splats cast shadows.
 @export var cast_shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
 	set(value):
@@ -82,7 +91,7 @@ const SHADOW_BIAS := 0.03
 ## The camera the cut is made for; the viewport's current camera if not set.
 @export var camera: Camera3D
 
-# Materials by "<folder>|<unshaded>|<debug>|<coverage_bias>", shared by every NeuralSplat of one mesh.
+# Materials by "<folder>|<unshaded>|<debug>|<coverage_bias>|<use_occupancy>", shared by every NeuralSplat of one mesh.
 static var _materials := {}
 static var _quad: QuadMesh
 static var _shaders := {}
@@ -117,7 +126,7 @@ func rebuild() -> bool:
 	tree = load_tree(weights_dir)
 	if tree.is_empty():
 		return false
-	var key := "%s|%s|%s|%s" % [weights_dir, unshaded, debug_level, coverage_bias]
+	var key := "%s|%s|%s|%s|%s" % [weights_dir, unshaded, debug_level, coverage_bias, use_occupancy]
 	var mat: ShaderMaterial = _materials.get(key)
 	if mat == null:
 		var tex := load_weights_texture(weights_dir, tree)
@@ -129,6 +138,13 @@ func rebuild() -> bool:
 		mat.set_shader_parameter("shadow_depth_bias", SHADOW_BIAS * float(tree.radius))
 		mat.set_shader_parameter("debug_level", debug_level)
 		mat.set_shader_parameter("coverage_bias", coverage_bias)
+		var occ := load_occupancy_texture(weights_dir, tree) if use_occupancy else null
+		mat.set_shader_parameter("use_occupancy", occ != null)
+		if occ != null:
+			mat.set_shader_parameter("occupancy", occ)
+			mat.set_shader_parameter("occ_dirs", int(tree.occupancy.dirs))
+			mat.set_shader_parameter("occ_disc", int(tree.occupancy.disc))
+			mat.set_shader_parameter("occ_cols", int(tree.occupancy.cols))
 		_materials[key] = mat
 	if _quad == null:
 		_quad = QuadMesh.new()
@@ -329,6 +345,45 @@ static func load_weights_texture(dir: String, tree_data: Dictionary) -> Texture2
 			return tex
 		push_warning("NeuralSplat: %s does not match tree.json; reading weights.bin (run tools/import_weights.gd)" % res_path)
 	return texture_from_bin(dir, tree_data)
+
+
+## The occupancy texture of a folder (tools/build_occupancy.py), or null if tree.json names
+## none: occupancy.res if it is there and the size tree.json gives, else built from
+## occupancy.png. Without it the shader runs every node's network on every ray that
+## crosses its splat.
+static func load_occupancy_texture(dir: String, tree_data: Dictionary) -> Texture2D:
+	if not tree_data.has("occupancy"):
+		return null
+	var size := occupancy_size(tree_data)
+	var res_path := dir.path_join("occupancy.res")
+	if ResourceLoader.exists(res_path):
+		var tex := load(res_path) as Texture2D
+		if tex != null and Vector2i(tex.get_width(), tex.get_height()) == size:
+			return tex
+		push_warning("NeuralSplat: %s does not match tree.json; reading occupancy.png (run tools/import_weights.gd)" % res_path)
+	return occupancy_from_png(dir, tree_data)
+
+
+## occupancy.png read as is, not through the importer, which may compress a texture it
+## sees on a 3D material; returns null with an error if it is missing or the wrong size.
+static func occupancy_from_png(dir: String, tree_data: Dictionary) -> ImageTexture:
+	var png_path := dir.path_join("occupancy.png")
+	var img := Image.load_from_file(png_path)
+	var size := occupancy_size(tree_data)
+	if img == null or img.get_size() != size:
+		push_error("NeuralSplat: %s is missing or not %d x %d" % [png_path, size.x, size.y])
+		return null
+	img.convert(Image.FORMAT_R8)
+	return ImageTexture.create_from_image(img)
+
+
+## The occupancy texture's size: a tile of (dirs * disc)^2 texels per node, cols a row.
+static func occupancy_size(tree_data: Dictionary) -> Vector2i:
+	var occ: Dictionary = tree_data.occupancy
+	var side := int(occ.dirs) * int(occ.disc)
+	var cols := int(occ.cols)
+	var rows: int = (tree_data.nodes.size() + cols - 1) / cols
+	return Vector2i(cols * side, rows * side)
 
 
 static func texture_from_bin(dir: String, tree_data: Dictionary) -> ImageTexture:

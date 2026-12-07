@@ -2,11 +2,13 @@ extends SceneTree
 ## Saves each mesh's splat networks as a Godot resource: for every folder under the
 ## weights root holding a trained tree.json and weights.bin, writes weights.res beside
 ## them, an ImageTexture (FORMAT_RGBAF) that NeuralSplat loads, so scenes reference a
-## resource and do not need train_splats.py's raw output to be read at load.
+## resource and do not need train_splats.py's raw output to be read at load. Where
+## tree.json names an occupancy texture (tools/build_occupancy.py), it saves occupancy.png
+## as occupancy.res too.
 ##
 ##   godot --headless --path . -s res://Experiments/NeuralSplat/tools/import_weights.gd [-- <weights root>] [--only a,b]
 ##
-## Run it again after training a mesh again: NeuralSplat falls back to weights.bin, with
+## Run it again after training a mesh again, or building its occupancy: NeuralSplat falls back to weights.bin, with
 ## a warning, only when weights.res has the wrong number of rows.
 
 const NeuralSplatScript := preload("res://Experiments/NeuralSplat/neural_splat.gd")
@@ -43,6 +45,12 @@ func _initialize() -> void:
 			printerr("import_weights: cannot save %s/weights.res (error %d)" % [name, err])
 			errors += 1
 			continue
+		if tree.has("occupancy"):
+			var occ := NeuralSplatScript.occupancy_from_png(dir, tree)
+			if occ == null or ResourceSaver.save(occ, dir.path_join("occupancy.res"), ResourceSaver.FLAG_COMPRESS) != OK:
+				printerr("import_weights: cannot save %s/occupancy.res" % name)
+				errors += 1
+				continue
 		done += 1
 		print("  %s: %d nodes, %d x %d texels" % [name, tree.nodes.size(), tex.get_width(), tex.get_height()])
 	print("import_weights: %d saved, %d errors" % [done, errors])

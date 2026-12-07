@@ -30,7 +30,9 @@ extends SceneTree
 ## bench: GPU time at 1920x1080, vsync off, of each prop filling the screen (its bounding
 ## sphere just fills the view's height, 75 degree fov): an empty frame, the real mesh,
 ## its neural impostor, and its splats with the cut forced to each level, with the
-## automatic cut, and with it casting no shadow. Writes splat_bench.json.
+## automatic cut, and with it casting no shadow; and each level again with the occupancy
+## test off (splat_L<n>_no_occupancy_ms, tools/build_occupancy.py), where the mesh has
+## one. Writes splat_bench.json.
 ##
 ## seams: the cracks between sibling splats. The prop alone, with no sky or ground, from 12
 ## cameras (6 with its bounding sphere filling 80% of a 640x360 view's height, 6 at 40% of
@@ -483,6 +485,12 @@ func _bench() -> void:
 		for level in levels:
 			_set_all(splats, "force_level", level)
 			fs["splat_L%d_ms" % level] = await _measure(vp)
+		if not splats.is_empty() and splats[0].tree.has("occupancy"):
+			_set_all(splats, "use_occupancy", false)
+			for level in levels:
+				_set_all(splats, "force_level", level)
+				fs["splat_L%d_no_occupancy_ms" % level] = await _measure(vp)
+			_set_all(splats, "use_occupancy", true)
 		_set_all(splats, "force_level", -1)
 		await _frames_drawn(2)
 		fs["auto_cut"] = _cuts(splats)

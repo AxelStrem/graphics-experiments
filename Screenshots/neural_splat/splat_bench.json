@@ -5,14 +5,17 @@
 			0,
 			16
 		],
-		"empty_ms": 1.692999958992,
-		"impostor_ms": 12.3800001144409,
-		"mesh_ms": 1.9099999666214,
-		"splat_L0_ms": 11.5790004730225,
-		"splat_L1_ms": 16.798999786377,
-		"splat_L2_ms": 25.5639991760254,
-		"splat_auto_ms": 25.5510005950928,
-		"splat_auto_no_shadow_ms": 28.1189994812012
+		"empty_ms": 1.22200000286102,
+		"impostor_ms": 11.0699996948242,
+		"mesh_ms": 1.41400003433228,
+		"splat_L0_ms": 9.14900016784668,
+		"splat_L0_no_occupancy_ms": 9.56599998474121,
+		"splat_L1_ms": 11.0050001144409,
+		"splat_L1_no_occupancy_ms": 12.8599996566772,
+		"splat_L2_ms": 14.4919996261597,
+		"splat_L2_no_occupancy_ms": 20.0130004882812,
+		"splat_auto_ms": 14.4119997024536,
+		"splat_auto_no_shadow_ms": 13.128999710083
 	},
 	"fullscreen_EA04_Prop_Barrel_01a": {
 		"auto_cut": [
@@ -20,14 +23,17 @@
 			0,
 			16
 		],
-		"empty_ms": 1.17900002002716,
-		"impostor_ms": 8.79399967193604,
-		"mesh_ms": 1.21099996566772,
-		"splat_L0_ms": 7.86800003051758,
-		"splat_L1_ms": 12.8229999542236,
-		"splat_L2_ms": 15.5340003967285,
-		"splat_auto_ms": 15.7810001373291,
-		"splat_auto_no_shadow_ms": 16.5900001525879
+		"empty_ms": 0.935000002384186,
+		"impostor_ms": 7.56099987030029,
+		"mesh_ms": 0.961000025272369,
+		"splat_L0_ms": 6.36499977111816,
+		"splat_L0_no_occupancy_ms": 6.92399978637695,
+		"splat_L1_ms": 9.92599964141846,
+		"splat_L1_no_occupancy_ms": 11.6350002288818,
+		"splat_L2_ms": 10.9949998855591,
+		"splat_L2_no_occupancy_ms": 12.6850004196167,
+		"splat_auto_ms": 11.3629999160767,
+		"splat_auto_no_shadow_ms": 11.1529998779297
 	},
 	"fullscreen_EA04_Prop_washing_Comp": {
 		"auto_cut": [
@@ -35,14 +41,17 @@
 			0,
 			16
 		],
-		"empty_ms": 2.65899991989136,
-		"impostor_ms": 14.3879995346069,
-		"mesh_ms": 2.34800004959106,
-		"splat_L0_ms": 20.8090000152588,
-		"splat_L1_ms": 14.3870000839233,
-		"splat_L2_ms": 11.6599998474121,
-		"splat_auto_ms": 11.701000213623,
-		"splat_auto_no_shadow_ms": 11.371000289917
+		"empty_ms": 1.95000004768372,
+		"impostor_ms": 13.1059999465942,
+		"mesh_ms": 1.97699999809265,
+		"splat_L0_ms": 10.8739995956421,
+		"splat_L0_no_occupancy_ms": 21.0900001525879,
+		"splat_L1_ms": 8.34899997711182,
+		"splat_L1_no_occupancy_ms": 14.4820003509521,
+		"splat_L2_ms": 6.6729998588562,
+		"splat_L2_no_occupancy_ms": 11.5670003890991,
+		"splat_auto_ms": 7.75500011444092,
+		"splat_auto_no_shadow_ms": 7.57999992370605
 	},
 	"godot": "4.8-dev (custom_build)",
 	"gpu": "NVIDIA GeForce RTX 3090",

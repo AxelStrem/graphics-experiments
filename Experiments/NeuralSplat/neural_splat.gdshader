@@ -8,7 +8,9 @@
 // which its splat (the ellipsoid of k = 3 standard deviations) is the unit sphere. The
 // network sees the ray (d, p) there: d the whitened direction towards the eye,
 // renormalised, and p the whitened ray's point closest to the origin. Rays that miss the
-// unit sphere are discarded before the network runs.
+// unit sphere are discarded before the network runs, and so are rays the node's tile of
+// the mesh's occupancy texture (tools/build_occupancy.py) says cannot have their first
+// hit on the node's own part.
 //
 // Every node of a mesh shares this material (the mesh's one weights texture); what is a
 // node's own comes in instance uniforms, which NeuralSplat (neural_splat.gd) sets: the
@@ -30,8 +32,9 @@ instance uniform vec4 whiten_z = vec4(0.0, 0.0, 1.0, 0.0);
 instance uniform int row_base = 0;
 // The node is drawn where lo <= dither < hi, the dither being a screen-space hash in [0, 1).
 instance uniform vec2 fade = vec2(0.0, 1.0);
-// For debug_level only.
+// The node's index in tree.json: its occupancy tile, and its outline colour.
 instance uniform int node_id = 0;
+// For debug_level only.
 instance uniform int node_level = 0;
 
 // How much larger than the silhouette the quad is drawn.
@@ -51,6 +54,15 @@ uniform float coverage_bias = 2.0;
 // Also dithers coverage by exp(-m^2 / 2), m the Mahalanobis distance of the ray's closest
 // approach to the splat's centre: a fuzzy, splat-like edge, as a look.
 uniform bool gauss_soft = false;
+// Which rays can hit each node's own part: tools/build_occupancy.py's texture, a tile per
+// node (node_id's, occ_cols tiles a row), each the impostor's layout of occ_dirs x
+// occ_dirs octahedral direction cells of occ_disc x occ_disc texels over the disc of p.
+// Off when the weights folder has none.
+uniform bool use_occupancy = false;
+uniform sampler2D occupancy : filter_nearest, repeat_disable;
+uniform int occ_dirs = 16;
+uniform int occ_disc = 32;
+uniform int occ_cols = 1;
 // Tints each splat by its tree level, and outlines its ellipsoid in a colour of its node.
 uniform bool debug_level = false;
 
@@ -78,6 +90,43 @@ vec3 level_color(int level) {
 vec3 node_color(int id) {
 	float h = fract(float(id) * 0.61803399);
 	return clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+}
+
+vec2 oct_encode(vec3 v) {
+	vec3 p = v / (abs(v.x) + abs(v.y) + abs(v.z));
+	vec2 xy = p.xy;
+	if (p.z < 0.0) {
+		vec2 s = vec2(xy.x >= 0.0 ? 1.0 : -1.0, xy.y >= 0.0 ? 1.0 : -1.0);
+		xy = (1.0 - abs(p.yx)) * s;
+	}
+	return xy;
+}
+
+vec3 oct_decode(vec2 uv) {
+	vec3 v = vec3(uv, 1.0 - abs(uv.x) - abs(uv.y));
+	if (v.z < 0.0) {
+		vec2 s = vec2(uv.x >= 0.0 ? 1.0 : -1.0, uv.y >= 0.0 ? 1.0 : -1.0);
+		v.xy = (1.0 - abs(uv.yx)) * s;
+	}
+	return normalize(v);
+}
+
+// Whether the node's occupancy tile lets the ray (d, p) through: the impostor's lookup
+// (neural_impostor.gdshader's ray_occupied, build_occupancy.py's lookup()) inside the
+// node's tile. d's octahedral cell, then p projected onto the plane perpendicular to the
+// cell's centre direction, in a frame fixed by that direction.
+bool ray_occupied(vec3 d, vec3 p) {
+	float n = float(occ_dirs);
+	ivec2 cell = clamp(ivec2(floor((oct_encode(d) * 0.5 + 0.5) * n)), ivec2(0), ivec2(occ_dirs - 1));
+	vec3 c = oct_decode((vec2(cell) + 0.5) / n * 2.0 - 1.0);
+	vec3 ref = abs(c.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+	vec3 right = normalize(cross(ref, c));
+	vec3 up = cross(c, right);
+	vec3 q = p - dot(p, c) * c;
+	vec2 uv = vec2(dot(q, right), dot(q, up));
+	ivec2 t = clamp(ivec2(floor((uv * 0.5 + 0.5) * float(occ_disc))), ivec2(0), ivec2(occ_disc - 1));
+	ivec2 tile = ivec2(node_id % occ_cols, node_id / occ_cols) * (occ_dirs * occ_disc);
+	return texelFetch(occupancy, tile + cell * occ_disc + t, 0).r > 0.5;
 }
 
 vec3 whiten_point(vec3 x) {
@@ -183,6 +232,9 @@ void fragment() {
 	}
 
 	bool outline = debug_level && !IN_SHADOW_PASS && rim_px < 1.5;
+	if (!outline && use_occupancy && !ray_occupied(d, p)) {
+		discard;
+	}
 	float t;
 	vec3 albedo;
 	vec3 n_obj;
