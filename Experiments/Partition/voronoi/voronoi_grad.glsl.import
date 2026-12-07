@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ca7qisna2ovbh"
+path="res://.godot/imported/voronoi_grad.glsl-e71b731bb179865be226797552b13b37.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/voronoi/voronoi_grad.glsl"
+dest_files=["res://.godot/imported/voronoi_grad.glsl-e71b731bb179865be226797552b13b37.res"]
+
+[params]
+

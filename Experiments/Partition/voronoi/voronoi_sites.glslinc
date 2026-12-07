@@ -1,0 +1,41 @@
+// Shared by the Voronoi partition's shaders: the sites. voronoi_search.glslinc, included
+// after the buffers are declared, finds the sites nearest a point.
+//
+// A pixel belongs to the site of least power distance |p - s|^2 - w. The weight w is 0
+// but for a dying site, whose weight falls until its cell has shrunk to nothing, so that a
+// cell leaves smoothly. Weights are never positive, which bounds the bucket search below.
+// Positions are in height units: x from 0 to the aspect ratio, y from 0 to 1.
+
+#define SITE_DEAD 0u
+#define SITE_ALIVE 1u
+#define SITE_DYING 2u
+
+#define METHOD_BRUTE 0
+#define METHOD_GRID 1
+#define METHOD_JFA 2
+
+struct Site {
+	vec2 pos;
+	// The gradient's running mean (momentum) and running mean square (for its scale).
+	vec2 m;
+	float v;
+	float w;
+	float age;
+	uint state;
+};
+
+// The bucket grid: Bx x By square buckets of side `side` over the frame.
+struct Grid {
+	ivec2 size;
+	float side;
+	int nmax;
+};
+
+uint hash_u(uint x) {
+	x ^= x >> 16;
+	x *= 0x7feb352du;
+	x ^= x >> 15;
+	x *= 0x846ca68bu;
+	x ^= x >> 16;
+	return x;
+}

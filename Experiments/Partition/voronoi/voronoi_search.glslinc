@@ -1,0 +1,91 @@
+// The search for the two sites nearest a point, for the Voronoi partition's shaders.
+// Include after voronoi_sites.glslinc and after declaring
+//   Site sites[]   and, with HAS_BUCKETS defined, for the bucket search,
+//   uint buckets[] per bucket a count, then NB + 1 starts (an exclusive prefix sum of the
+//                  counts), then the site indices sorted by bucket.
+
+float power_dist(vec2 p, int k) {
+	vec2 d = p - sites[k].pos;
+	return dot(d, d) - sites[k].w;
+}
+
+void consider(vec2 p, int k, inout int i, inout int j, inout float gi, inout float gj) {
+	if (sites[k].state == SITE_DEAD) {
+		return;
+	}
+	float g = power_dist(p, k);
+	if (g < gi) {
+		gj = gi;
+		j = i;
+		gi = g;
+		i = k;
+	} else if (g < gj) {
+		gj = g;
+		j = k;
+	}
+}
+
+// Every site tried: O(N) a point.
+void nearest_two_brute(vec2 p, int nmax, out int i, out int j, out float gi, out float gj) {
+	i = -1;
+	j = -1;
+	gi = 1.0e30;
+	gj = 1.0e30;
+	for (int k = 0; k < nmax; k++) {
+		consider(p, k, i, j, gi, gj);
+	}
+}
+
+#ifdef HAS_BUCKETS
+void consider_bucket(vec2 p, ivec2 b, Grid grid, inout int i, inout int j, inout float gi, inout float gj) {
+	if (any(lessThan(b, ivec2(0))) || any(greaterThanEqual(b, grid.size))) {
+		return;
+	}
+	int nb = grid.size.x * grid.size.y;
+	int bucket = b.y * grid.size.x + b.x;
+	uint first = buckets[nb + bucket];
+	uint last = buckets[nb + bucket + 1];
+	for (uint e = first; e < last; e++) {
+		consider(p, int(buckets[2 * nb + 1 + int(e)]), i, j, gi, gj);
+	}
+}
+
+// The buckets in rings round the point's own, until no site beyond the rings searched can
+// be nearer than the second found: every site outside ring r is at least r bucket sides
+// away, and no weight is positive. Exact, and about 9 to 25 sites a point when the sites are
+// spread evenly; more where they crowd or leave holes.
+void nearest_two_grid(vec2 p, Grid grid, out int i, out int j, out float gi, out float gj) {
+	i = -1;
+	j = -1;
+	gi = 1.0e30;
+	gj = 1.0e30;
+	ivec2 b0 = clamp(ivec2(floor(p / grid.side)), ivec2(0), grid.size - 1);
+	int max_r = max(grid.size.x, grid.size.y);
+	for (int r = 0; r <= max_r; r++) {
+		if (r == 0) {
+			consider_bucket(p, b0, grid, i, j, gi, gj);
+		} else {
+			for (int d = -r; d <= r; d++) {
+				consider_bucket(p, b0 + ivec2(d, -r), grid, i, j, gi, gj);
+				consider_bucket(p, b0 + ivec2(d, r), grid, i, j, gi, gj);
+			}
+			for (int d = -r + 1; d <= r - 1; d++) {
+				consider_bucket(p, b0 + ivec2(-r, d), grid, i, j, gi, gj);
+				consider_bucket(p, b0 + ivec2(r, d), grid, i, j, gi, gj);
+			}
+		}
+		float reach = float(r) * grid.side;
+		if (reach * reach > gj) {
+			break;
+		}
+	}
+}
+#endif
+
+// The power bisector's distance from p, in height units, between the sites i and j (p in
+// i's cell): >= 0, 0 on the boundary.
+float bisector_distance(float gi, float gj, int i, int j) {
+	float l = max(length(sites[j].pos - sites[i].pos), 1.0e-6);
+	return (gj - gi) / (2.0 * l);
+}
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://nyjtsqwc16qe"
+path="res://.godot/imported/voronoi_grid.glsl-0d5fc89429c3444ed447cb7b15d0a37a.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/voronoi/voronoi_grid.glsl"
+dest_files=["res://.godot/imported/voronoi_grid.glsl-0d5fc89429c3444ed447cb7b15d0a37a.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dm814qjgfr4l"
+path="res://.godot/imported/voronoi.glsl-106b12ddaa64494206d8f0a9268639d8.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/voronoi/voronoi.glsl"
+dest_files=["res://.godot/imported/voronoi.glsl-106b12ddaa64494206d8f0a9268639d8.res"]
+
+[params]
+

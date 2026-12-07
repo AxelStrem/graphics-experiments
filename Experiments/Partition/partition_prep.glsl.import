@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b0or308vrbpji"
+path="res://.godot/imported/partition_prep.glsl-1fdd6a76c6712bb8ca71a455aceddfb2.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/partition_prep.glsl"
+dest_files=["res://.godot/imported/partition_prep.glsl-1fdd6a76c6712bb8ca71a455aceddfb2.res"]
+
+[params]
+

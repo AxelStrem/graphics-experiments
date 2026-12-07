@@ -40,6 +40,17 @@
 							"folder": "res://Scenes/Experiments/TetrominoFixed"
 						}
 					]
+				},
+				{
+					"title": "Screen partitions",
+					"description": "The screen cut into a few large regions that flow from frame to frame, each one colour or gradient.",
+					"children": [
+						{
+							"title": "Voronoi cells",
+							"description": "128 Voronoi cells fitted to the frame by gradient descent, each a 1D gradient; cells split and retire as the picture needs.",
+							"folder": "res://Scenes/Experiments/PartitionVoronoi"
+						}
+					]
 				}
 			]
 		},

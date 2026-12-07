@@ -186,6 +186,7 @@ the capture runs the new one.
 | Tetromino mosaic, dynamic tiling | `Experiments/Tetromino/dynamic/tetromino_dynamic_effect.gd` | `Scenes/Experiments/TetrominoDynamic/` | `Screenshots/tetromino_dynamic/` (and `_edges`, `_changes`, `_c2`, `_c8`, `_eager`) |
 | Tetromino mosaic, small palette | `Experiments/Tetromino/palette/tetromino_palette_effect.gd` | `Scenes/Experiments/TetrominoPalette/` | `Screenshots/tetromino_palette/` (and `_nearest`, `_hash`, `_split`, `_cube8`, `_cells`) |
 | Tetromino mosaic, fixed colours | `Experiments/Tetromino/fixed/tetromino_fixed_effect.gd` | `Scenes/Experiments/TetrominoFixed/` | `Screenshots/tetromino_fixed/` (and `_flat`, `_grey`, `_scenefill`, `_hue`, `_changes`, `_fillers`) |
+| Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
 
 ### Tetromino mosaic
@@ -635,6 +636,180 @@ Both are off unless set:
 ```
 TETROMINO_PASS_TIMES=times.txt godot --path . res://Experiments/Tetromino/tools/step_flythrough.tscn -- --scenes res://Scenes/Experiments/TetrominoFixed --out <dir> --only Blockout --video --no-stills --seconds 10
 ```
+
+### Voronoi partition
+
+`VoronoiEffect` (`Experiments/Partition/voronoi/`) cuts the screen into a few large Voronoi
+cells (128 by default) and fills each with one colour or a 1D gradient. The cells are not
+fixed. Every frame the sites take one small step down the gradient of the fit's error, so the
+boundaries flow onto the edges of objects and onto colour boundaries. Cells are split where
+the picture needs more of them and retired where it needs fewer, a few at a time. All of it
+runs on the GPU, with no readback. The colour space and the per-region fit
+(`Experiments/Partition/partition_fit.glslinc`) and the first pass
+(`partition_prep.glsl`) are shared with the line partition still to come
+(`lines-screen-partition`).
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/voronoi/voronoi_effect.gd res://Scenes/Experiments/PartitionVoronoi
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/PartitionVoronoi --out res://Screenshots/partition_voronoi --settle 240
+```
+
+**The fit.** The cells are fitted to a coarse grid of samples, not to the pixels.
+`fit_rows` (270) rows of samples, whatever the resolution, so the fit costs the same at
+4K as at 1080p. Each sample holds its block's mean colour and an edge strength. Colours are
+fitted in q = c / (1 + c) per channel, so that the HDR frame fits in [0, 1) and the
+statistics fit in 32-bit fixed point. Each cell sums, with atomics, its count, its positions'
+first and second moments, its colour, and colour times position. From those sums:
+
+- `FLAT` fills a cell with its mean.
+- `GRADIENT` takes the 2D least-squares slope of each channel. It then takes their common
+  main direction and fits the exact least-squares slope along it, so all three channels
+  run one way.
+  - The slope is limited so the fill stays within (0, 1) over two standard deviations of
+    the cell. Beyond that the fill is held. Without these limits, a thin dark strip in a
+    cell sent its far end to black, and thin cells grew stray hues.
+  - The slope is also shrunk towards flat for cells of few samples (n / (n + 24)).
+- Each frame's fill is blended into the last (`fill_smoothing`, 0.8 kept), so colours drift
+  rather than flicker.
+
+**The motion.** The energy is the sum over samples of |q - fill|². Take a sample in cell
+i whose second-nearest site is j, at distance t from their boundary. The boundary is
+treated as soft over a band of `band` samples. Moving it towards the sample hands the
+sample to j at a rate k(t) = (1 - t/h) / h. That changes the energy by
+(e_j - e_i) k(t). The boundary moves with the sites as dt/ds_i = (p - s_i) / L and
+dt/ds_j = -(p - s_j) / L. Summed over the band, this is the boundary line integral that
+the exact gradient is (`voronoi_grad.glsl`). Two terms are added to it:
+
+- an edge term, which pulls boundaries onto samples of high edge strength (depth breaks,
+  as in the dynamic tetromino; optionally normals and colour);
+- a small Lloyd term, which pulls each site towards its cell's centroid and keeps cells
+  round where nothing else pulls.
+
+The step is a normalised gradient descent: the gradient's running mean over the root of
+its running mean square, times `speed` (`voronoi_update.glsl`). A site whose gradient keeps
+pointing one way moves at `speed`. A site whose gradient flips about a minimum averages to
+almost nothing and stays. The step is never more than `speed` (1.5 px a frame for a cell
+of the typical size), so no boundary jumps. The limit scales with the cell's size, within
+4x either way, because what reads as smooth is a boundary's motion relative to its cell.
+
+**Births and deaths** (`voronoi_spawn.glsl`). These keep the count at `cells`, at most
+`max_changes` of each a frame. Every `swap_interval` frames at the target, the cell with the
+most error left in it is split and the cell that costs least to lose is retired, while the
+first's residual is over `swap_ratio` times the second's removal cost. The removal cost is
+summed by the gradient pass: each sample's error under its second-nearest cell's fill,
+minus its own.
+
+- **A split** puts two sites a quarter of a pixel either side of the old one, along its
+  fill's slope, both with its fill. Nothing changes on screen on that frame. The two are
+  given momentum apart and then part as their fills are refitted to their halves.
+- **A retirement** lowers the dying site's power weight (pixels go to the site of least
+  |p - s|² - w) a little each frame. Its cell shrinks smoothly into its neighbours, and the
+  slot is freed once no sample is left in it.
+
+Weights are never positive, which bounds the bucket search.
+
+**Finding the cell** (`method`). This is the part that grows with the cell count. There are
+three ways:
+
+- `BRUTE` tries every site per pixel.
+- `GRID` sorts the sites into buckets about a cell wide (count, one-workgroup prefix sum,
+  scatter: `voronoi_grid.glsl`). Each pixel then searches rings of buckets round its own,
+  until no site beyond them can be nearer than the second found. The search is exact.
+- `JFA` jump-floods a buffer of one site per pixel (`voronoi_jfa.glsl`, log2 of the frame
+  size passes, plus one). The draw pass then takes the second-nearest site from the
+  neighbouring pixels.
+
+The fit passes always use `GRID`, or `BRUTE` when that is chosen.
+
+**Look.** Neighbouring cells are blended over `aa_px` (1.5 px) at their boundary as
+anti-aliasing, and there is an optional dark line along the boundaries (`line_px`). Debug
+views: `CELLS` gives each cell a random colour, `EDGES` shows the edge strength,
+`RESIDUAL` each cell's mean error, and `SITES` marks the sites (dying ones red).
+
+**Following the camera.** The cells live in screen space, as the dynamic tetromino's tiling
+does. When the camera turns, the picture slides under them and they chase it at `speed`,
+so during fast turns the cells lag the objects by a few frames and smear them.
+`follow_motion` (`voronoi_advect.glsl`) instead carries each site, and its fill, along with
+the scene's motion vectors (Godot's `prev_uv - uv`, the same convention TAA uses). A site
+carried out of the frame starts dying. On the RuinsVista flythrough this did worse than
+leaving it off:
+
+- Moving forward and turning, the picture flows out at one side. Cells leave there by the
+  dozen and are born where the residual is highest, mostly on the detailed horizon. The
+  flat sand and sky are left to a few huge cells that cross the horizon.
+- The sky has no motion vectors, so its cells stay as the ground slides past them.
+
+So it is off by default and left as an option. Doing it well would need sites born where
+others left, not only where the error is highest, and the sky moved with the camera's
+rotation.
+
+**Measuring.** Two environment variables, both off unless set:
+
+- `PARTITION_PASS_TIMES=<file>` writes each pass's GPU time a frame, from timestamps, as
+  `<frame> <cells> <method> <size> <prep> <stats> <solve> <grad> <update> <grid> <jfa> <draw> <total>`.
+  `update` includes the spawn pass, and `draw` is the main pass. As with the tetromino
+  timings, use `Experiments/Tetromino/tools/step_flythrough.tscn`, which reads no frame
+  back.
+- `PARTITION_SET="name=value,..."` overrides parameters for the run, so that one scene copy
+  serves a whole sweep.
+
+```
+PARTITION_PASS_TIMES=times.txt PARTITION_SET="cells=1024,method=1" godot --path . res://Experiments/Tetromino/tools/step_flythrough.tscn -- --scenes res://Scenes/Experiments/PartitionVoronoi --out <dir> --only RuinsVista --video --no-stills --seconds 4 --size 3840x2160
+```
+
+**How many cells are feasible.** These are GPU times on an RTX 3090, in ms. Each is the
+median over the 120 frames of the RuinsVista flythrough (4 s, stepped), after a 60-frame
+settle. The other passes together cost 0.15–0.4 ms whatever the count, so the table shows
+only the draw and the effect's total.
+
+| Cells | 1080p BRUTE | 1080p GRID | 1080p JFA | 4K BRUTE | 4K GRID | 4K JFA |
+| --- | --- | --- | --- | --- | --- | --- |
+| 16 | 0.46 / 1.35 | 0.43 / 0.70 | 0.19 / 2.05 | 1.90 / 2.42 | 1.79 / 2.59 | 0.77 / 11.2 |
+| 64 | 1.28 / 1.61 | 0.56 / 0.85 | 0.20 / 2.76 | 4.38 / 5.05 | 1.98 / 2.57 | 0.62 / 13.2 |
+| 256 | 3.78 / 4.26 | 0.52 / 1.51 | 0.20 / 3.80 | 18.6 / 19.6 | 1.90 / 2.64 | 0.89 / 17.0 |
+| 1024 | 10.3 / 11.4 | 0.49 / 1.36 | 0.22 / 3.96 | 78.4 / 80.4 | 1.37 / 1.75 | 0.75 / 15.4 |
+| 4096 | 56.0 / 61.1 | 0.63 / 1.51 | 0.24 / 4.50 | 269 / 274 | 4.00 / 5.66 | 1.38 / 28.8 |
+
+Each entry is draw / total.
+
+- **GRID is the method.** Its cost hardly depends on the count. At 1080p the effect costs
+  0.7–1.5 ms from 16 to 4096 cells. At 4K it costs 1.7–2.6 ms up to 1024 cells and 5.7 ms
+  at 4096. There the buckets are small and a pixel searches more of them.
+- **What dominates is per-pixel work, not the cell count.** That is the bucket search and
+  two fills blended at the boundary for every pixel: about 0.45 ms at 1080p and 1.4–2 ms
+  at 4K. So no count stays under 1 ms at 4K. Under 2 ms at 4K, GRID holds up to about
+  1024 cells (1.75 ms).
+- **BRUTE grows as expected,** in pixels times cells. It is usable only up to about 64 cells
+  at 1080p.
+- **JFA has the cheapest draw** (0.2 ms at 1080p, 0.6–1.4 ms at 4K), because a pixel reads
+  its cell from a buffer. But the 13 flood passes cost 1.6–3.5 ms at 1080p and 9–26 ms at
+  4K, so it never pays here.
+- **The fit does not grow with the resolution.** The prep, stats, solve, grad, update and
+  grid passes run on the fixed 270-row fit grid. Together they stay at 0.15–0.25 ms up to
+  1024 cells, and reach about 0.35 ms at 4096.
+- **Caveat on the prep pass.** It sometimes measured 0.5–0.9 ms in place of its usual
+  0.06–0.12 ms. These outliers came in no pattern by method or count. Another Godot editor
+  was open on the same GPU during the sweep, so take ±0.5 ms on any one total.
+
+**What it looks like.** On a still camera (the stills settle for 240 frames), cells hug
+objects: Blockout's columns, the tree and the fort each get their own cells. The gradient
+fill is what makes large cells work. The sand and the sky are spanned by a handful of
+cells whose gradients join almost seamlessly, while the cells crowd onto silhouettes. At
+32 cells (`Screenshots/partition_voronoi_c32/`) the picture is a few broad shards, and the
+gradients still carry the light across them. With `FLAT` fills
+(`Screenshots/partition_voronoi_flat/`), the same cells read as a stained-glass mosaic, and
+the sky breaks into visible patches. `Screenshots/partition_voronoi_cells/` shows the partition itself. Thin cells along a bright horizon still sometimes take
+on a stray hue at their far end: a purple or green sliver on DesertCamp's and Grove's
+horizons. The slope limits made this rarer but did not remove it.
+In motion (`bench.mp4` of RuinsVista and DesertCamp), boundaries flow and cells split and
+shrink away without popping. Fast camera turns are the weak point: cells lag the picture
+by a few frames and smear objects until they catch up (see "Following the camera").
+
+The stats pass was first 0.6 ms at 1080p with 16 cells, more than with 1024. The samples of
+a few huge cells all added to the same few addresses, and those atomics serialise. Now
+the samples in the cell of each workgroup's first sample sum their share in shared memory,
+and one atomic per field adds the group's total. That made the pass 0.07 ms, and the
+gradient pass does the same for residuals.
 
 ## Neural impostors
 
