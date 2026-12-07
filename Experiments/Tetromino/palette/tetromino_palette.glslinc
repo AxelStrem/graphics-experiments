@@ -1,0 +1,243 @@
+// The palette of the palette tetromino mosaic: the scene's tonemapper, done here rather than
+// by Godot, and the choice of palette colours with the dithers that make intermediate
+// colours out of whole pieces. Included by tetromino_palette.glsl last, after
+// tetromino_mosaic.glslinc, whose tables and hash it uses; the mosaic's PALETTE blocks call
+// it through the prototypes declared there. See tetromino_palette_effect.gd for why the
+// tonemapping is done here.
+
+// Written by the effect every frame: a header and the palette, display-referred linear RGB.
+layout(set = 0, binding = 5, std430) restrict readonly buffer PaletteBuffer {
+	// exposure, ACES white after the curve, colour count, flags (PALETTE_FLAG_*)
+	vec4 palette_header;
+	vec4 palette_buf[];
+};
+
+#define DITHER           int(pc.p2.w)
+#define DITHER_STRENGTH  pc.p3.x
+#define PAIR_PENALTY     pc.p3.y
+#define SHADE_REACH      pc.p3.z
+
+const int PALETTE_MAX = 32;
+const uint PALETTE_FLAG_BEVEL = 1u;
+
+const int DITHER_NEAREST = 0;
+const int DITHER_PIECE_RANK = 1;
+const int DITHER_PIECE_HASH = 2;
+const int DITHER_CELL_SPLIT = 3;
+
+shared vec3 pal_rgb_s[PALETTE_MAX];
+shared vec3 pal_lab_s[PALETTE_MAX];
+shared float pal_luma_s[PALETTE_MAX];
+shared uint ranks_s[TILING_SIZE * TILING_SIZE / 4];
+
+// Linear sRGB to Oklab (Björn Ottosson's matrices): a space where distance is close to how
+// different two colours look, so the nearest palette colour is the one that looks nearest.
+vec3 oklab(vec3 c) {
+	vec3 lms = vec3(
+			0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b,
+			0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b,
+			0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b);
+	lms = pow(max(lms, vec3(0.0)), vec3(1.0 / 3.0));
+	return vec3(
+			0.2104542553 * lms.x + 0.7936177850 * lms.y - 0.0040720468 * lms.z,
+			1.9779984951 * lms.x - 2.4285922050 * lms.y + 0.4505937099 * lms.z,
+			0.0259040371 * lms.x + 0.7827717662 * lms.y - 0.8086757660 * lms.z);
+}
+
+int palette_count() {
+	return clamp(int(palette_header.z), 1, PALETTE_MAX);
+}
+
+// Called by load_tables before its barrier.
+void palette_load_tables() {
+	uint t = gl_LocalInvocationIndex;
+	uint threads = gl_WorkGroupSize.x * gl_WorkGroupSize.y;
+	for (uint i = t; i < uint(TILING_SIZE * TILING_SIZE / 4); i += threads) {
+		ranks_s[i] = PIECE_RANKS[i];
+	}
+	int n = palette_count();
+	if (int(t) < n) {
+		vec3 c = palette_buf[t].rgb;
+		pal_rgb_s[t] = c;
+		pal_lab_s[t] = oklab(c);
+		pal_luma_s[t] = postfx_luma(c);
+	}
+}
+
+// Godot's ACES tonemapper (tonemap.glsl, TONEMAPPER_ACES), the same constants and the same
+// row-vector products, after the environment's exposure. The scene copies of this effect set
+// the environment to Linear with exposure 1, so the palette colours written here are the
+// colours on screen. Clamped to [0, 1], as the 8-bit frame clamps it.
+vec3 palette_tonemap(vec3 color) {
+	const float exposure_bias = 1.8f;
+	const float A = 0.0245786f;
+	const float B = 0.000090537f;
+	const float C = 0.983729f;
+	const float D = 0.432951f;
+	const float E = 0.238081f;
+	const mat3 rgb_to_rrt = mat3(
+			vec3(0.59719f * exposure_bias, 0.35458f * exposure_bias, 0.04823f * exposure_bias),
+			vec3(0.07600f * exposure_bias, 0.90834f * exposure_bias, 0.01566f * exposure_bias),
+			vec3(0.02840f * exposure_bias, 0.13383f * exposure_bias, 0.83777f * exposure_bias));
+	const mat3 odt_to_rgb = mat3(
+			vec3(1.60475f, -0.53108f, -0.07367f),
+			vec3(-0.10208f, 1.10813f, -0.00605f),
+			vec3(-0.00327f, -0.07276f, 1.07602f));
+	color = max(color * palette_header.x, vec3(0.0));
+	color *= rgb_to_rrt;
+	vec3 t = (color * (color + A) - B) / (color * (C * color + D) + E);
+	t *= odt_to_rgb;
+	return clamp(t / palette_header.y, vec3(0.0), vec3(1.0));
+}
+
+// The nearest palette colour to a (display-linear) colour, in Oklab.
+int palette_nearest(vec3 lab) {
+	int n = palette_count();
+	int best = 0;
+	float best_d = 1.0e9;
+	for (int i = 0; i < n; i++) {
+		vec3 d = lab - pal_lab_s[i];
+		float dd = dot(d, d);
+		if (dd < best_d) {
+			best_d = dd;
+			best = i;
+		}
+	}
+	return best;
+}
+
+// The two palette colours to mix for a colour: a, the nearest, and b, the one whose segment
+// from a passes nearest the colour (in Oklab), each segment's length counting against it by
+// PAIR_PENALTY: without that, two far-apart colours whose segment happens to pass near a
+// colour (sky blue and brick red for a lavender sky) win, and the mix looks like noise. t is
+// how far along a -> b the colour lies, measured in linear light, since it is in linear light
+// that the eye averages the mix. When no segment beats a itself, b = a and t = 0.
+void palette_pair(vec3 rgb, out int a, out int b, out float t) {
+	vec3 lab = oklab(rgb);
+	a = palette_nearest(lab);
+	b = a;
+	t = 0.0;
+	vec3 la = pal_lab_s[a];
+	float best = distance(lab, la) - 1.0e-5;
+	int n = palette_count();
+	for (int j = 0; j < n; j++) {
+		if (j == a) {
+			continue;
+		}
+		vec3 e = pal_lab_s[j] - la;
+		float ee = dot(e, e);
+		if (ee < 1.0e-8) {
+			continue;
+		}
+		float u = clamp(dot(lab - la, e) / ee, 0.0, 1.0);
+		float d = distance(lab, la + e * u) + PAIR_PENALTY * sqrt(ee);
+		if (d < best) {
+			best = d;
+			b = j;
+		}
+	}
+	if (b != a) {
+		vec3 e = pal_rgb_s[b] - pal_rgb_s[a];
+		t = clamp(dot(rgb - pal_rgb_s[a], e) / max(dot(e, e), 1.0e-8), 0.0, 1.0);
+	}
+}
+
+// The piece's dither threshold in [0, 1): its rank from gen_ranks.py, the same for all four
+// of its cells, so any of them can be looked up.
+float piece_rank(ivec2 cell) {
+	ivec2 p = ivec2(uint(cell.x) % uint(TILING_SIZE), uint(cell.y) % uint(TILING_SIZE));
+	int i = p.y * TILING_SIZE + p.x;
+	return (float((ranks_s[i >> 2] >> (8 * (i & 3))) & 0xffu) + 0.5) / 256.0;
+}
+
+// Where cell k of a shape comes in the order its cells take the second colour under
+// CELL_SPLIT: first the cells of the first cell's checkerboard parity, then the others, so
+// that two cells of one colour in a piece sit diagonally where the shape allows it.
+int split_position(int shape, int k) {
+	ivec2 ok = cells_s[shape * 4 + k];
+	int pk = (ok.x + ok.y) & 1;
+	int pos = 0;
+	for (int j = 0; j < 4; j++) {
+		ivec2 o = cells_s[shape * 4 + j];
+		int pj = (o.x + o.y) & 1;
+		if (pj < pk || (pj == pk && j < k)) {
+			pos++;
+		}
+	}
+	return pos;
+}
+
+// The palette index of a piece of colour rgb (display-linear) at the given cell: cell is the
+// cell being drawn, k its index within the piece, and rank_key what the hash dither hashes.
+int palette_pick(vec3 rgb, ivec2 cell, ivec2 rank_key, int shape, int k) {
+	int a, b;
+	float t;
+	palette_pair(rgb, a, b, t);
+	t *= clamp(DITHER_STRENGTH, 0.0, 1.0);
+	int dither = DITHER;
+	if (dither == DITHER_PIECE_RANK) {
+		return t > piece_rank(cell) ? b : a;
+	}
+	if (dither == DITHER_PIECE_HASH) {
+		return t > hash(rank_key) ? b : a;
+	}
+	if (dither == DITHER_CELL_SPLIT) {
+		// round(4t) cells of four, give or take one by the piece's rank, so that pieces next
+		// to each other spread the remainder: 4 x finer than the five steps of a piece alone.
+		int count = clamp(int(floor(4.0 * t + piece_rank(cell))), 0, 4);
+		return split_position(shape, k) < count ? b : a;
+	}
+	return a;
+}
+
+// CELLS mode, square pixels with the same palette: a 4 x 4 Bayer matrix over cells stands in
+// for the piece ranks.
+int palette_pick_cell(vec3 rgb, ivec2 cell) {
+	int a, b;
+	float t;
+	palette_pair(rgb, a, b, t);
+	t *= clamp(DITHER_STRENGTH, 0.0, 1.0);
+	if (DITHER == DITHER_NEAREST) {
+		return a;
+	}
+	const int BAYER[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	ivec2 m = cell & 3;
+	return t > (float(BAYER[m.y * 4 + m.x]) + 0.5) / 16.0 ? b : a;
+}
+
+// The palette colour for a bevel or the line round a piece: the piece's colour i scaled by
+// k, as the plain mosaic would draw it, matched to the palette among the colours brighter
+// (k > 1) or darker (k < 1) than colour i, so the bevel stays visible. Only a colour within
+// SHADE_REACH of the target (in Oklab) will do, so that a bevel stays on its own ramp rather
+// than outlining the piece in another hue; with none, it stays colour i.
+int palette_shade(int i, float k) {
+	if (abs(k - 1.0) < 1.0e-4) {
+		return i;
+	}
+	vec3 lab = oklab(pal_rgb_s[i] * k);
+	float li = pal_luma_s[i];
+	int n = palette_count();
+	int best = i;
+	float best_d = SHADE_REACH * SHADE_REACH;
+	for (int j = 0; j < n; j++) {
+		bool ok = k > 1.0 ? pal_luma_s[j] > li : pal_luma_s[j] < li;
+		if (!ok) {
+			continue;
+		}
+		vec3 d = lab - pal_lab_s[j];
+		float dd = dot(d, d);
+		if (dd < best_d) {
+			best_d = dd;
+			best = j;
+		}
+	}
+	return best;
+}
+
+vec3 palette_color(int i) {
+	return pal_rgb_s[i];
+}
+
+bool palette_bevel_in_palette() {
+	return (uint(palette_header.w) & PALETTE_FLAG_BEVEL) != 0u;
+}

@@ -101,12 +101,14 @@ A subclass gives its shader path and up to 12 float parameters, and its shader i
 tonemapping, so the effect sees linear HDR colour, and glow and tonemapping come after it.
 
 ```
-godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Cel/cel_effect.gd res://Scenes/Experiments/Cel [--only A,B] [--set name=value] [--force]
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Cel/cel_effect.gd res://Scenes/Experiments/Cel [--only A,B] [--set name=value] [--env name=value] [--force]
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/Cel --out res://Screenshots/cel --bench
 ```
 
 copies every baseline scene and gives its WorldEnvironment a Compositor holding the
-effect, saved in the scene, where its parameters can be tuned in the editor. Run
+effect, saved in the scene, where its parameters can be tuned in the editor. `--set` sets
+an effect parameter in every copy; `--env` sets a property of the copy's own Environment
+(for an effect that needs, say, the tonemapper off). Run
 `godot --headless --path . --import` first after adding or changing a `.glsl` shader, so
 the capture runs the new one.
 
@@ -115,6 +117,7 @@ the capture runs the new one.
 | Cel shading | `Experiments/Cel/cel_effect.gd` | `Scenes/Experiments/Cel/` | `Screenshots/cel/` |
 | Tetromino mosaic | `Experiments/Tetromino/tetromino_effect.gd` | `Scenes/Experiments/Tetromino/` | `Screenshots/tetromino/`, `Screenshots/tetromino_c14/` |
 | Tetromino mosaic, dynamic tiling | `Experiments/Tetromino/dynamic/tetromino_dynamic_effect.gd` | `Scenes/Experiments/TetrominoDynamic/` | `Screenshots/tetromino_dynamic/` (and `_edges`, `_changes`, `_c2`, `_c8`, `_eager`) |
+| Tetromino mosaic, small palette | `Experiments/Tetromino/palette/tetromino_palette_effect.gd` | `Scenes/Experiments/TetrominoPalette/` | `Screenshots/tetromino_palette/` (and `_nearest`, `_hash`, `_split`, `_cube8`, `_cells`) |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
 
 ### Tetromino mosaic
@@ -131,7 +134,8 @@ and right, and a thin dark line round it. The tiling is fixed in screen space. I
 python Experiments/Tetromino/tools/gen_tiling.py [--size 32] [--seed 7]
 ```
 
-Run `--import` after regenerating it.
+Then run `tools/gen_ranks.py`, whose piece ranks for the palette mosaic follow the tiling, and
+`--import`.
 
 `TetrominoEffect` parameters, all in the inspector:
 
@@ -264,6 +268,113 @@ Godot does not reimport a `.glsl` when only a `.glslinc` it includes changed: af
 `.godot/imported/` (or change the `.glsl` itself) before `--import`, or the capture runs the
 old shader. An `#include` inside an include is not resolved either, so the wrappers include
 the three files one after another.
+
+### Tetromino mosaic in a small palette
+
+`TetrominoPaletteEffect` (`Experiments/Tetromino/palette/`) is the fixed-tiling mosaic with
+every piece in one of a few colours, closer to pixel art. A colour between two palette
+colours is made by how whole pieces of the two are arranged, as a dither of pieces rather
+than pixels. Every pixel of a still is a palette colour, the bevel and the outline
+included.
+
+**The tonemapper.** The effect runs before Godot's tonemapper and glow (see `PostFXEffect`),
+which would turn a palette into other colours and blend between them. So the effect does
+the scene's ACES tonemapping itself before it chooses: the same curve and constants as
+Godot's `tonemap.glsl`, with `exposure` and `white` (0.85 and 3.29, as the baselines). Its
+copies set the environment to Linear, exposure 1, white 1, with glow and adjustments off,
+so that the colours it writes are the ones on screen:
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Tetromino/palette/tetromino_palette_effect.gd res://Scenes/Experiments/TetrominoPalette --env tonemap_mode=0 --env tonemap_exposure=1.0 --env tonemap_white=1.0 --env glow_enabled=false --env adjustment_enabled=false
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/TetrominoPalette --out res://Screenshots/tetromino_palette --bench
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/TetrominoPalette --out res://Screenshots/tetromino_palette --only RuinsVista --video --no-stills --size 1280x720 --seconds 10 --crf 28
+```
+
+In a scene that keeps its own tonemapper, the colours are tonemapped twice. In
+`PASS_THROUGH` the effect writes the frame through its own tonemapper. On Blockout and
+RuinsVista that matches the baseline with glow off to within 1 level of 255, which checks
+that the two tonemappers agree.
+
+**Choosing a colour.** For each piece (its mean, as in the plain mosaic, with `saturation`),
+after the tonemapper:
+
+- `a` is the nearest palette colour in Oklab.
+- `b` is the colour whose segment from `a` passes nearest the piece's colour. Each segment's
+  length counts against it, by `pair_penalty`. Without that penalty, far-apart pairs win:
+  a lavender sky came out as sky blue sprinkled with brick red and black. At 0.2 the
+  dither stays between neighbouring colours of a ramp, and shows on gradients. At 0.5 it
+  is almost `NEAREST`.
+- `t` is how far along `a -> b` the colour lies, measured in linear light, where the eye
+  averages the mix.
+
+`dither` decides between `a` and `b`:
+
+- `NEAREST`: `a` always. Flat posterised bands.
+- `PIECE_RANK` (default): `b` when `t` is above the piece's rank. The rank is a threshold per
+  piece from `tools/gen_ranks.py` (`palette/tetromino_ranks.glslinc`), which orders the 256
+  pieces of the torus the progressive void-and-cluster way: each next rank goes to the piece
+  farthest from those ranked so far. Touching pieces differ in rank by 106 on average, against
+  85 for random ranks. At `t = 0.5`, 64 % of touching pairs differ in colour, against 51 %
+  for random ranks. It is fixed in screen space with the tiling, so a still camera shows no
+  flicker. In motion it is a screen-fixed ordered dither: the pattern stays put while the
+  image slides under it.
+- `PIECE_HASH`: the same with a random threshold per piece, for comparison. Clumpier.
+- `CELL_SPLIT`: `floor(4t + rank)` of the piece's four cells take `b`, the cells of one
+  checkerboard parity first. A piece then holds both colours, as a 2-colour pattern
+  inside the piece.
+- Error diffusion between pieces is not done: it needs a serial order, which one parallel
+  pass does not have.
+
+`dither_strength` fades the dither to `NEAREST`. `mode = CELLS` is square pixels with the same
+palette, with a 4x4 Bayer matrix over cells for the ordered dithers.
+
+**Bevel and outline.** With `bevel_in_palette` (default), the lit and shaded bevels and the
+dark line round a piece take the palette's nearest brighter or darker colour to the shade
+the plain mosaic would draw. Only a colour within `shade_reach` (0.15 in Oklab) will do,
+so that a bevel stays on its own ramp rather than outlining the piece in another hue.
+Where none is that near, the bevel is left out: the 8-colour cube has no bevels.
+`piece_jitter` and `detail` are 0 by default, since both add colours before the choice.
+
+**Palettes** (`preset`):
+
+- `EARTH_16` is in ramps: stone greys, sand and wood, gold, greens, sky, and a red accent.
+  A k-means of the baseline stills in Oklab gave the ramps (mostly greys, sand and sky).
+  The greens and accents were added by hand, since an average loses them.
+- `CUBE_8` is the corners of the RGB cube, the harsh extreme.
+- `CUSTOM` uses `palette`, up to 32 colours.
+
+**Shots.**
+
+- `Screenshots/tetromino_palette/` holds the default (EARTH_16, PIECE_RANK): stills of all five
+  scenes, `bench.json`, and clips (`bench.mp4`) of Blockout, PropShowcase and RuinsVista.
+- `_nearest`, `_hash` and `_split` hold the other dithers: RuinsVista stills, and clips of
+  PropShowcase and RuinsVista.
+- `_cube8` (the 8-colour cube) and `_cells` (square pixels, same palette) hold RuinsVista
+  only.
+- The plain mosaic over the same paths is in `Screenshots/tetromino/{Blockout,PropShowcase,RuinsVista}/bench.mp4`.
+- The variant sets were made from scratch copies (`--set dither=0|2|3`, `--set preset=1`,
+  `--set mode=3`), which were not kept.
+
+`tools/check_palette.py` counts colours in stills and clips:
+
+- Every still of every set above is 100 % palette colours, with at most 16 distinct
+  colours (8 for `CUBE_8`).
+- Clips are lossy H.264, so only about 86 % of their pixels are within 24 levels of a
+  palette colour. That figure only compares clips with each other.
+
+**Cost.** Measured with GPU timestamps around the effect at 1920x1080 (RTX 3090), Blockout
+and RuinsVista, two runs each:
+
+| Variant | GPU time | Against the plain mosaic, same runs (0.8–0.9 ms) |
+| --- | --- | --- |
+| Default | 1.4–1.7 ms | +0.6–0.8 ms |
+| `NEAREST`, `bevel_in_palette` off | 0.76 ms | the same |
+| Default with `bevel_in_palette` off | 1.2 ms | +0.4 ms |
+
+So the pair search costs about 0.45 ms, and the in-palette bevel about 0.3 ms. Both are
+work per piece done again for every pixel of it, as the plain mosaic does with its mean.
+The absolute numbers are higher than the 0.23 ms the plain mosaic measured before; GPU
+clocks on this machine vary between runs.
 
 ## Neural impostors
 

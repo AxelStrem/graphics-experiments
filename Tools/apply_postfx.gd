@@ -1,7 +1,7 @@
 extends SceneTree
 ## Copies baseline scenes and attaches a post-process effect to each copy.
 ##
-##   godot --headless --path . -s res://Tools/apply_postfx.gd -- <effect> <new root> [--only A,B] [--set name=value ...] [--force]
+##   godot --headless --path . -s res://Tools/apply_postfx.gd -- <effect> <new root> [--only A,B] [--set name=value ...] [--env name=value ...] [--force]
 ##
 ## For example:
 ##   ... -- res://Experiments/Cel/cel_effect.gd res://Scenes/Experiments/Cel
@@ -11,7 +11,9 @@ extends SceneTree
 ## with Tools/copy_scene.gd into <new root>/<Name>/, and the copy's WorldEnvironment gets a
 ## Compositor holding a new instance of the effect, saved inside the scene, where its
 ## parameters can be tuned per scene in the editor. --set sets an exported parameter of
-## the effect (a number or true/false) in every copy. --force replaces copies that exist.
+## the effect (a number or true/false) in every copy. --env sets a property of the copy's
+## Environment the same way, for an effect that needs the environment changed (its own copy
+## of the Environment, so the baseline keeps its own). --force replaces copies that exist.
 ## The copies then capture like the baseline:
 ##   godot --path . res://Tools/capture/capture.tscn -- --scenes <new root> --out res://Screenshots/<experiment>
 
@@ -24,6 +26,7 @@ func _init() -> void:
 	var positional: PackedStringArray = []
 	var only: PackedStringArray = []
 	var sets := {}
+	var env_sets := {}
 	var force := false
 	var i := 0
 	while i < args.size():
@@ -33,18 +36,21 @@ func _init() -> void:
 			"--set":
 				var kv := args[i + 1].split("=", true, 1); i += 1
 				sets[kv[0]] = str_to_var(kv[1])
+			"--env":
+				var kv := args[i + 1].split("=", true, 1); i += 1
+				env_sets[kv[0]] = str_to_var(kv[1])
 			"--force":
 				force = true
 			_:
 				positional.append(args[i])
 		i += 1
 	if positional.size() != 2:
-		printerr("usage: godot --headless --path . -s res://Tools/apply_postfx.gd -- <effect> <new root> [--only A,B] [--set name=value] [--force]")
+		printerr("usage: godot --headless --path . -s res://Tools/apply_postfx.gd -- <effect> <new root> [--only A,B] [--set name=value] [--env name=value] [--force]")
 		quit(2)
 		return
 	var errors := 0
 	for scene_name in _baseline_scenes(only):
-		if _apply(positional[0], positional[1].trim_suffix("/"), scene_name, sets, force) != OK:
+		if _apply(positional[0], positional[1].trim_suffix("/"), scene_name, sets, env_sets, force) != OK:
 			errors += 1
 	quit(1 if errors > 0 else 0)
 
@@ -75,7 +81,7 @@ func _make_effect(effect_path: String, sets: Dictionary) -> CompositorEffect:
 	return effect
 
 
-func _apply(effect_path: String, root_dir: String, scene_name: String, sets: Dictionary, force: bool) -> Error:
+func _apply(effect_path: String, root_dir: String, scene_name: String, sets: Dictionary, env_sets: Dictionary, force: bool) -> Error:
 	var src := BASELINE.path_join(scene_name)
 	var dst := root_dir.path_join(scene_name)
 	if force and DirAccess.dir_exists_absolute(dst):
@@ -101,7 +107,21 @@ func _apply(effect_path: String, root_dir: String, scene_name: String, sets: Dic
 		return ERR_INVALID_PARAMETER
 	var compositor := Compositor.new()
 	compositor.compositor_effects = [effect]
-	(envs[0] as WorldEnvironment).compositor = compositor
+	var world_env := envs[0] as WorldEnvironment
+	world_env.compositor = compositor
+	if not env_sets.is_empty():
+		if world_env.environment == null:
+			printerr("apply_postfx: %s has no Environment to set" % scene_name)
+			root.free()
+			return ERR_INVALID_DATA
+		var env := world_env.environment.duplicate() as Environment
+		for key in env_sets:
+			if not key in env:
+				printerr("apply_postfx: Environment has no property %s" % key)
+				root.free()
+				return ERR_INVALID_PARAMETER
+			env.set(key, env_sets[key])
+		world_env.environment = env
 
 	var out := PackedScene.new()
 	err = out.pack(root)

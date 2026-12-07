@@ -6,7 +6,9 @@
 // Included after postfx_inc.glslinc and tetromino_tiling.glslinc (an include of an include
 // is not resolved), by tetromino.glsl (the fixed tiling) and dynamic/tetromino_dynamic.glsl, which
 // defines DYNAMIC first: the tiling is then read from a buffer that the effect's repair
-// pass keeps changing (see dynamic/tetromino_dynamic_effect.gd).
+// pass keeps changing (see dynamic/tetromino_dynamic_effect.gd). palette/tetromino_palette.glsl
+// defines PALETTE: the piece colours are then tonemapped and chosen from a small palette,
+// by palette/tetromino_palette.glslinc, which it includes after this file.
 
 #define CELL_PX       pc.p0.x
 #define SAMPLES       int(pc.p0.y)
@@ -47,6 +49,17 @@ ivec2 wrap_cell(ivec2 cell) {
 }
 #endif
 
+#ifdef PALETTE
+// Defined in palette/tetromino_palette.glslinc, which uses this file's tables and hash.
+void palette_load_tables();
+vec3 palette_tonemap(vec3 color);
+int palette_pick(vec3 rgb, ivec2 cell, ivec2 rank_key, int shape, int k);
+int palette_pick_cell(vec3 rgb, ivec2 cell);
+int palette_shade(int i, float k);
+vec3 palette_color(int i);
+bool palette_bevel_in_palette();
+#endif
+
 const int MODE_TETROMINO = 0;
 const int MODE_PASS_THROUGH = 1;
 const int MODE_PIECES = 2;
@@ -77,6 +90,9 @@ void load_tables() {
 	for (uint i = t; i < 76u; i += threads) {
 		cells_s[i] = TETROMINO_CELLS[i];
 	}
+#ifdef PALETTE
+	palette_load_tables();
+#endif
 	barrier();
 }
 
@@ -199,6 +215,11 @@ void main() {
 	vec4 c = imageLoad(color, pixel);
 	if (MODE == MODE_PASS_THROUGH) {
 		// Proves the plumbing leaves the frame as it was.
+#ifdef PALETTE
+		// Tonemapped all the same: the environment's tonemapper is off in this effect's
+		// scenes, so this is the frame as the baseline shows it, less glow.
+		c.rgb = palette_tonemap(c.rgb);
+#endif
 		imageStore(color, pixel, c);
 		return;
 	}
@@ -214,6 +235,11 @@ void main() {
 
 	if (MODE == MODE_CELLS) {
 		// Plain square pixelation over the same cells, for comparison.
+#ifdef PALETTE
+		vec3 m = palette_tonemap(cell_mean(cell, cs, samples));
+		imageStore(color, pixel, vec4(palette_color(palette_pick_cell(m, cell)), c.a));
+		return;
+#endif
 		imageStore(color, pixel, vec4(cell_mean(cell, cs, samples), c.a));
 		return;
 	}
@@ -223,6 +249,10 @@ void main() {
 	piece_at(cell, shape, anchor);
 
 	vec3 piece;
+#ifdef PALETTE
+	// The palette index of the piece, or -1 in PIECES mode.
+	int pal = -1;
+#endif
 	if (MODE == MODE_PIECES) {
 		// A random colour per piece, to check the tiling: no gaps, no overlaps, no seam.
 		piece = vec3(hash(anchor), hash(anchor + ivec2(17, 0)), hash(anchor + ivec2(0, 29)));
@@ -245,6 +275,16 @@ void main() {
 		if (lm > 1.0e-4) {
 			piece *= mix(1.0, clamp(lp / lm, 0.25, 4.0), DETAIL);
 		}
+#ifdef PALETTE
+		int k = 0;
+		for (int j = 1; j < 4; j++) {
+			if (anchor + cells_s[shape * 4 + j] == cell) {
+				k = j;
+			}
+		}
+		pal = palette_pick(palette_tonemap(piece), cell, anchor, shape, k);
+		piece = palette_color(pal);
+#endif
 	}
 
 	// Which sides of this cell face another piece. The bevel follows the piece's outline:
@@ -295,7 +335,13 @@ void main() {
 	}
 	float edge_d = min(lit_d, shade_d);
 
+#ifdef PALETTE
+	// The bevel and the line below multiply this, and it becomes the shade of the piece's
+	// palette colour at the end.
+	vec3 result = pal >= 0 ? vec3(1.0) : piece;
+#else
 	vec3 result = piece;
+#endif
 	if (edge_d < bw) {
 		result *= lit_d <= shade_d ? 1.0 + BEVEL : 1.0 - BEVEL;
 	}
@@ -308,6 +354,11 @@ void main() {
 		// so it is one pixel wide.
 		result *= 1.0 - CELL_LINES;
 	}
+#ifdef PALETTE
+	if (pal >= 0) {
+		result = palette_bevel_in_palette() ? palette_color(palette_shade(pal, result.x)) : piece * result.x;
+	}
+#endif
 #ifdef DYNAMIC
 	result = debug_view(result, cell, f, cs, anchor, shape);
 #endif
