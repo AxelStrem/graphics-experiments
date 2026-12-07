@@ -245,7 +245,7 @@ def build_mesh(mesh_dir, args):
         va_missed = int((lookup(occ, data.val_d, data.val_p, args.dirs, args.disc) == 0).sum())
         val_missed += va_missed
         val_total += len(data.val_d)
-        empty, cut, net_cov = network_cut(tex, net, n, occ, args.dirs, args.disc)
+        empty, cut, net_cov = network_cut(tex, st.node_net(raw, n), n, occ, args.dirs, args.disc)
         print("    node %2d L%d  points %6d  grid %.4f  dilation %d-%d  empty %5.1f%% of rays  "
               "net covers %5.1f%%, %5.2f%% of that cut  own pixels missed: train %d, val %d of %d (%.3f%%)" % (
                   n["id"], n["level"], len(data.points), data.cell, k_min, k_max, 100 * empty,

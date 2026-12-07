@@ -924,7 +924,8 @@ python Experiments/NeuralImpostor/tools/gen_net_shader.py --row-base --out Exper
   - `weights.bin`, one float RGBA texture, 256 texels a row, holding every node's
     network. Each node starts on a new row, 13 rows a node.
   - `tree.json`, with each node's `row`, its held-out metrics and its reference views
-    added, plus `net` (the architecture and layout) and `levels_val`.
+    added, plus `net` (level 0's architecture and layout), `net_levels` (each level's)
+    and `levels_val`.
   - `ref_NN_VVVV.png`: node NN's output on two of its held-out views, for checking the
     Godot shader against.
 - Running `build_tree.py` again rewrites `tree.json` and drops all of this, so train
@@ -962,7 +963,8 @@ godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- orbit|dol
   every camera and resolution. Its fade also goes through the instance's transparency,
   which moves the splat into the alpha-blended pass.
 - **Per node, instance uniforms:** the whitening matrix, the node's texture row and its
-  dither range. One material per mesh serves every node and every instance.
+  dither range. One material per mesh serves every node and every instance, or two
+  when the leaves have a smaller network (see "Smaller leaf networks").
 - **The quad is exact.** In the whitened frame, the eye's tangent cone touches the unit
   sphere along a circle. The parallelogram around that circle, mapped back to the
   mesh's space, projects onto the silhouette. When the camera is inside a splat, or
@@ -1091,6 +1093,80 @@ these rays are scattered along the edges. Turning the prepass off saves 14-40% o
 but the impostor (which writes `DEPTH` too) gains about as much. Neither brings level 2
 down to the impostor. That would take each leaf's own network to cost less, since the
 leaves overlap.
+
+### Smaller leaf networks
+
+Neither the early-out nor the prepass made level 2 cheap, because the leaves overlap:
+about 1.5-2 leaf networks still run per covered pixel. So the leaves get a smaller
+network instead. A leaf sees a small part of the mesh, in 192 px views, and needs less
+than the root's 3 x 64.
+
+```
+python Experiments/NeuralSplat/train/train_splats.py --level-arch 64x3,64x3,32x3 [--only <mesh>]
+python Experiments/NeuralImpostor/tools/gen_net_shader.py --row-base --width 32 --layers 3 --out Experiments/NeuralSplat/net_eval_leaf.gdshaderinc
+godot --headless --path . -s res://Experiments/NeuralSplat/tools/import_weights.gd
+godot --path . -s res://Experiments/NeuralSplat/tools/check_parity.gd
+godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- bench [--no-prepass] [--root <weights root>] --out <dir>
+```
+
+- **`--level-arch`** gives each level its own width x layers, and optionally fewer
+  frequencies (`32x2/4`). It is a comma-separated list, one entry per level, and the last
+  entry repeats for deeper levels. Left empty, every level gets `--width` x `--layers`,
+  as before. The trainer batches the nodes of each architecture together.
+- **`tree.json`** keeps `net` as level 0's network, with the texture's size. `net_levels`
+  gives each level's architecture, layout and rows per node. Trees trained before have no
+  `net_levels`, and every level reads `net`. `splat_tree.node_net` gives a node's
+  network, and `train_earlyout.py` and `build_occupancy.py` read it from there.
+- **The shader.** `net_eval_leaf.gdshaderinc` is generated like `net_eval_rows`, with the
+  same function and sampler names. `NeuralSplat` matches each level's network against
+  the two includes. It draws the levels that match the leaf include with their own
+  material, whose shader includes that file in place of `net_eval_rows`. That makes two
+  materials per mesh, and no branch in the shader. It is generated for 3 x 32 now. The
+  committed weights still use 3 x 64 everywhere, so their leaves use `net_eval_rows`.
+- **`splat_test --root`** reads the weights folders from another root, so trainings can
+  be compared without replacing the committed ones.
+- `check_parity` passes with 3 x 32 leaves on the barrel and the bus (168 views, 1 level
+  in 255 at most), and with 2 x 32 leaves on 4 frequencies on the bus.
+
+Tested on the barrel and the bus, with levels 0 and 1 kept at 3 x 64 and only the
+leaves changed. Quality is the training's own `levels_val` for level 2 on the far views:
+coverage IoU, albedo PSNR and normal error. Multiply-adds are per pixel and network:
+
+| leaves | multiply-adds | barrel IoU | albedo | normal | bus IoU | albedo | normal |
+|---|---|---|---|---|---|---|---|
+| impostor (one net) | 12288 | 0.872 | 19.8 dB | 23.2 deg | 0.932 | 18.8 dB | 15.9 deg |
+| 3 x 64 (committed) | 12288 | 0.946 | 24.5 | 12.9 | 0.973 | 24.7 | 8.0 |
+| 2 x 48 | 5376 | 0.929 | 22.7 | 16.3 | 0.965 | 22.3 | 10.3 |
+| 3 x 32 | 4096 | 0.925 | 22.7 | 16.7 | 0.962 | 22.3 | 10.6 |
+| 2 x 32 | 3072 | 0.918 | 21.8 | 18.3 | 0.957 | 21.3 | 11.5 |
+| 2 x 32, 4 frequencies | 2688 | 0.918 | 21.8 | 18.2 | 0.957 | 21.1 | 11.7 |
+
+The next table is GPU ms at full screen on the RTX 3090, as level 2 against the impostor
+(`Screenshots/neural_splat/bench_leafnets/`, a folder per leaf network, `64x3`, `48x2`,
+`32x3` and `32x2f4`, each with `prepass/` and `noprepass/`). Each pair of
+numbers comes from one run. The impostor's time drifted from 9 to 17 ms between runs,
+so compare within a cell:
+
+| leaves | barrel, prepass | bus, prepass | barrel, no prepass | bus, no prepass |
+|---|---|---|---|---|
+| 3 x 64 (committed) | 15.8 / 9.1 | 19.8 / 14.4 | 13.3 / 9.2 | 12.9 / 9.7 |
+| 2 x 48 | 11.2 / 11.1 | 11.7 / 15.6 | 9.1 / 7.8 | 9.3 / 9.3 |
+| 3 x 32 | 8.2 / 12.5 | 9.7 / 17.6 | 5.6 / 7.9 | 7.0 / 11.2 |
+| 2 x 32, 4 frequencies | 5.9 / 13.6 | 5.5 / 13.2 | 4.4 / 6.9 | 4.2 / 9.4 |
+
+- **Every smaller leaf brings level 2 to the impostor or below.** With 3 x 32 it costs
+  55-75% of the impostor and stays well above it in quality. On the barrel, albedo PSNR
+  is 22.7 dB against the impostor's 19.8 and the committed leaves' 24.5. The normal error
+  is 16.7 degrees, against 23.2 and 12.9. 2 x 32 on 4 frequencies costs 30-60% of the
+  impostor and loses about 1 dB more.
+- **Time follows the multiply-adds.** 2 x 48 has the quality of 3 x 32 but costs more,
+  so depth pays better than width at this size. Four frequencies instead of six change
+  the quality by less than 0.3 dB.
+- **What is lost** is fine detail up close. On the bus, the mirror, the roof rack and
+  the headlights soften (`bench_Cucumber_bus_01a.png` in `64x3/` and `32x2f4/`). Level 1
+  and the root are unchanged.
+- With two architectures, the training steps took about 4 minutes a mesh instead of 2.3. The
+  extra time was not looked into.
 
 ### The whole pipeline, in order
 

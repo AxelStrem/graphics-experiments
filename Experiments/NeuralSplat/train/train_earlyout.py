@@ -67,7 +67,7 @@ sys.path.insert(0, os.path.join(SPLAT_DIR, "tools"))
 sys.path.insert(0, os.path.join(IMPOSTOR_DIR, "train"))
 import splat_tree as st  # noqa: E402
 import train as imp  # noqa: E402
-from train_splats import SplatNets  # noqa: E402
+from train_splats import LevelNets  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
     "impostor_occupancy", os.path.join(IMPOSTOR_DIR, "tools", "build_occupancy.py"))
@@ -146,11 +146,8 @@ class Pools:
     def __init__(self, tree, raw, mesh_dir, device, pool, held_out, seed=0):
         net = raw["net"]
         nodes = tree["nodes"]
-        count = len(nodes)
         tex = np.fromfile(os.path.join(mesh_dir, "weights.bin"), "<f4").reshape(-1, net["tex_width"], 4)
-        full = SplatNets(count, net["width"], net["layers"], net["freqs"], net["dir_freqs"]).to(device)
-        for n in nodes:
-            full.load_texels(n["id"], tex[n["row"]:n["row"] + net["rows_per_node"]], net["layout"])
+        full = LevelNets.from_tree(raw, tex, device)
         full.eval()
         occ = None
         if "occupancy" in raw:

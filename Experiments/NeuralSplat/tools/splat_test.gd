@@ -5,11 +5,13 @@ extends SceneTree
 ## Run windowed (a --headless run renders nothing):
 ##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- orbit [--prop <name>] [--out <dir>]
 ##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- dolly [--prop <name>] [--frames 96] [--out <dir>]
-##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- bench [--prop <name>[,<name>...]] [--no-prepass] [--out <dir>]
+##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- bench [--prop <name>[,<name>...]] [--no-prepass] [--root <dir>] [--out <dir>]
 ##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- seams [--prop <name>[,<name>...]] [--out <dir>]
 ##
 ## --prop is a prop of PropShowcase (default EA04_Prop_Barrel_01a); --out defaults to
-## res://Screenshots/neural_splat.
+## res://Screenshots/neural_splat. --root <dir> reads the splats' weights folders from
+## there instead of NeuralSplat.WEIGHTS_ROOT (a res:// path or an absolute one), to
+## compare trainings without replacing the committed ones.
 ##
 ## orbit: PropShowcase's ground, sky and sun, the prop with its splats beside it (the real
 ## mesh on the left) and a shadowed point light, from an orbit of 36 cameras: 24 low, 12
@@ -68,6 +70,7 @@ const MEASURE_S := 3.0
 var _mode := ""
 var _props: PackedStringArray = ["EA04_Prop_Barrel_01a"]
 var _out := "res://Screenshots/neural_splat"
+var _root := NeuralSplatScript.WEIGHTS_ROOT
 var _frames := 96
 var _no_prepass := false
 var _errors := 0
@@ -84,6 +87,8 @@ func _initialize() -> void:
 				_props = value.split(",", false); i += 1
 			"--out":
 				_out = value; i += 1
+			"--root":
+				_root = value; i += 1
 			"--frames":
 				_frames = int(value); i += 1
 			"--no-prepass":
@@ -156,7 +161,7 @@ func _add_splats(under: Node, parent: Node, offset: Vector3) -> Array:
 	var made := []
 	for node in under.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		var dir := NeuralSplatScript.weights_dir_for(mi.mesh)
+		var dir := NeuralSplatScript.weights_dir_for(mi.mesh, _root)
 		if dir == "":
 			push_warning("splat_test: no splats for %s" % mi.name)
 			continue

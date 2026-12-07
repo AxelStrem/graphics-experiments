@@ -2,14 +2,17 @@
 
     python train_splats.py [<weights dir | mesh weights dir>] [--only a,b]
                            [--steps 15000] [--batch 4096] [--lr 3e-3] [--threads 12]
-                           [--width 64] [--layers 3] [--freqs 6] [--dir-freqs 2] [--verbose]
+                           [--width 64] [--layers 3] [--freqs 6] [--dir-freqs 2]
+                           [--level-arch 64x3,64x3,32x2/4] [--verbose]
 
 It reads each mesh's tree (tools/build_tree.py writes Experiments/NeuralSplat/weights/
 <mesh>/tree.json) and every node's views (the impostor dataset for the root,
 render_dataset.gd --trees for the rest; tools/splat_tree.py says where).
 
 Every node's network is the impostor's (Experiments/NeuralImpostor/train/train.py: its
-encoding, its outputs, its loss and its weight layout, imported from there), but it sees
+encoding, its outputs, its loss and its weight layout, imported from there), though each
+level may have its own width, depth and number of frequencies (--level-arch; a leaf sees
+a small part of the mesh and may need less than the root), and it sees
 the ray in the node's whitened frame, x' = diag(1 / (k s)) R^T (x - mu), where the splat
 is the unit sphere:
     d  the ray's direction towards the eye, whitened and renormalised;
@@ -23,18 +26,20 @@ Outputs, as the impostor's: alpha logit, albedo rgb (sigmoid, sRGB), the mesh-sp
 (normalise), and depth (tanh): the surface is x' = p + depth * d in the whitened frame,
 x = mu + R diag(k s) x' in the mesh's space.
 
-All the nodes of a mesh train together as one batched MLP (weights [nodes, out, in],
-torch.baddbmm): each step takes --batch rays from every node, half of them from its own
-hits and half from any ray that crosses its splat, so the nodes of a mesh cost about as
-much as a single network of their total batch.
+All the nodes of a mesh train together, as one batched MLP per architecture (weights
+[nodes, out, in], torch.baddbmm): each step takes --batch rays from every node, half of
+them from its own hits and half from any ray that crosses its splat, so the nodes of a
+mesh cost about as much as a single network of their total batch.
 
 Per mesh it writes, into the mesh's weights folder:
     weights.bin   float32 little-endian RGBA texels, 256 a row: every node's layers in
                   train.py's layout, each node starting on a new row (tree.json gives
                   node["row"]; the layer offsets of tree.json's net.layout are relative
                   to the start of that row).
-    tree.json     the tree as build_tree.py wrote it, plus `net` (the architecture and
-                  the layout), each node's `row`, `val` metrics and `ref_views`, and
+    tree.json     the tree as build_tree.py wrote it, plus `net` (level 0's architecture
+                  and layout, and the texture's size), `net_levels` (each level's
+                  architecture and layout; tools/splat_tree.node_net picks a node's),
+                  each node's `row`, `val` metrics and `ref_views`, and
                   `levels_val`, the whole mesh composed from each level's nodes.
     ref_NN_VVVV.png  node NN's albedo (sRGB) and sigmoid(alpha) for two of its held-out
                   views (0 where the ray misses the splat): what the Godot shader must
@@ -241,6 +246,87 @@ class SplatNets(nn.Module):
                 wv = flat[l["w_offset"] * 4:l["w_offset"] * 4 + l["in"] * l["out"]].reshape(l["out"], l["in"])
                 w[n].copy_(torch.from_numpy(wv.copy()))
                 b[n].copy_(torch.from_numpy(flat[l["b_offset"] * 4:l["b_offset"] * 4 + l["out"]].copy()))
+
+
+def parse_arch(spec, default):
+    """'WxL', 'WxL/F' or 'WxL/F/D' (width, layers, freqs, dir_freqs) as a tuple; what the
+    spec leaves out is the default's."""
+    parts = spec.strip().lower().split("/")
+    wl = parts[0].split("x")
+    arch = [int(wl[0]), int(wl[1])] + list(default[2:])
+    for i, v in enumerate(parts[1:3]):
+        arch[2 + i] = int(v)
+    assert arch[0] % 4 == 0, "width must be a multiple of 4: %s" % spec
+    return tuple(arch)
+
+
+def level_archs(spec, levels, default):
+    """--level-arch: one architecture per level, the last repeated for deeper levels;
+    every level the default where the spec is empty."""
+    specs = [s for s in spec.split(",") if s.strip()]
+    if not specs:
+        return [default] * levels
+    archs = [parse_arch(s, default) for s in specs]
+    return [archs[min(lv, len(archs) - 1)] for lv in range(levels)]
+
+
+class LevelNets(nn.Module):
+    """Every node's network when nodes may differ in architecture: one SplatNets per
+    distinct architecture, over the nodes that use it, called as SplatNets is."""
+
+    def __init__(self, archs):
+        """archs: per node, (width, layers, freqs, dir_freqs)."""
+        super().__init__()
+        self.archs = list(archs)
+        self.kinds = list(dict.fromkeys(self.archs))
+        self.group = [self.kinds.index(a) for a in self.archs]
+        self.local = []
+        counts = [0] * len(self.kinds)
+        for g in self.group:
+            self.local.append(counts[g])
+            counts[g] += 1
+        self.nets = nn.ModuleList(SplatNets(c, *a) for c, a in zip(counts, self.kinds))
+
+    @classmethod
+    def from_tree(cls, raw_tree, tex, device):
+        """The trained networks of a tree.json, from its weights texels [rows, 256, 4]."""
+        nodes = raw_tree["nodes"]
+        nets = [st.node_net(raw_tree, n) for n in nodes]
+        self = cls([(a["width"], a["layers"], a["freqs"], a["dir_freqs"]) for a in nets]).to(device)
+        for n, a in zip(nodes, nets):
+            self.load_texels(n["id"], tex[n["row"]:n["row"] + a["rows_per_node"]], a["layout"])
+        return self
+
+    def forward(self, d, p, nodes=None):
+        """d, p [n, B, 3] -> raw outputs [n, B, 8]; nodes picks which nets (default all)."""
+        if len(self.nets) == 1:
+            if nodes is None:
+                return self.nets[0](d, p)
+            local = [self.local[i] for i in self._list(nodes)]
+            return self.nets[0](d, p, torch.tensor(local, device=d.device))
+        ids = list(range(len(self.archs))) if nodes is None else self._list(nodes)
+        out = d.new_empty(d.shape[:2] + (8,))
+        for g, net in enumerate(self.nets):
+            pos = [i for i, n in enumerate(ids) if self.group[n] == g]
+            if not pos:
+                continue
+            local = torch.tensor([self.local[ids[i]] for i in pos], device=d.device)
+            pos_t = torch.tensor(pos, device=d.device)
+            out[pos_t] = net(d[pos_t], p[pos_t], local)
+        return out
+
+    @staticmethod
+    def _list(nodes):
+        return nodes.tolist() if torch.is_tensor(nodes) else list(nodes)
+
+    def arch(self, n):
+        return self.archs[n]
+
+    def node_linears(self, n):
+        return self.nets[self.group[n]].node_linears(self.local[n])
+
+    def load_texels(self, n, tex, layout):
+        self.nets[self.group[n]].load_texels(self.local[n], tex, layout)
 
 
 def decode(raw):
@@ -458,18 +544,20 @@ def levels_sheet(shots, path, size=192):
 
 @torch.no_grad()
 def export(nets, frames, tree, raw_tree, data, args, out_dir, train_s, levels_val, node_val, device):
-    blocks, layout, rows = [], None, []
+    blocks, rows = [], []
+    layouts = {}
     for n in range(len(tree["nodes"])):
         holder = nn.Module()
         holder.linears = nets.node_linears(n)
         tex, lay = imp.pack(holder)
-        layout = layout or lay
-        assert lay == layout
+        arch = nets.arch(n)
+        layouts.setdefault(arch, (lay, tex.shape[0]))
+        assert layouts[arch] == (lay, tex.shape[0])
         rows.append(sum(b.shape[0] for b in blocks))
         blocks.append(tex)
         # The packing must give back exactly what the batched model computes.
         d, p, _ = data.sample(64)
-        x = imp.encode(d[n], p[n], nets.freqs, nets.dir_freqs).cpu().numpy()
+        x = imp.encode(d[n], p[n], arch[2], arch[3]).cpu().numpy()
         ref = nets(d[n:n + 1], p[n:n + 1], torch.tensor([n], device=device))[0].cpu().numpy()
         err = float(np.abs(imp.mlp_from_texels(tex, lay, "relu", x) - ref).max())
         assert err < 1e-3, "node %d: packed weights disagree with the model by %g" % (n, err)
@@ -496,13 +584,29 @@ def export(nets, frames, tree, raw_tree, data, args, out_dir, train_s, levels_va
         node["val"] = node_val[n]
         node["ref_views"] = refs
 
-    raw_tree["net"] = {
-        "width": args.width,
-        "layers": args.layers,
-        "freqs": args.freqs,
-        "dir_freqs": args.dir_freqs,
-        "activation": "relu",
-        "input_size": imp.input_size(args.freqs, args.dir_freqs),
+    def describe(arch):
+        width, layers, freqs, dir_freqs = arch
+        lay, rows_per_node = layouts[arch]
+        return {
+            "width": width,
+            "layers": layers,
+            "freqs": freqs,
+            "dir_freqs": dir_freqs,
+            "activation": "relu",
+            "input_size": imp.input_size(freqs, dir_freqs),
+            "rows_per_node": int(rows_per_node),
+            "layout": lay,
+            "params_per_node": int(sum(l["in"] * l["out"] + l["out"] for l in lay)),
+            "macs_per_pixel": int(sum(l["in"] * l["out"] for l in lay)),
+        }
+
+    level_arch = {}
+    for n in tree["nodes"]:
+        level_arch.setdefault(n["level"], nets.arch(n["id"]))
+    # `net` is level 0's, as it was when every node had the same network; `net_levels`
+    # gives each level's (splat_tree.node_net reads a node's).
+    net = describe(level_arch[0])
+    net.update({
         "encoding": "train.py's: d.xyz, p.xyz, then for k < freqs: sin(2^k pi p.xyz), cos(2^k pi p.xyz), "
                     "then for k < dir_freqs: sin(2^k pi d.xyz), cos(2^k pi d.xyz), zero-padded to input_size; "
                     "in the node's whitened frame x' = diag(1 / (k s)) R^T (x - mu): d = the direction to the eye, "
@@ -511,15 +615,14 @@ def export(nets, frames, tree, raw_tree, data, args, out_dir, train_s, levels_va
                    "7 depth (tanh; surface x' = p + depth * d, x = mu + R diag(k s) x')",
         "tex_width": imp.TEX_WIDTH,
         "tex_height": int(tex.shape[0]),
-        "rows_per_node": int(blocks[0].shape[0]),
-        "layout": layout,
-        "layout_note": "texel offsets relative to the first texel of the node's row",
-        "params_per_node": int(sum(l["in"] * l["out"] + l["out"] for l in layout)),
-        "macs_per_pixel": int(sum(l["in"] * l["out"] for l in layout)),
+        "layout_note": "texel offsets relative to the first texel of the node's row; "
+                       "net_levels gives each level's architecture and layout, this is level 0's",
         "steps": args.steps,
         "batch_per_node": args.batch,
         "train_seconds": round(train_s, 1),
-    }
+    })
+    raw_tree["net"] = net
+    raw_tree["net_levels"] = [describe(level_arch[lv]) for lv in range(tree["levels"])]
     raw_tree["levels_val"] = levels_val
     with open(os.path.join(out_dir, "tree.json"), "w") as f:
         json.dump(raw_tree, f, indent="\t")
@@ -543,7 +646,9 @@ def train_mesh(tree_path, args, device):
     load_s = time.time() - t0
 
     torch.manual_seed(0)
-    nets = SplatNets(count, args.width, args.layers, args.freqs, args.dir_freqs).to(device)
+    default = (args.width, args.layers, args.freqs, args.dir_freqs)
+    archs = level_archs(args.level_arch, tree["levels"], default)
+    nets = LevelNets([archs[n["level"]] for n in tree["nodes"]]).to(device)
     opt = torch.optim.Adam(nets.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps, eta_min=args.lr * 0.02)
     t0 = time.time()
@@ -568,6 +673,9 @@ def train_mesh(tree_path, args, device):
     export(nets, frames, tree, raw_tree, data, args, out_dir, train_s, levels_val, node_val, device)
 
     print("%s: %d nodes, %.1fM rays, load %.0fs, train %.0fs" % (name, count, data.rays / 1e6, load_s, train_s))
+    for lv, a in enumerate(raw_tree["net_levels"]):
+        print("    net L%d  %d x %d, freqs %d/%d, %d inputs, %d multiply-adds a pixel" % (
+            lv, a["width"], a["layers"], a["freqs"], a["dir_freqs"], a["input_size"], a["macs_per_pixel"]))
     for lv in range(tree["levels"]):
         ms = [node_val[n["id"]] for n in tree["nodes"] if n["level"] == lv]
         mean = {k: sum(m[k] for m in ms) / len(ms) for k in ms[0]}
@@ -589,6 +697,9 @@ def main():
     ap.add_argument("--layers", type=int, default=3)
     ap.add_argument("--freqs", type=int, default=6)
     ap.add_argument("--dir-freqs", type=int, default=2)
+    ap.add_argument("--level-arch", default="",
+                    help="per level WxL[/freqs[/dir_freqs]], comma-separated, the last repeated for deeper "
+                         "levels (e.g. 64x3,64x3,32x2/4); empty: --width x --layers everywhere")
     ap.add_argument("--steps", type=int, default=15000)
     ap.add_argument("--batch", type=int, default=4096, help="rays per node and step")
     ap.add_argument("--lr", type=float, default=3e-3)
@@ -608,8 +719,9 @@ def main():
     if not trees:
         print("train_splats: no trees found")
         return 1
-    print("train_splats: %d meshes, width %d x %d layers, freqs %d/%d, %d steps of %d rays a node, on %s" % (
-        len(trees), args.width, args.layers, args.freqs, args.dir_freqs, args.steps, args.batch, device))
+    print("train_splats: %d meshes, width %d x %d layers, freqs %d/%d%s, %d steps of %d rays a node, on %s" % (
+        len(trees), args.width, args.layers, args.freqs, args.dir_freqs,
+        ", levels " + args.level_arch if args.level_arch else "", args.steps, args.batch, device))
     sys.stdout.flush()
     for t in trees:
         train_mesh(t, args, device)

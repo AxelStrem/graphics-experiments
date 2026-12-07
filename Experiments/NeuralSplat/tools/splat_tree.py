@@ -97,6 +97,16 @@ def load_tree(path):
     return tree
 
 
+def node_net(raw_tree, node):
+    """The network description of a node's level in a trained tree.json: its entry of
+    `net_levels` (train_splats.py --level-arch: each level may have its own width, depth
+    and encoding), or `net` for a tree trained before levels had their own."""
+    levels = raw_tree.get("net_levels")
+    if levels:
+        return levels[min(int(node["level"]), len(levels) - 1)]
+    return raw_tree["net"]
+
+
 def assign(tree, points):
     """For each point, the node whose region it is in at every level: an int array of
     shape (levels, n). A point stays with a node that has no children at deeper levels."""

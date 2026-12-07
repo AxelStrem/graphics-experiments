@@ -1,0 +1,42 @@
+{
+	"depth_prepass": false,
+	"fullscreen_Cucumber_bus_01a": {
+		"auto_cut": [
+			0,
+			0,
+			16
+		],
+		"empty_ms": 2.20199990272522,
+		"impostor_ms": 9.72599983215332,
+		"mesh_ms": 2.37599992752075,
+		"splat_L0_ms": 8.98999977111816,
+		"splat_L0_no_occupancy_ms": 8.77799987792969,
+		"splat_L1_ms": 10.3929996490479,
+		"splat_L1_no_occupancy_ms": 12.8690004348755,
+		"splat_L2_ms": 12.9020004272461,
+		"splat_L2_no_occupancy_ms": 18.8209991455078,
+		"splat_auto_ms": 13.1400003433228,
+		"splat_auto_no_shadow_ms": 13.4020004272461
+	},
+	"fullscreen_EA04_Prop_Barrel_01a": {
+		"auto_cut": [
+			0,
+			0,
+			16
+		],
+		"empty_ms": 3.07200002670288,
+		"impostor_ms": 9.21300029754639,
+		"mesh_ms": 3.13599991798401,
+		"splat_L0_ms": 8.30399990081787,
+		"splat_L0_no_occupancy_ms": 9.10900020599365,
+		"splat_L1_ms": 11.6879997253418,
+		"splat_L1_no_occupancy_ms": 14.5170001983643,
+		"splat_L2_ms": 13.3059997558594,
+		"splat_L2_no_occupancy_ms": 17.1599998474121,
+		"splat_auto_ms": 13.0819997787476,
+		"splat_auto_no_shadow_ms": 10.6300001144409
+	},
+	"godot": "4.8-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"size": "1920x1080"
+}
