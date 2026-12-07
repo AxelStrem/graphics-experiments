@@ -15,6 +15,15 @@ extends Node
 ##   --bench            also run the benchmark flythrough of each scene
 ##   --no-stills        skip the stills (with --bench: benchmark only)
 ##   --animate          leave wind and other TIME-driven shader motion running
+##   --video            record the benchmark flythrough of each scene as <out>/<Scene>/bench.mp4
+##                      (needs ffmpeg on PATH; not combined with --bench, which times frames)
+##   --fps <n>          frame rate of the video (default 30)
+##   --seconds <n>      length of the video (default: the path's "bench_seconds")
+##
+## A video renders every frame of the flythrough in order, the camera placed by frame index
+## rather than by the clock, so a clip is the same on any machine. For TIME-driven motion
+## in a clip (--animate), also pass Godot's own --fixed-fps <fps> before the "--", so that
+## shader time advances by one video frame a step.
 ##
 ## A scene is captured from every Camera3D whose name starts with "Shot_", into
 ## <out>/<Scene>/<Shot>.png. Its benchmark is a Path3D named "BenchPath" holding a
@@ -37,6 +46,9 @@ var _settle := 60
 var _bench := false
 var _stills := true
 var _animate := false
+var _video := false
+var _fps := 30
+var _seconds := 0.0
 
 var _viewport: SubViewport
 var _errors := 0
@@ -90,6 +102,12 @@ func _parse_args(args: PackedStringArray) -> void:
 				_stills = false
 			"--animate":
 				_animate = true
+			"--video":
+				_video = true
+			"--fps":
+				_fps = maxi(1, int(value)); i += 1
+			"--seconds":
+				_seconds = float(value); i += 1
 			_:
 				push_warning("capture: unknown argument %s" % a)
 		i += 1
@@ -116,6 +134,8 @@ func _run() -> void:
 			_freeze_shader_time(root)
 		if _stills:
 			await _capture_stills(root, name, out_abs.path_join(name))
+		if _video:
+			await _record_video(root, name, out_abs.path_join(name))
 		if _bench:
 			var result := await _run_bench(root, name)
 			if not result.is_empty():
@@ -170,10 +190,13 @@ func _capture_stills(root: Node, scene_name: String, out_dir: String) -> void:
 			print("capture:   %s" % file)
 
 
-func _run_bench(root: Node, scene_name: String) -> Dictionary:
+## Finds a scene's BenchPath. Returns {} when there is none or it is incomplete, otherwise
+## "seconds" (the length of the flythrough), "camera" and "place", a Callable that moves the
+## camera to a progress ratio along the path.
+func _find_bench_path(root: Node, scene_name: String, purpose: String) -> Dictionary:
 	var path := root.find_child("BenchPath", true, false) as Path3D
 	if path == null:
-		push_warning("capture: %s has no BenchPath, not benchmarked" % scene_name)
+		push_warning("capture: %s has no BenchPath, %s" % [scene_name, purpose])
 		return {}
 	var follow: PathFollow3D = null
 	for c in path.get_children():
@@ -187,20 +210,80 @@ func _run_bench(root: Node, scene_name: String) -> Dictionary:
 	if cam == null:
 		_fail("%s: BenchPath needs a PathFollow3D with a Camera3D" % scene_name)
 		return {}
-	var seconds := float(path.get_meta("bench_seconds", 20.0))
 	var has_target := path.has_meta("look_target")
 	var target: Vector3 = path.get_meta("look_target", Vector3.ZERO)
+	var place := func(ratio: float) -> void:
+		follow.progress_ratio = ratio
+		if has_target:
+			cam.look_at(target, Vector3.UP)
+	return {
+		"seconds": float(path.get_meta("bench_seconds", 20.0)),
+		"camera": cam,
+		"place": place,
+	}
+
+
+## Flies the BenchPath camera one step a frame and encodes the frames as bench.mp4. Every
+## step renders exactly one frame, so effects that keep state from frame to frame see the
+## whole sequence.
+func _record_video(root: Node, scene_name: String, out_dir: String) -> void:
+	var found := _find_bench_path(root, scene_name, "no video")
+	if found.is_empty():
+		return
+	var cam: Camera3D = found.camera
+	var place: Callable = found.place
+	var seconds := _seconds if _seconds > 0.0 else float(found.seconds)
+	var frames := maxi(2, int(round(seconds * _fps)))
+
+	var tmp := ProjectSettings.globalize_path("user://capture_video").path_join(scene_name)
+	DirAccess.make_dir_recursive_absolute(tmp)
+	for old in DirAccess.get_files_at(tmp):
+		DirAccess.remove_absolute(tmp.path_join(old))
+	DirAccess.make_dir_recursive_absolute(out_dir)
+
+	cam.make_current()
+	place.call(0.0)
+	for i in _settle:
+		await RenderingServer.frame_post_draw
+	for i in frames:
+		place.call(float(i) / (frames - 1))
+		await RenderingServer.frame_post_draw
+		var file := tmp.path_join("frame_%05d.png" % i)
+		var err := _viewport.get_texture().get_image().save_png(file)
+		if err != OK:
+			_fail("cannot write %s (error %d)" % [file, err])
+			return
+
+	var video := out_dir.path_join("bench.mp4")
+	var output := []
+	var code := OS.execute("ffmpeg", [
+		"-y", "-loglevel", "error", "-framerate", str(_fps),
+		"-i", tmp.path_join("frame_%05d.png"),
+		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart",
+		video,
+	], output, true)
+	if code != OK:
+		_fail("%s: ffmpeg failed (exit %d), frames left in %s: %s" % [scene_name, code, tmp, "".join(output)])
+		return
+	for f in DirAccess.get_files_at(tmp):
+		DirAccess.remove_absolute(tmp.path_join(f))
+	DirAccess.remove_absolute(tmp)
+	print("capture:   %s (%d frames, %.1f s at %d fps)" % [video, frames, float(frames) / _fps, _fps])
+
+
+func _run_bench(root: Node, scene_name: String) -> Dictionary:
+	var found := _find_bench_path(root, scene_name, "not benchmarked")
+	if found.is_empty():
+		return {}
+	var cam: Camera3D = found.camera
+	var place: Callable = found.place
+	var seconds: float = found.seconds
 
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var rid := _viewport.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid, true)
 	cam.make_current()
-
-	var place := func(ratio: float) -> void:
-		follow.progress_ratio = ratio
-		if has_target:
-			cam.look_at(target, Vector3.UP)
 
 	# Warm up at the start of the path: shader compilation and streaming happen here and
 	# would otherwise show up as stutter in the first frames measured.

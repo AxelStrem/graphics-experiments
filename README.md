@@ -61,7 +61,7 @@ Run windowed (`--headless` renders nothing). `godot` is the fork's editor binary
 `E:/Source/Repos/godot-custom/godot-local-development/bin/godot.windows.editor.x86_64.console.exe`.
 
 ```
-godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>] [--only A,B] [--bench] [--no-stills] [--size 1920x1080] [--settle 60] [--animate]
+godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>] [--only A,B] [--bench] [--video] [--fps 30] [--seconds <n>] [--no-stills] [--size 1920x1080] [--settle 60] [--animate]
 ```
 
 - Defaults: every scene under `res://Scenes/Baseline`, written to
@@ -72,6 +72,20 @@ godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>
 - `--bench` runs each `BenchPath` with vsync off after a 2 s warm-up and writes
   frame-time stats (avg/p50/p95/p99/max ms, 1% low fps, GPU ms, draw calls, primitives)
   with the GPU and Godot version to `bench.json`.
+- `--video` records each scene's `BenchPath` flythrough as `<out>/<Scene>/bench.mp4`
+  (H.264, yuv420p, plays in a browser), so an effect can be judged in motion. It needs
+  `ffmpeg` on PATH. `--fps <n>` (default 30) and `--seconds <n>` (default the path's
+  `bench_seconds`) set the clip; the camera moves by frame index, not by the clock, and
+  every frame is rendered in order, so the clip is the same on any machine and effects
+  that keep state between frames see the whole sequence. Wind and other TIME-driven motion
+  is frozen unless `--animate` is given, and then pass Godot's `--fixed-fps` (the same
+  value as `--fps`) before the `--` so shader time advances one video frame a step.
+  Keep committed clips short (10 s, 720p at most):
+
+  ```
+  godot --path . --fixed-fps 30 res://Tools/capture/capture.tscn -- --scenes res://Scenes/Baseline --out res://Screenshots/baseline --only Blockout --video --no-stills --size 1280x720 --seconds 8
+  ```
+
 - For an experiment, give its scenes and its own output folder, for example
   `--scenes res://Scenes/Experiments/MyIdea --out res://Screenshots/MyIdea --bench`.
   Same scenes, same shots: the PNGs line up with the baseline's one for one.
