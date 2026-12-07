@@ -428,7 +428,11 @@ Each frame, on the GPU and with no readback:
    is drawn in. A window is skipped when even the best conceivable tiling (each cell at its
    cheapest colour) could not beat the current one by `accept_margin`, which is most of them
    once the tiling has settled. The search cuts every branch that cannot beat the best tiling
-   so far by that bound, and stops after `max_steps` steps.
+   so far by that bound, and stops after `max_steps` steps. Each cell's cost in each of the
+   eight colours is worked out once per window, as half floats. At each anchor cell the
+   types are tried cheapest first, so a good tiling is found within the first steps and the
+   bound cuts from the start. A type whose cost on the anchor cell alone already loses ends
+   the node, since every type after it costs at least as much there.
 4. **Pre-pass and mosaic** (`tetromino_mosaic.glslinc` with `FIXED` and `DYNAMIC` defined):
    each piece takes its type's colour, with the usual bevel.
 
@@ -469,8 +473,9 @@ Parameters, besides those of the dynamic effect:
 - `max_changes` (1024), `accept_margin` (0.04), `change_cost` (0.01): as in the dynamic
   effect, but in units of Oklab distance. Colour is wrong almost everywhere under the starting
   tiling, so many more windows change at first than in the dynamic effect.
-- `max_fillers` (16): fillers per window. `max_steps` (2048): search steps per window. At 128
-  the search costs half as much, and more pieces of the wrong colour stay.
+- `max_fillers` (16): fillers per window. `max_steps` (256): search steps per window. With the
+  cheapest types tried first, 256 steps give tilings as good as 2048 did before (see Cost
+  below). 128 costs a little more colour error, and 512 costs 0.2 ms more GPU time for under 0.1 % less colour error.
 - `view`: `FILLERS` draws the fillers white and the rest dark; `CHANGES` and `INVALID` as in
   the dynamic effect, with the rest of the frame in grey, so that red Z and purple T pieces
   do not count as changes or broken pieces.
@@ -486,7 +491,9 @@ are from scratch copies that were not kept, with stills and clips of Blockout an
 - `_hue`: `lightness_weight` 0, `shade` 1: matched by hue and chroma alone, lit by the scene.
 
 `_changes` (the `CHANGES` view) and `_fillers` (the `FILLERS` view) have clips of Blockout,
-PropShowcase and RuinsVista.
+PropShowcase and RuinsVista. All of these were taken before the search tried the cheapest types
+first (see Cost). Their tilings cost the same as the current ones, but piece outlines fall
+in other places.
 
 Checked:
 
@@ -507,17 +514,60 @@ Checked:
   those of the plain mosaic and dynamic Blockout. Dynamic RuinsVista differs, as two runs of
   the same build already did.
 - **Loads clean.** `--import` and a headless load of all five copies give no ERROR or WARNING.
-- **Cost**, GPU timestamps at 1920x1080 (RTX 3090), Blockout and RuinsVista flythroughs, two
-  runs each:
-  - cells pass 0.02–0.04 ms;
-  - cells and repair together 1.0–1.6 ms, against 0.16–0.5 ms for the dynamic effect's repair;
-  - the pre-pass 0.03–0.04 ms.
+- **Cost**, GPU time of the cells and repair passes together (`TETROMINO_PASS_TIMES`, below), at
+  1920x1080 on an RTX 3090. Each flythrough is stepped one camera step a frame at 30 fps
+  (`step_flythrough.tscn`), and the mean is taken over its 300 moving frames. That is more
+  work a frame than the free-running bench does at 450 fps. Two or three runs each, alternating:
 
-  So the effect costs about 1 ms more than the dynamic one. That is the search: with fillers it
-  branches 20 ways at each of up to 16 cells, and while the camera moves many windows search.
-  `max_steps` 512 brings the repair to 0.5–0.8 ms, and 128 to 0.25–0.5 ms, with more pieces of
-  the wrong colour left. The frame times in `bench.json` vary by a factor of 2 between identical
-  runs on this machine; use the pass times.
+  | Repair | Blockout | PropShowcase | RuinsVista |
+  | --- | --- | --- | --- |
+  | before, `max_steps` 2048 | 1.87–2.09 ms | 1.64–1.91 ms | 1.75–1.94 ms |
+  | table only, 2048 (one run) | 1.67 ms | | |
+  | table, cheapest first, 2048 (one run) | 1.37 ms | | |
+  | all three, 2048 | 0.90–1.02 ms | | |
+  | all three, 512 | 0.71–0.88 ms | 0.81–0.87 ms | 0.75–0.89 ms |
+  | all three, 256 (default) | 0.55–0.76 ms | 0.50–0.70 ms | 0.56–0.62 ms |
+
+  The cells pass is 0.03 ms of that. The cost table in workgroup memory, a column per thread,
+  timed the same as in registers, so it stays in registers. The flythroughs are run to run
+  within about 15 %: compare runs of one session only.
+
+  The colour cost of the tiling (`TETROMINO_TILING_COST`), averaged over the same frames. These
+  runs repeat exactly, since each frame waits for the GPU:
+
+  | Repair | Blockout | PropShowcase | RuinsVista |
+  | --- | --- | --- | --- |
+  | before, 2048 | 0.13825 | 0.12139 | 0.11709 |
+  | before, 512 | 0.13872 | 0.12165 | 0.11745 |
+  | before, 128 | 0.14475 | 0.12437 | 0.12114 |
+  | now, 2048 | 0.13803 | 0.12137 | 0.11708 |
+  | now, 512 | 0.13811 | 0.12137 | 0.11706 |
+  | now, 256 (default) | 0.13823 | 0.12141 | 0.11717 |
+  | now, 128 | 0.13832 | 0.12152 | 0.11721 |
+
+  The search used to need 2048 steps. Now 256 steps reach the same cost, within 0.07 %, and
+  the same share of fillers (12.7 %, 11.7 %, 11.8 %), for a third of the GPU time. Before, 128
+  steps left 2.5 to 4.7 % more colour error, and that showed as pieces of the wrong colour.
+  Now 128 steps leave at most 0.1 % more. The tilings differ from before where two cost the
+  same, so the frames differ in where piece outlines fall but not in colour. The INVALID view
+  stays clean over all five flythroughs. With the repair at 0.5 to 0.75 ms, the effect costs
+  about 0.3 ms more than the dynamic one (0.16–0.5 ms for its repair), not 1 ms.
+
+**Measuring.** Two environment variables make the effect write a line a frame to a file.
+Both are off unless set:
+
+- `TETROMINO_PASS_TIMES=<file>`: the GPU times of the cells and repair passes, from
+  timestamps, as `<frame> <cells ms> <repair ms>`. Godot drops an effect's timestamps in a
+  frame that is read back, so capture.gd's `--video` gives none.
+  `tools/step_flythrough.tscn` steps the flythrough the same way without reading frames back,
+  or only every n-th one with `--save-every n`.
+- `TETROMINO_TILING_COST=<file>`: the colour cost of the tiling, from `fixed/tiling_cost.glsl`,
+  as `<frame> <mean cost per cell> <share of fillers> <mean cost per filler>`. Each frame
+  waits for the GPU, so don't time a run with it set.
+
+```
+TETROMINO_PASS_TIMES=times.txt godot --path . res://Experiments/Tetromino/tools/step_flythrough.tscn -- --scenes res://Scenes/Experiments/TetrominoFixed --out <dir> --only Blockout --video --no-stills --seconds 10
+```
 
 ## Neural impostors
 

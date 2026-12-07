@@ -55,8 +55,9 @@ const CLASSIC := ["00f0f0", "f0f000", "a000f0", "00f000", "f00000", "0000f0", "f
 @export_range(0.0, 0.95, 0.01) var colour_smoothing := 0.5
 ## Fillers per 4 x 4 window, at most.
 @export_range(0, 16, 1) var max_fillers := 16
-## Search steps per window and frame, a bound on the worst case.
-@export_range(64, 65536, 64) var max_steps := 2048
+## Search steps per window and frame, a bound on the worst case. The search tries the
+## cheapest types first, so 256 steps find tilings as good as 2048 found before it did.
+@export_range(64, 65536, 64) var max_steps := 256
 
 @export_group("Tonemap")
 ## Exposure and white of the scene's ACES tonemapper, which this effect stands in for. The
@@ -71,6 +72,17 @@ var _fixed_repair_pipeline: RID
 var _cells: RID
 var _fixed: RID
 var _fixed_bytes := PackedByteArray()
+## Where the GPU times of the cells and repair passes go, one line a frame, when the
+## environment variable TETROMINO_PASS_TIMES names a file; null otherwise.
+var _times_file: FileAccess
+var _times_checked := false
+## Where the colour cost of the tiling goes, one line a frame, when TETROMINO_TILING_COST
+## names a file (tiling_cost.glsl). Each frame then waits for the GPU, so the frame rate and
+## the pass times of such a run mean nothing.
+var _cost_file: FileAccess
+var _cost_shader: RID
+var _cost_pipeline: RID
+var _cost_sums: RID
 
 
 func _init() -> void:
@@ -95,7 +107,7 @@ func _get_prepass_path() -> String:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for rid in [_cells, _fixed, _cells_shader, _fixed_repair_shader]:
+		for rid in [_cells, _fixed, _cost_sums, _cells_shader, _fixed_repair_shader, _cost_shader]:
 			if rid.is_valid():
 				_rd.free_rid(rid)
 
@@ -123,7 +135,34 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> v
 	elif bytes != _fixed_bytes:
 		_rd.buffer_update(_fixed, 0, bytes.size(), bytes)
 		_fixed_bytes = bytes
+	_log_pass_times()
 	super(size, uniforms, frame)
+
+
+## The GPU times of the cells and repair passes, read from the timestamps _repair captured
+## some frames ago, as "<frame> <cells ms> <repair ms>" lines in the file named by
+## TETROMINO_PASS_TIMES. Off unless that variable is set.
+func _log_pass_times() -> void:
+	if not _times_checked:
+		_times_checked = true
+		var path := OS.get_environment("TETROMINO_PASS_TIMES")
+		if path != "":
+			_times_file = FileAccess.open(path, FileAccess.WRITE)
+		path = OS.get_environment("TETROMINO_TILING_COST")
+		if path != "":
+			_cost_file = FileAccess.open(path, FileAccess.WRITE)
+	if _times_file == null:
+		return
+	var t := {}
+	for i in _rd.get_captured_timestamps_count():
+		var name := _rd.get_captured_timestamp_name(i)
+		if name.begins_with("tetromino_fixed_"):
+			t[name] = _rd.get_captured_timestamp_gpu_time(i)
+	if t.size() == 3:
+		var cells: float = (t["tetromino_fixed_repair"] - t["tetromino_fixed_cells"]) / 1.0e6
+		var repair: float = (t["tetromino_fixed_end"] - t["tetromino_fixed_repair"]) / 1.0e6
+		_times_file.store_line("%d %.4f %.4f" % [_rd.get_captured_timestamps_frame(), cells, repair])
+		_times_file.flush()
 
 
 ## The cell colours, then the repair by colour in place of the dynamic effect's.
@@ -138,6 +177,8 @@ func _repair(frame: int, uniforms: Array[RDUniform]) -> void:
 		_cell, _grid.x, _grid.y, samples,
 		colour_smoothing, 0.0, 0.0, 0.0,
 		0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]).to_byte_array()
+	if _times_file:
+		_rd.capture_timestamp("tetromino_fixed_cells")
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _cells_pipeline)
 	_rd.compute_list_bind_uniform_set(list, cell_set, 0)
@@ -160,12 +201,51 @@ func _repair(frame: int, uniforms: Array[RDUniform]) -> void:
 		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 4, [_fixed]),
 	] as Array[RDUniform])
 	_rd.buffer_clear(_counter, 0, 4)
+	if _times_file:
+		_rd.capture_timestamp("tetromino_fixed_repair")
 	list = _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _fixed_repair_pipeline)
 	_rd.compute_list_bind_uniform_set(list, repair_set, 0)
 	_rd.compute_list_set_push_constant(list, repair_push, repair_push.size())
 	_rd.compute_list_dispatch(list, (windows + 63) / 64, 1, 1)
 	_rd.compute_list_end()
+	if _times_file:
+		_rd.capture_timestamp("tetromino_fixed_end")
+	if _cost_file:
+		_log_tiling_cost(frame)
+
+
+## Sums the colour cost of the tiling the repair pass left, waits for it, and writes it as
+## "<frame> <mean cost per cell> <share of cells in fillers> <mean cost per filler cell>".
+func _log_tiling_cost(frame: int) -> void:
+	if not _cost_pipeline.is_valid():
+		_cost_shader = _load_shader(FIXED_DIR + "tiling_cost.glsl")
+		if not _cost_shader.is_valid():
+			_cost_file = null
+			return
+		_cost_pipeline = _rd.compute_pipeline_create(_cost_shader)
+		_cost_sums = _rd.storage_buffer_create(16)
+	var cells := _grid.x * _grid.y
+	var cost_set := UniformSetCacheRD.get_cache(_cost_shader, 0, [
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, [_state]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, [_cells]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 2, [_fixed]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, [_cost_sums]),
+	] as Array[RDUniform])
+	var push := PackedInt32Array([cells, filler_mode]).to_byte_array()
+	push.append_array(PackedFloat32Array([filler_cost, lightness_weight, match_chroma, 0.0, 0.0, 0.0]).to_byte_array())
+	_rd.buffer_clear(_cost_sums, 0, 16)
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _cost_pipeline)
+	_rd.compute_list_bind_uniform_set(list, cost_set, 0)
+	_rd.compute_list_set_push_constant(list, push, push.size())
+	_rd.compute_list_dispatch(list, (cells + 63) / 64, 1, 1)
+	_rd.compute_list_end()
+	var sums := _rd.buffer_get_data(_cost_sums).to_int32_array()
+	var n := maxi(1, sums[3])
+	_cost_file.store_line("%d %.5f %.5f %.5f" % [frame, sums[0] / 4096.0 / n, float(sums[2]) / n,
+		sums[1] / 4096.0 / maxi(1, sums[2])])
+	_cost_file.flush()
 
 
 func _get_extra_uniforms(view: int) -> Array[RDUniform]:

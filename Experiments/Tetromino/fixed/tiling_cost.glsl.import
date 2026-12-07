@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://d24e70xmao8yn"
+path="res://.godot/imported/tiling_cost.glsl-2adc95044569b7fb48772beffdd47f3f.res"
+
+[deps]
+
+source_file="res://Experiments/Tetromino/fixed/tiling_cost.glsl"
+dest_files=["res://.godot/imported/tiling_cost.glsl-2adc95044569b7fb48772beffdd47f3f.res"]
+
+[params]
+

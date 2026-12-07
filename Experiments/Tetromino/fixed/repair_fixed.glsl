@@ -120,16 +120,19 @@ int cell_index(ivec2 origin, int local) {
 	return c.y * pc.grid.x + c.x;
 }
 
-vec3 cell_lab[WIN_CELLS];
-// What each cell costs as a filler.
-float filler_c[WIN_CELLS];
+// The shapes of each type, in TETROMINO_CELLS order: the first, and how many.
+const int TYPE_FIRST[FIXED_COLOURS] = int[](0, 2, 3, 7, 9, 11, 15, FILLER_SHAPE);
+const int TYPE_SHAPES[FIXED_COLOURS] = int[](2, 1, 4, 2, 2, 4, 4, 1);
 
-// What a cell costs in a piece of the given type.
-float colour_cost(int i, int type) {
-	if (type == FILLER_TYPE) {
-		return filler_c[i];
-	}
-	return match_distance(cell_lab[i], type_lab_s[type], pc.lightness_weight, pc.match_chroma);
+// What each cell of the window costs in a piece of each type, the filler being type 7,
+// worked out once per window rather than in every node of the search: half floats, two
+// types to a uint, cell i's types 2k and 2k + 1 in word i * 4 + k. The same table in
+// workgroup memory, a column per thread, was no faster.
+uint cost_r[WIN_CELLS * 4];
+
+float cost_of(int i, int type) {
+	vec2 h = unpackHalf2x16(cost_r[i * 4 + (type >> 1)]);
+	return (type & 1) != 0 ? h.y : h.x;
 }
 
 void main() {
@@ -154,21 +157,32 @@ void main() {
 		vec2 e = edges_buf[idx] * pc.edge_weight;
 		edge_r[i] = (i % WIN) < WIN - 1 ? e.x : 0.0;
 		edge_b[i] = (i / WIN) < WIN - 1 ? e.y : 0.0;
-		cell_lab[i] = cells_buf[idx].xyz;
 		bytes[i] = state_buf[idx] & 0xffu;
-		float m = colour_cost(i, 0);
-		for (int t = 1; t < FILLER_TYPE; t++) {
-			m = min(m, colour_cost(i, t));
+		vec3 lab = cells_buf[idx].xyz;
+		float c[FIXED_COLOURS];
+		float m = 1e9;
+		for (int t = 0; t < FILLER_TYPE; t++) {
+			c[t] = match_distance(lab, type_lab_s[t], pc.lightness_weight, pc.match_chroma);
+			m = min(m, c[t]);
 		}
 		if (pc.filler_mode == FILLER_SCENE) {
-			filler_c[i] = pc.filler_cost;
+			c[FILLER_TYPE] = pc.filler_cost;
 		} else if (pc.filler_mode == FILLER_NEAREST) {
-			filler_c[i] = pc.filler_cost + m;
+			c[FILLER_TYPE] = pc.filler_cost + m;
 		} else {
-			filler_c[i] = pc.filler_cost + match_distance(cell_lab[i], type_lab_s[FILLER_TYPE],
+			c[FILLER_TYPE] = pc.filler_cost + match_distance(lab, type_lab_s[FILLER_TYPE],
 					pc.lightness_weight, pc.match_chroma);
 		}
-		min_cost[i] = min(m, filler_c[i]);
+		// Every cost the search sees is the rounded one, the bound included, so that the
+		// bound stays a bound and the current tiling is costed as any other.
+		float lowest = 1e9;
+		for (int k = 0; k < 4; k++) {
+			uint word = packHalf2x16(vec2(c[2 * k], c[2 * k + 1]));
+			cost_r[i * 4 + k] = word;
+			vec2 h = unpackHalf2x16(word);
+			lowest = min(lowest, min(h.x, h.y));
+		}
+		min_cost[i] = lowest;
 	}
 
 	// The pieces inside the window. anchors[i] is the window-local position of the anchor of
@@ -200,7 +214,7 @@ void main() {
 		if ((free_mask & (1u << uint(i))) == 0u) {
 			continue;
 		}
-		current += colour_cost(i, piece_type(int(bytes[i] & 31u)));
+		current += cost_of(i, piece_type(int(bytes[i] & 31u)));
 		bound += min_cost[i];
 		if ((i % WIN) < WIN - 1 && (free_mask & (1u << uint(i + 1))) != 0u && anchors[i] == anchors[i + 1]) {
 			current += edge_r[i];
@@ -215,12 +229,36 @@ void main() {
 		return;
 	}
 
+	// For each free cell, the order in which the search tries the types on it as an anchor:
+	// cheapest first, 3 bits a type, rank r at bits 3r. Ties go to the lower type.
+	uint order[WIN_CELLS];
+	for (int i = 0; i < WIN_CELLS; i++) {
+		uint o = 0u;
+		if ((free_mask & (1u << uint(i))) != 0u) {
+			float c[FIXED_COLOURS];
+			for (int t = 0; t < FIXED_COLOURS; t++) {
+				c[t] = cost_of(i, t);
+			}
+			for (int t = 0; t < FIXED_COLOURS; t++) {
+				int rank = 0;
+				for (int u = 0; u < FIXED_COLOURS; u++) {
+					rank += (c[u] < c[t] || (c[u] == c[t] && u < t)) ? 1 : 0;
+				}
+				o |= uint(t) << uint(3 * rank);
+			}
+		}
+		order[i] = o;
+	}
+
 	// Depth-first search over the tilings of the free cells, as in repair.glsl: the first free
-	// cell in scan order is the anchor of the next piece, tried with each shape, the filler
-	// last. A branch is cut when what it has cost so far plus the least its remaining cells
-	// could cost is no better than the best tiling found, which starts at the current cost
-	// less the margin. max_steps bounds the search; whatever it has found by then is a whole
-	// tiling, and as good as any it found.
+	// cell in scan order is the anchor of the next piece, tried with each type in its order,
+	// and each shape of the type in turn. A branch is cut when what it has cost so far plus
+	// the least its remaining cells could cost is no better than the best tiling found, which
+	// starts at the current cost less the margin. Trying the cheapest types first finds a
+	// good tiling early, so that the bound cuts from the start. And a type whose cost on the
+	// anchor cell alone already loses cannot win with any of its shapes, nor can any type
+	// after it, which costs at least as much there: the node is done. max_steps bounds the
+	// search; whatever it has found by then is a whole tiling, and as good as any it found.
 	float best = current - pc.accept_margin;
 	int best_count = 0;
 	int best_shape[WIN_CELLS];
@@ -228,6 +266,7 @@ void main() {
 
 	int depth = 0;
 	uint rem[WIN_CELLS + 1];
+	// Where the node is in its list: the type's rank * 4 + the shape within the type.
 	int next[WIN_CELLS + 1];
 	float acc[WIN_CELLS + 1];
 	float rest[WIN_CELLS + 1];   // the lower bound of the cells in rem
@@ -253,26 +292,38 @@ void main() {
 			depth--;
 			continue;
 		}
-		if (next[depth] >= SHAPES) {
+		int code = next[depth];
+		if (code >= FIXED_COLOURS * 4) {
 			depth--;
 			continue;
 		}
-		int shape = next[depth]++;
 		int first = findLSB(rem[depth]);
-		if (shape == FILLER_SHAPE && fillers[depth] >= pc.max_fillers) {
-			continue;
+		int rank = code >> 2;
+		int k = code & 3;
+		int type = int((order[first] >> uint(3 * rank)) & 7u);
+		if (k == 0) {
+			// Its shapes cost at least this on the anchor, and the least on their other cells.
+			if (acc[depth] + cost_of(first, type) + rest[depth] - min_cost[first] >= best) {
+				depth--;
+				continue;
+			}
+			if (type == FILLER_TYPE && fillers[depth] >= pc.max_fillers) {
+				next[depth] = code + 4;
+				continue;
+			}
 		}
+		next[depth] = k + 1 < TYPE_SHAPES[type] ? code + 1 : code + 4 - k;
+		int shape = TYPE_FIRST[type] + k;
 		uint mask = place_s[shape * WIN_CELLS + first];
 		if (mask == 0u || (mask & rem[depth]) != mask) {
 			continue;
 		}
-		int type = piece_type(shape);
 		float cost = 0.0;
 		float lower = 0.0;
 		uint bits = mask;
 		while (bits != 0u) {
 			int i = findLSB(bits);
-			cost += colour_cost(i, type);
+			cost += cost_of(i, type);
 			lower += min_cost[i];
 			bits &= bits - 1u;
 		}
