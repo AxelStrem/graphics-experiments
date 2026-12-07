@@ -1,0 +1,347 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_1g86g"]
+[ext_resource type="PackedScene" path="res://Prefabs/Prop/Barrel/EA04_Prop_Barrel_01a.tscn" id="2_a38tx"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_Barrel_01a.glb::ArrayMesh_1lkag" id="3_gd7t6"]
+[ext_resource type="PackedScene" path="res://Prefabs/Animal/Bird/EA04_Animal_Bird_01a.tscn" id="3_m2k45"]
+[ext_resource type="PackedScene" path="res://Prefabs/Prop/Skull/EA04_Prop_Skull_01a.tscn" id="4_701sj"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_Barrel_01a.glb::ConcavePolygonShape3D_sjenu" id="4_py1wa"]
+[ext_resource type="Script" path="res://Experiments/NeuralSplat/neural_splat.gd" id="5_08cfk"]
+[ext_resource type="PackedScene" path="res://Prefabs/Prop/Fireplace/EA04_Prop_Fireplace_01a.tscn" id="5_fk8wk"]
+[ext_resource type="PackedScene" path="res://Prefabs/Prop/cauldron/EA04_Prop_cauldron_01a.tscn" id="6_reno3"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Plants/EA04_Env_Plants_Cactus_01c.tscn" id="7_amomw"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Animal_Bird_01a.glb::ArrayMesh_ox2mv" id="7_efanc"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Rocks/EA04_Env_Rocks_Gray_01b.tscn" id="8_icy8t"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Animal_Bird_01a.glb::ConcavePolygonShape3D_njv1v" id="8_p8edg"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Trunk/EA04_Env_Trunk_and_Stone.tscn" id="9_f1u8e"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_Skull_01a.glb::ArrayMesh_0cr7t" id="10_8wqo7"]
+[ext_resource type="PackedScene" path="res://Prefabs/Wehicule/Raft/EA04_Wehicule_Raft_01a.tscn" id="10_eua4g"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_Skull_01a.glb::ConcavePolygonShape3D_n2082" id="11_qeduh"]
+[ext_resource type="PackedScene" path="res://Prefabs/Wehicule/bus/Cucumber_bus_01a.tscn" id="11_tixnf"]
+[ext_resource type="PackedScene" path="res://Prefabs/Prop/Flag/EA04_Prop_washing_Comp.tscn" id="12_rjnfm"]
+[ext_resource type="PackedScene" path="res://Prefabs/Bld/EA04_Bld_Tower_Main_01a.tscn" id="13_hk2l0"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_Fireplace_01a.glb::ArrayMesh_xf7hg" id="13_la15n"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_Fireplace_01a.glb::ConcavePolygonShape3D_i02hf" id="14_7qcg7"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_cauldron_01a.glb::ArrayMesh_dkk5n" id="16_15f6b"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_cauldron_01a.glb::ConcavePolygonShape3D_gl30g" id="17_6rg8q"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Plants_Cactus_01c.glb::ArrayMesh_4m8qv" id="19_lubhm"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Plants_Cactus_01c.glb::ConcavePolygonShape3D_b52dl" id="20_yfvn5"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Rocks_Gray_01b.glb::ArrayMesh_ro1rs" id="22_llqaq"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Rocks_Gray_01b.glb::ConcavePolygonShape3D_afg08" id="23_slbws"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Tree_Trunk_01b.glb::ArrayMesh_5w2ts" id="25_w3tja"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Tree_Trunk_01b.glb::ConcavePolygonShape3D_2i3i7" id="26_osu1x"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Stone_Gray_01a.glb::ArrayMesh_vgi7l" id="27_ajphk"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Stone_Gray_01a.glb::ConcavePolygonShape3D_ql76h" id="28_50er4"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Wehicule_Raft_01a.glb::ArrayMesh_m7ey1" id="30_w37lb"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Wehicule_Raft_01a.glb::ConcavePolygonShape3D_sncqw" id="31_pts56"]
+[ext_resource type="ArrayMesh" path="res://Meshes/Cucumber_bus_01a.glb::ArrayMesh_8o4xy" id="33_heqr2"]
+[ext_resource type="Shape3D" path="res://Meshes/Cucumber_bus_01a.glb::ConcavePolygonShape3D_tkmak" id="34_uskey"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_washing_Comp.glb::ArrayMesh_a1cg0" id="36_5vvff"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_washing_Comp.glb::ConcavePolygonShape3D_fltt4" id="37_mco8v"]
+[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Bld_Tower_Main_01a.glb::ArrayMesh_1j46a" id="39_o3hcf"]
+[ext_resource type="Shape3D" path="res://Meshes/EA04_Bld_Tower_Main_01a.glb::ConcavePolygonShape3D_6ig2i" id="40_dgoxv"]
+
+[sub_resource type="Sky" id="Sky_w7bhd"]
+sky_material = ExtResource("1_1g86g")
+
+[sub_resource type="Environment" id="Environment_bukhm"]
+background_mode = 2
+sky = SubResource("Sky_w7bhd")
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.66, 0.72, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+tonemap_exposure = 0.85
+tonemap_white = 3.29
+ssao_enabled = true
+ssao_radius = 2.0
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.8
+glow_bloom = 0.05
+glow_hdr_threshold = 1.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c6wkg"]
+albedo_color = Color(0.8, 0.7, 0.55, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_p1mep"]
+size = Vector2(2000, 2000)
+
+[sub_resource type="Curve3D" id="Curve3D_4w2yy"]
+_data = {
+"points": PackedVector3Array(0, 0, -2.10115, 0, 0, 2.10115, 16, 5.2, -4, 0.8040753, 0, -1.9412094, -0.8040753, 0, 1.9412094, 14.782072, 5.2, 2.1229348, 1.4857373, 0, -1.4857373, -1.4857373, 0, 1.4857373, 11.313708, 5.2, 7.3137083, 1.9412094, 0, -0.8040753, -1.9412094, 0, 0.8040753, 6.122935, 5.2, 10.782072, 2.10115, 0, -1.2865834e-16, -2.10115, 0, 1.2865834e-16, 9.797175e-16, 5.2, 12, 1.9412094, 0, 0.8040753, -1.9412094, 0, -0.8040753, -6.122935, 5.2, 10.782072, 1.4857373, 0, 1.4857373, -1.4857373, 0, -1.4857373, -11.313708, 5.2, 7.3137083, 0.8040753, 0, 1.9412094, -0.8040753, 0, -1.9412094, -14.782072, 5.2, 2.1229348, 2.5731667e-16, 0, 2.10115, -2.5731667e-16, 0, -2.10115, -16, 5.2, -4, -0.8040753, 0, 1.9412094, 0.8040753, 0, -1.9412094, -14.782072, 5.2, -10.122934, -1.4857373, 0, 1.4857373, 1.4857373, 0, -1.4857373, -11.313708, 5.2, -15.313708, -1.9412094, 0, 0.8040753, 1.9412094, 0, -0.8040753, -6.122935, 5.2, -18.782072, -2.10115, 0, 3.85975e-16, 2.10115, 0, -3.85975e-16, -2.9391522e-15, 5.2, -20, -1.9412094, 0, -0.8040753, 1.9412094, 0, 0.8040753, 6.122935, 5.2, -18.782072, -1.4857373, 0, -1.4857373, 1.4857373, 0, 1.4857373, 11.313708, 5.2, -15.313708, -0.8040753, 0, -1.9412094, 0.8040753, 0, 1.9412094, 14.782072, 5.2, -10.122934, -5.1463334e-16, 0, -2.10115, 5.1463334e-16, 0, 2.10115, 16, 5.2, -4),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 17
+
+[node name="PropShowcase" type="Node3D" unique_id=71124707]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1373297448]
+environment = SubResource("Environment_bukhm")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1320731663]
+transform = Transform3D(0.81915206, -0.38379756, 0.42625037, 0, 0.7431448, 0.6691306, -0.57357645, -0.5481197, 0.6087486, 0, 0, 0)
+light_color = Color(1, 0.945, 0.855, 1)
+light_energy = 1.3
+light_angular_distance = 1.3
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 2.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 200.0
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=222667775]
+material_override = SubResource("StandardMaterial3D_c6wkg")
+mesh = SubResource("PlaneMesh_p1mep")
+
+[node name="Props" type="Node3D" parent="." unique_id=663467759]
+
+[node name="EA04_Prop_Barrel_01a" parent="Props" unique_id=1637612375 instance=ExtResource("2_a38tx")]
+transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.9396926, -6.5, 0, 0)
+
+[node name="EA04_Prop_Barrel_01a" parent="Props/EA04_Prop_Barrel_01a" index="0" unique_id=1679082331]
+visible = false
+mesh = ExtResource("3_gd7t6")
+
+[node name="CollisionShape3D" parent="Props/EA04_Prop_Barrel_01a/EA04_Prop_Barrel_01a/StaticBody3D" parent_id_path=PackedInt32Array(1637612375, 206261306) index="0" unique_id=1721806821]
+shape = ExtResource("4_py1wa")
+
+[node name="EA04_Prop_Barrel_01a_Splat" type="Node3D" parent="Props/EA04_Prop_Barrel_01a" unique_id=1468097]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Prop_Barrel_01a_EA04_Prop_Barrel_01a"
+debug_level = true
+
+[node name="EA04_Animal_Bird_01a" parent="Props" unique_id=2043584003 instance=ExtResource("3_m2k45")]
+transform = Transform3D(0.74999994, 0, 1.2990382, 0, 1.5, 0, -1.2990382, 0, 0.74999994, -6.5, 1.06, 0)
+
+[node name="EA04_Animal_Bird_01a" parent="Props/EA04_Animal_Bird_01a" index="0" unique_id=1863990966]
+visible = false
+mesh = ExtResource("7_efanc")
+
+[node name="CollisionShape3D" parent="Props/EA04_Animal_Bird_01a/EA04_Animal_Bird_01a/StaticBody3D" parent_id_path=PackedInt32Array(2043584003, 1069702900) index="0" unique_id=537936858]
+shape = ExtResource("8_p8edg")
+
+[node name="EA04_Animal_Bird_01a_Splat" type="Node3D" parent="Props/EA04_Animal_Bird_01a" unique_id=323826707]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Animal_Bird_01a_EA04_Animal_Bird_01a"
+debug_level = true
+
+[node name="EA04_Prop_Skull_01a" parent="Props" unique_id=1960503946 instance=ExtResource("4_701sj")]
+transform = Transform3D(0.8660254, 0, -0.5, 0, 1, 0, 0.5, 0, 0.8660254, -3.8, 0, 0.5)
+
+[node name="EA04_Prop_Skull_01a" parent="Props/EA04_Prop_Skull_01a" index="0" unique_id=365002615]
+visible = false
+mesh = ExtResource("10_8wqo7")
+
+[node name="CollisionShape3D" parent="Props/EA04_Prop_Skull_01a/EA04_Prop_Skull_01a/StaticBody3D" parent_id_path=PackedInt32Array(1960503946, 661925368) index="0" unique_id=629916149]
+shape = ExtResource("11_qeduh")
+
+[node name="EA04_Prop_Skull_01a_Splat" type="Node3D" parent="Props/EA04_Prop_Skull_01a" unique_id=445489513]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Prop_Skull_01a_EA04_Prop_Skull_01a"
+debug_level = true
+
+[node name="EA04_Prop_Fireplace_01a" parent="Props" unique_id=1496146997 instance=ExtResource("5_fk8wk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.21, 0.5)
+
+[node name="EA04_Prop_Fireplace_01a" parent="Props/EA04_Prop_Fireplace_01a" index="0" unique_id=2093577866]
+visible = false
+mesh = ExtResource("13_la15n")
+
+[node name="CollisionShape3D" parent="Props/EA04_Prop_Fireplace_01a/EA04_Prop_Fireplace_01a/StaticBody3D" parent_id_path=PackedInt32Array(1496146997, 642869067) index="0" unique_id=966273443]
+shape = ExtResource("14_7qcg7")
+
+[node name="EA04_Prop_Fireplace_01a_Splat" type="Node3D" parent="Props/EA04_Prop_Fireplace_01a" unique_id=295295490]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Prop_Fireplace_01a_EA04_Prop_Fireplace_01a"
+debug_level = true
+
+[node name="EA04_Prop_cauldron_01a" parent="Props" unique_id=128513772 instance=ExtResource("6_reno3")]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, -1, 0.75, 0.5)
+
+[node name="EA04_Prop_cauldron_01a" parent="Props/EA04_Prop_cauldron_01a" index="0" unique_id=1279168715]
+visible = false
+mesh = ExtResource("16_15f6b")
+
+[node name="CollisionShape3D" parent="Props/EA04_Prop_cauldron_01a/EA04_Prop_cauldron_01a/StaticBody3D" parent_id_path=PackedInt32Array(128513772, 779226117) index="0" unique_id=781498747]
+shape = ExtResource("17_6rg8q")
+
+[node name="EA04_Prop_cauldron_01a_Splat" type="Node3D" parent="Props/EA04_Prop_cauldron_01a" unique_id=1951238967]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Prop_cauldron_01a_EA04_Prop_cauldron_01a"
+debug_level = true
+
+[node name="EA04_Env_Plants_Cactus_01c" parent="Props" unique_id=132259768 instance=ExtResource("7_amomw")]
+transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.76604444, 11, 0, -3)
+
+[node name="EA04_Env_Plants_Cactus_01c" parent="Props/EA04_Env_Plants_Cactus_01c" index="0" unique_id=1347542096]
+visible = false
+mesh = ExtResource("19_lubhm")
+
+[node name="CollisionShape3D" parent="Props/EA04_Env_Plants_Cactus_01c/EA04_Env_Plants_Cactus_01c/StaticBody3D" parent_id_path=PackedInt32Array(132259768, 61273026) index="0" unique_id=1573647465]
+shape = ExtResource("20_yfvn5")
+
+[node name="EA04_Env_Plants_Cactus_01c_Splat" type="Node3D" parent="Props/EA04_Env_Plants_Cactus_01c" unique_id=50512898]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Env_Plants_Cactus_01c_EA04_Env_Plants_Cactus_01c"
+debug_level = true
+
+[node name="EA04_Env_Rocks_Gray_01b" parent="Props" unique_id=163178045 instance=ExtResource("8_icy8t")]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, 5, 0, 0.5)
+
+[node name="EA04_Env_Rocks_Gray_01b" parent="Props/EA04_Env_Rocks_Gray_01b" index="0" unique_id=2097303091]
+visible = false
+mesh = ExtResource("22_llqaq")
+
+[node name="CollisionShape3D" parent="Props/EA04_Env_Rocks_Gray_01b/EA04_Env_Rocks_Gray_01b/StaticBody3D" parent_id_path=PackedInt32Array(163178045, 1099943316) index="0" unique_id=1651960284]
+shape = ExtResource("23_slbws")
+
+[node name="EA04_Env_Rocks_Gray_01b_Splat" type="Node3D" parent="Props/EA04_Env_Rocks_Gray_01b" unique_id=1493978816]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Env_Rocks_Gray_01b_EA04_Env_Rocks_Gray_01b"
+debug_level = true
+
+[node name="EA04_Env_Trunk_and_Stone" parent="Props" unique_id=1709998192 instance=ExtResource("9_f1u8e")]
+transform = Transform3D(0.49999997, 0, -0.86602545, 0, 1, 0, 0.86602545, 0, 0.49999997, 2.5, 0.4, 1)
+
+[node name="EA04_Env_Tree_Trunk_01b" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Tree_Trunk_01b" index="0" unique_id=328587570]
+visible = false
+mesh = ExtResource("25_w3tja")
+
+[node name="CollisionShape3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Tree_Trunk_01b/EA04_Env_Tree_Trunk_01b/StaticBody3D" index="0" unique_id=697257005]
+shape = ExtResource("26_osu1x")
+
+[node name="EA04_Env_Tree_Trunk_01b_Splat" type="Node3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Tree_Trunk_01b" index="1" unique_id=595473635]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Env_Tree_Trunk_01b_EA04_Env_Tree_Trunk_01b"
+debug_level = true
+
+[node name="EA04_Env_Stone_Gray_01a" parent="Props/EA04_Env_Trunk_and_Stone" index="1"]
+transform = Transform3D(-0.729503, -0.0142236, 0.683823, -0.00312586, 0.999842, 0.0174609, -0.683964, 0.0106469, -0.729433, 0.0678749, -0.462004, -0.514927)
+
+[node name="EA04_Env_Stone_Gray_01a" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Stone_Gray_01a" index="0" unique_id=781686911]
+visible = false
+mesh = ExtResource("27_ajphk")
+
+[node name="CollisionShape3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Stone_Gray_01a/EA04_Env_Stone_Gray_01a/StaticBody3D" index="0" unique_id=1625328555]
+shape = ExtResource("28_50er4")
+
+[node name="EA04_Env_Stone_Gray_01a_Splat" type="Node3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Stone_Gray_01a" index="1" unique_id=508022569]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Env_Stone_Gray_01a_EA04_Env_Stone_Gray_01a"
+debug_level = true
+
+[node name="EA04_Wehicule_Raft_01a" parent="Props" unique_id=1551633632 instance=ExtResource("10_eua4g")]
+transform = Transform3D(-0.50000006, 0, 0.8660254, 0, 1, 0, -0.8660254, 0, -0.50000006, -7.5, 0, -7)
+
+[node name="EA04_Wehicule_Raft_01a" parent="Props/EA04_Wehicule_Raft_01a" index="0" unique_id=818604985]
+visible = false
+mesh = ExtResource("30_w37lb")
+
+[node name="CollisionShape3D" parent="Props/EA04_Wehicule_Raft_01a/EA04_Wehicule_Raft_01a/StaticBody3D" parent_id_path=PackedInt32Array(1551633632, 1891957536) index="0" unique_id=228602479]
+shape = ExtResource("31_pts56")
+
+[node name="EA04_Wehicule_Raft_01a_Splat" type="Node3D" parent="Props/EA04_Wehicule_Raft_01a" unique_id=2001327778]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Wehicule_Raft_01a_EA04_Wehicule_Raft_01a"
+debug_level = true
+
+[node name="Cucumber_bus_01a" parent="Props" unique_id=406729739 instance=ExtResource("11_tixnf")]
+transform = Transform3D(0.90630776, 0, -0.42261827, 0, 1, 0, 0.42261827, 0, 0.90630776, 0, 0, -8)
+
+[node name="Cucumber_bus_01a" parent="Props/Cucumber_bus_01a" index="0" unique_id=1822882196]
+visible = false
+mesh = ExtResource("33_heqr2")
+
+[node name="CollisionShape3D" parent="Props/Cucumber_bus_01a/Cucumber_bus_01a/StaticBody3D" parent_id_path=PackedInt32Array(406729739, 191231155) index="0" unique_id=1311631072]
+shape = ExtResource("34_uskey")
+
+[node name="Cucumber_bus_01a_Splat" type="Node3D" parent="Props/Cucumber_bus_01a" unique_id=966769897]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/Cucumber_bus_01a_Cucumber_bus_01a_001"
+debug_level = true
+
+[node name="EA04_Prop_washing_Comp" parent="Props" unique_id=753568240 instance=ExtResource("12_rjnfm")]
+transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.9848077, 7.5, 0, -7)
+
+[node name="EA04_Prop_washing_Comp" parent="Props/EA04_Prop_washing_Comp" index="0" unique_id=1785669439]
+visible = false
+mesh = ExtResource("36_5vvff")
+
+[node name="CollisionShape3D" parent="Props/EA04_Prop_washing_Comp/EA04_Prop_washing_Comp/StaticBody3D" parent_id_path=PackedInt32Array(753568240, 1598580204) index="0" unique_id=1000907792]
+shape = ExtResource("37_mco8v")
+
+[node name="EA04_Prop_washing_Comp_Splat" type="Node3D" parent="Props/EA04_Prop_washing_Comp" unique_id=145101843]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Prop_washing_Comp_EA04_Prop_washing_Comp"
+debug_level = true
+
+[node name="EA04_Bld_Tower_Main_01a" parent="Props" unique_id=232120281 instance=ExtResource("13_hk2l0")]
+transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.9659258, 2, 0, -22)
+
+[node name="EA04_Bld_Tower_Main_01a" parent="Props/EA04_Bld_Tower_Main_01a" index="0" unique_id=1829873424]
+visible = false
+mesh = ExtResource("39_o3hcf")
+
+[node name="CollisionShape3D" parent="Props/EA04_Bld_Tower_Main_01a/EA04_Bld_Tower_Main_01a/StaticBody3D" parent_id_path=PackedInt32Array(232120281, 986632204) index="0" unique_id=1906800222]
+shape = ExtResource("40_dgoxv")
+
+[node name="EA04_Bld_Tower_Main_01a_Splat" type="Node3D" parent="Props/EA04_Bld_Tower_Main_01a" unique_id=353698073]
+script = ExtResource("5_08cfk")
+weights_dir = "res://Experiments/NeuralSplat/weights/EA04_Bld_Tower_Main_01a_EA04_Bld_Tower_Main_01a"
+debug_level = true
+
+[node name="Shot_A_Overview" type="Camera3D" parent="." unique_id=2079801987]
+transform = Transform3D(0.99160045, -0.033901837, 0.12481702, 0, 0.96503645, 0.26211575, -0.12933919, -0.2599141, 0.9569305, 3, 9, 19)
+fov = 55.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_B_Raft" type="Camera3D" parent="." unique_id=932611790]
+transform = Transform3D(0.7432942, -0.10795838, 0.660196, 0, 0.9868921, 0.16138126, -0.66896474, -0.11995375, 0.73355114, -3, 2, -2)
+fov = 50.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_C_Bus" type="Camera3D" parent="." unique_id=1282607280]
+transform = Transform3D(0.70710677, 0.009090149, 0.7070483, 0, 0.99991727, -0.0128554115, -0.70710677, 0.009090149, 0.7070483, 5.5, 1.7, -2.5)
+fov = 55.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_D_Low" type="Camera3D" parent="." unique_id=626242376]
+transform = Transform3D(0.9982744, 0.007355404, 0.058259536, 0, 0.9921242, -0.12525801, -0.058722023, 0.12504187, 0.9904121, 1, 0.35, 5)
+fov = 65.0
+near = 0.1
+far = 1500.0
+
+[node name="BenchPath" type="Path3D" parent="." unique_id=907584179]
+curve = SubResource("Curve3D_4w2yy")
+metadata/bench_seconds = 24.0
+metadata/look_target = Vector3(0, 1.2, -4)
+
+[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=1213272592]
+rotation_mode = 4
+loop = false
+
+[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=1824421919]
+fov = 60.0
+near = 0.1
+far = 1500.0
+
+[editable path="Props/EA04_Prop_Barrel_01a"]
+[editable path="Props/EA04_Animal_Bird_01a"]
+[editable path="Props/EA04_Prop_Skull_01a"]
+[editable path="Props/EA04_Prop_Fireplace_01a"]
+[editable path="Props/EA04_Prop_cauldron_01a"]
+[editable path="Props/EA04_Env_Plants_Cactus_01c"]
+[editable path="Props/EA04_Env_Rocks_Gray_01b"]
+[editable path="Props/EA04_Env_Trunk_and_Stone"]
+[editable path="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Tree_Trunk_01b"]
+[editable path="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Stone_Gray_01a"]
+[editable path="Props/EA04_Wehicule_Raft_01a"]
+[editable path="Props/Cucumber_bus_01a"]
+[editable path="Props/EA04_Prop_washing_Comp"]
+[editable path="Props/EA04_Bld_Tower_Main_01a"]

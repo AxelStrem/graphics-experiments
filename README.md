@@ -740,6 +740,64 @@ figures (`levels_val`), level 2 is closer to the mesh than the impostor: on the 
 coverage IoU 0.95 against 0.87, and albedo PSNR 24.5 against 19.8 dB. Up close, surface
 detail still melts, since each leaf's network is trained on 192 px views.
 
+The fifth step stands the splats in for the meshes of a copy of a scene, and captures it
+like the baseline:
+
+```
+godot --headless --path . -s res://Experiments/NeuralSplat/tools/apply_splats.gd -- --only PropShowcase [--report] [--force]
+godot --headless --path . -s res://Experiments/NeuralSplat/tools/apply_splats.gd -- --only PropShowcase --debug-level --out res://Scenes/Experiments/NeuralSplatLevels [--force]
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralSplat --out res://Screenshots/neural_splat --bench
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralSplatLevels --out res://Screenshots/neural_splat_levels
+python Experiments/NeuralSplat/tools/side_by_side.py PropShowcase baseline=Screenshots/baseline impostor=Screenshots/neural_impostor splat=Screenshots/neural_splat levels=Screenshots/neural_splat_levels --out Screenshots/neural_splat/PropShowcase_side_by_side.png --width 480
+```
+
+- `apply_splats` works as `apply_impostors` does. It copies the scene into
+  `Scenes/Experiments/NeuralSplat/<Scene>/`, adds a `NeuralSplat` (`<mesh>_Splat`)
+  beside every `MeshInstance3D` whose mesh has a trained tree, and hides the mesh.
+  `--debug-level` sets `debug_level` on every splat of the copy; give it its own `--out`.
+  It refuses to replace a copy without `--force`.
+- `side_by_side.py` puts the captures of several runs side by side, a row a shot.
+  `PropShowcase_side_by_side.png` has the baseline, the impostors, the splats and the
+  splats tinted by level (red root, green level 1, blue leaves).
+
+On PropShowcase the splats keep what the single network melts: the bus's headlights,
+bumper, wheels and window frames, the washing station's separate boards and its arch,
+the tower's broken top. The costs are a screen-door stipple where a splat is fading
+between levels, the borders between splats showing as faint creases on flat panels, and
+some smearing where a leaf's network runs out of detail (the washing station's base, the
+bus's roof rack). The cut follows screen size: in the overview, the tower is already
+drawn as leaves and the bus and rocks as level 1, while the small props stay roots.
+
+Along PropShowcase's BenchPath (RTX 3090, 1920x1080, GPU ms, `bench.json`; two runs each,
+the same session):
+
+| | baseline | impostors (with occupancy) | neural splats |
+|---|---|---|---|
+| avg GPU ms | 1.9-2.6 | 32.2 | 56.9-72.0 |
+| p99 frame ms | 4-9 | 48 | 236-259 |
+
+The splats cost about twice what the impostors do, as the full-screen bench predicted:
+up close the leaves overlap and each runs its network over its whole ellipsoid, with no
+occupancy test. The p99 spikes (4 fps at the 1% low) were not traced frame by frame. They
+are most likely where the path passes nearest a large prop and its 16 leaves fill the
+screen, which is the full-screen bench's worst case.
+
+### The whole pipeline, in order
+
+It starts from the impostors' dataset, `render_dataset.gd` without `--trees` (see
+Neural impostors).
+
+```
+python Experiments/NeuralSplat/tools/build_tree.py
+godot --path . -s res://Experiments/NeuralImpostor/tools/render_dataset.gd -- res://Scenes/Baseline/PropShowcase/PropShowcase.tscn --under Props --trees res://Experiments/NeuralSplat/weights
+python Experiments/NeuralSplat/tools/check_tree.py
+python Experiments/NeuralSplat/train/train_splats.py
+godot --headless --path . -s res://Experiments/NeuralSplat/tools/import_weights.gd
+godot --path . -s res://Experiments/NeuralSplat/tools/check_parity.gd
+godot --headless --path . -s res://Experiments/NeuralSplat/tools/apply_splats.gd -- --only PropShowcase --force
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralSplat --out res://Screenshots/neural_splat --bench
+```
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:
