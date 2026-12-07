@@ -4,7 +4,8 @@ extends SceneTree
 ## them, an ImageTexture (FORMAT_RGBAF) that NeuralSplat loads, so scenes reference a
 ## resource and do not need train_splats.py's raw output to be read at load. Where
 ## tree.json names an occupancy texture (tools/build_occupancy.py), it saves occupancy.png
-## as occupancy.res too.
+## as occupancy.res too, and where it names early-out networks (train/train_earlyout.py),
+## early.bin as early.res.
 ##
 ##   godot --headless --path . -s res://Experiments/NeuralSplat/tools/import_weights.gd [-- <weights root>] [--only a,b]
 ##
@@ -49,6 +50,12 @@ func _initialize() -> void:
 			var occ := NeuralSplatScript.occupancy_from_png(dir, tree)
 			if occ == null or ResourceSaver.save(occ, dir.path_join("occupancy.res"), ResourceSaver.FLAG_COMPRESS) != OK:
 				printerr("import_weights: cannot save %s/occupancy.res" % name)
+				errors += 1
+				continue
+		if tree.has("early"):
+			var early := NeuralSplatScript.early_from_bin(dir, tree)
+			if early == null or ResourceSaver.save(early, dir.path_join("early.res"), ResourceSaver.FLAG_COMPRESS) != OK:
+				printerr("import_weights: cannot save %s/early.res" % name)
 				errors += 1
 				continue
 		done += 1

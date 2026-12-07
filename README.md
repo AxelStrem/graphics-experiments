@@ -1039,6 +1039,59 @@ occupancy test. The p99 spikes (4 fps at the 1% low) were not traced frame by fr
 are most likely where the path passes nearest a large prop and its 16 leaves fill the
 screen, which is the full-screen bench's worst case.
 
+### Early-out networks and the depth prepass
+
+Two attempts to bring level 2 down to the impostor's cost, after the per-node occupancy
+textures (`tools/build_occupancy.py`) cut 13-42% of it:
+
+```
+python Experiments/NeuralSplat/train/train_earlyout.py [--only <mesh>] [--width 16] [--layers 2] [--recall 0.999]
+python Experiments/NeuralImpostor/tools/gen_net_shader.py --row-base --width 16 --layers 2 --freqs 4 --dir-freqs 1 --outputs 4 --func eval_early --sampler early_weights --out Experiments/NeuralSplat/early_eval_rows.gdshaderinc
+godot --headless --path . -s res://Experiments/NeuralSplat/tools/import_weights.gd
+godot --path . -s res://Experiments/NeuralSplat/tools/check_parity.gd -- --early [--occupancy]
+godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- bench [--no-prepass] --out <dir>
+```
+
+- **Early-out networks.** `train_earlyout.py` gives every node a small network, 2 x 16
+  on a cheaper encoding (36 inputs, not 56), that predicts the alpha only. It is distilled
+  from the node's full network, on random rays that pass the node's occupancy test, so
+  neither the dataset nor a new training is needed. Its cut is set so that it keeps
+  99.9% of the rays the full network covers (at `coverage_bias` 2). It writes `early.bin`
+  and `tree.json`'s `early`. With `use_early_out` (off by default), the shader runs it
+  after the occupancy test and discards the rays it rejects before the full network runs.
+  It is about 7% of the full network's multiply-adds.
+- What it finds: at level 2, 41% of the rays that pass the occupancy test come out empty.
+  The early-out removes 23% of those on the barrel and 37% on the bus, so 9-15% of the
+  rays. Those rays lie along the thin, dilated slivers around the visible surface, where
+  a small network is least sure. Wider nets remove more, but cost as much more: 2 x 32
+  removes 42% of the empty rays on the barrel at 24% of the full network's cost.
+  `check_parity --early` passes on both meshes, with occupancy on or off (coverage
+  mismatch at most 0.04%).
+- **The network runs twice per pixel.** With Godot's depth prepass on (the default), the
+  prepass runs the full fragment shader, network included, for every opaque material.
+  The opaque colour pass then tests depth for equality, but the shader writes `DEPTH`, so
+  the GPU cannot test before the fragment shader: every fragment that passes the
+  occupancy test runs the network again. `splat_test bench --no-prepass` turns the
+  prepass off for the run.
+
+At full screen on the RTX 3090 (GPU ms; `Screenshots/neural_splat/bench_prepass/` and
+`bench_noprepass/`; each pair of columns from the same run, since the bus's absolute
+times drifted by up to a third from one run to the next):
+
+| prepass | prop | impostor | L2 | L2 + early-out | L2, no occupancy |
+|---|---|---|---|---|---|
+| on | barrel | 8.1 | 11.3 | 12.4 | 15.2 |
+| on | bus | 12.1 | 19.4 | 18.0 | 29.9 |
+| off | barrel | 6.9 | 9.8 | 9.6 | 12.8 |
+| off | bus | 8.8 | 11.7 | 11.0 | 17.1 |
+
+The early-out moves level 2 by -7% to +9%: about what it costs, as the multiply-add count
+predicts. On a GPU a discard only saves time where a whole warp of pixels discards, and
+these rays are scattered along the edges. Turning the prepass off saves 14-40% on level 2,
+but the impostor (which writes `DEPTH` too) gains about as much. Neither brings level 2
+down to the impostor. That would take each leaf's own network to cost less, since the
+leaves overlap.
+
 ### The whole pipeline, in order
 
 It starts from the impostors' dataset, `render_dataset.gd` without `--trees` (see

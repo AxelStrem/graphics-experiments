@@ -10,7 +10,8 @@
 // renormalised, and p the whitened ray's point closest to the origin. Rays that miss the
 // unit sphere are discarded before the network runs, and so are rays the node's tile of
 // the mesh's occupancy texture (tools/build_occupancy.py) says cannot have their first
-// hit on the node's own part.
+// hit on the node's own part. With use_early_out, a small network per node
+// (train/train_earlyout.py) then discards the rays it is sure the full one leaves empty.
 //
 // Every node of a mesh shares this material (the mesh's one weights texture); what is a
 // node's own comes in instance uniforms, which NeuralSplat (neural_splat.gd) sets: the
@@ -22,6 +23,7 @@ shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled;
 
 #include "res://Experiments/NeuralSplat/net_eval_rows.gdshaderinc"
+#include "res://Experiments/NeuralSplat/early_eval_rows.gdshaderinc"
 
 // x' = vec3(dot(whiten_x, vec4(x, 1)), dot(whiten_y, ...), dot(whiten_z, ...)), x in the
 // mesh's local space.
@@ -63,6 +65,12 @@ uniform sampler2D occupancy : filter_nearest, repeat_disable;
 uniform int occ_dirs = 16;
 uniform int occ_disc = 32;
 uniform int occ_cols = 1;
+// Each node's early-out network (train/train_earlyout.py, early_eval_rows.gdshaderinc), in
+// early_weights from row node_id * early_rows: where its logit is <= 0 the full network
+// would leave the ray empty, nearly always (train_earlyout.py's --recall), and it is
+// discarded before that runs. Off when the weights folder has none.
+uniform bool use_early_out = false;
+uniform int early_rows = 1;
 // Tints each splat by its tree level, and outlines its ellipsoid in a colour of its node.
 uniform bool debug_level = false;
 
@@ -234,6 +242,13 @@ void fragment() {
 	bool outline = debug_level && !IN_SHADOW_PASS && rim_px < 1.5;
 	if (!outline && use_occupancy && !ray_occupied(d, p)) {
 		discard;
+	}
+	if (!outline && use_early_out) {
+		vec4 early;
+		eval_early(d, p, node_id * early_rows, early);
+		if (early.x <= 0.0) {
+			discard;
+		}
 	}
 	float t;
 	vec3 albedo;

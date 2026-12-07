@@ -1,0 +1,54 @@
+{
+	"depth_prepass": true,
+	"fullscreen_Cucumber_bus_01a": {
+		"auto_cut": [
+			0,
+			0,
+			16
+		],
+		"empty_ms": 2.43400001525879,
+		"impostor_ms": 12.0979995727539,
+		"mesh_ms": 2.45900011062622,
+		"splat_L0_early_ms": 12.4479999542236,
+		"splat_L0_early_no_occupancy_ms": 12.539999961853,
+		"splat_L0_ms": 10.7329998016357,
+		"splat_L0_no_occupancy_ms": 13.3760004043579,
+		"splat_L1_early_ms": 15.2379999160767,
+		"splat_L1_early_no_occupancy_ms": 15.8559999465942,
+		"splat_L1_ms": 15.3920001983643,
+		"splat_L1_no_occupancy_ms": 19.488000869751,
+		"splat_L2_early_ms": 18.0030002593994,
+		"splat_L2_early_no_occupancy_ms": 19.2280006408691,
+		"splat_L2_ms": 19.4340000152588,
+		"splat_L2_no_occupancy_ms": 29.94700050354,
+		"splat_auto_ms": 19.4449996948242,
+		"splat_auto_no_shadow_ms": 17.8209991455078
+	},
+	"fullscreen_EA04_Prop_Barrel_01a": {
+		"auto_cut": [
+			0,
+			0,
+			16
+		],
+		"empty_ms": 0.944000005722046,
+		"impostor_ms": 8.11400032043457,
+		"mesh_ms": 1.02400004863739,
+		"splat_L0_early_ms": 7.60400009155273,
+		"splat_L0_early_no_occupancy_ms": 8.16199970245361,
+		"splat_L0_ms": 6.67500019073486,
+		"splat_L0_no_occupancy_ms": 7.71400022506714,
+		"splat_L1_early_ms": 11.5249996185303,
+		"splat_L1_early_no_occupancy_ms": 14.0260000228882,
+		"splat_L1_ms": 10.4289999008179,
+		"splat_L1_no_occupancy_ms": 12.2790002822876,
+		"splat_L2_early_ms": 12.3610000610352,
+		"splat_L2_early_no_occupancy_ms": 15.076000213623,
+		"splat_L2_ms": 11.3470001220703,
+		"splat_L2_no_occupancy_ms": 15.1800003051758,
+		"splat_auto_ms": 14.5570001602173,
+		"splat_auto_no_shadow_ms": 14.3769998550415
+	},
+	"godot": "4.8-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"size": "1920x1080"
+}

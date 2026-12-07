@@ -5,7 +5,7 @@ extends SceneTree
 ## Run windowed (a --headless run renders nothing):
 ##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- orbit [--prop <name>] [--out <dir>]
 ##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- dolly [--prop <name>] [--frames 96] [--out <dir>]
-##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- bench [--prop <name>[,<name>...]] [--out <dir>]
+##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- bench [--prop <name>[,<name>...]] [--no-prepass] [--out <dir>]
 ##   godot --path . -s res://Experiments/NeuralSplat/tools/splat_test.gd -- seams [--prop <name>[,<name>...]] [--out <dir>]
 ##
 ## --prop is a prop of PropShowcase (default EA04_Prop_Barrel_01a); --out defaults to
@@ -32,7 +32,12 @@ extends SceneTree
 ## its neural impostor, and its splats with the cut forced to each level, with the
 ## automatic cut, and with it casting no shadow; and each level again with the occupancy
 ## test off (splat_L<n>_no_occupancy_ms, tools/build_occupancy.py), where the mesh has
-## one. Writes splat_bench.json.
+## one; and where it has early-out networks (train/train_earlyout.py), each level with
+## them on, with the occupancy test and without (splat_L<n>_early_ms,
+## splat_L<n>_early_no_occupancy_ms). Writes splat_bench.json. --no-prepass turns
+## Godot's depth prepass off for the run (rendering/driver/depth_prepass/enable): the
+## splat shader writes DEPTH, so with the prepass on its network runs in both the
+## prepass and the colour pass.
 ##
 ## seams: the cracks between sibling splats. The prop alone, with no sky or ground, from 12
 ## cameras (6 with its bounding sphere filling 80% of a 640x360 view's height, 6 at 40% of
@@ -64,6 +69,7 @@ var _mode := ""
 var _props: PackedStringArray = ["EA04_Prop_Barrel_01a"]
 var _out := "res://Screenshots/neural_splat"
 var _frames := 96
+var _no_prepass := false
 var _errors := 0
 var _seam_results := {}
 
@@ -80,6 +86,12 @@ func _initialize() -> void:
 				_out = value; i += 1
 			"--frames":
 				_frames = int(value); i += 1
+			"--no-prepass":
+				# Before any material's pipeline is built, which reads it once: the opaque
+				# colour pass then tests and writes depth itself, so a shader that writes
+				# DEPTH runs once per fragment instead of in both passes.
+				ProjectSettings.set_setting("rendering/driver/depth_prepass/enable", false)
+				_no_prepass = true
 			_:
 				_mode = args[i]
 		i += 1
@@ -451,7 +463,7 @@ func _bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var result := {"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string,
-			"size": "%dx%d" % [FULL.x, FULL.y]}
+			"size": "%dx%d" % [FULL.x, FULL.y], "depth_prepass": not _no_prepass}
 	for prop_name in _props:
 		var vp := _viewport(FULL)
 		var sp := _scene_with(vp, prop_name)
@@ -490,6 +502,15 @@ func _bench() -> void:
 			for level in levels:
 				_set_all(splats, "force_level", level)
 				fs["splat_L%d_no_occupancy_ms" % level] = await _measure(vp)
+			_set_all(splats, "use_occupancy", true)
+		if not splats.is_empty() and splats[0].tree.has("early"):
+			_set_all(splats, "use_early_out", true)
+			for occ in [true, false] if splats[0].tree.has("occupancy") else [false]:
+				_set_all(splats, "use_occupancy", occ)
+				for level in levels:
+					_set_all(splats, "force_level", level)
+					fs["splat_L%d_early%s_ms" % [level, "" if occ else "_no_occupancy"]] = await _measure(vp)
+			_set_all(splats, "use_early_out", false)
 			_set_all(splats, "use_occupancy", true)
 		_set_all(splats, "force_level", -1)
 		await _frames_drawn(2)

@@ -12,7 +12,9 @@ extends Node3D
 ## (train_splats.py's float texels, one network a node, 13 rows each), from which the
 ## texture is built at load. If tools/build_occupancy.py has run, it also holds
 ## occupancy.res or occupancy.png, each node's tile of which rays can reach its own part,
-## and the shader skips the rest without running the network. Every node of every NeuralSplat of one folder shares one
+## and the shader skips the rest without running the network. If train/train_earlyout.py
+## has run, early.res or early.bin holds each node's early-out network, which with
+## use_early_out discards the rays the full network would leave empty. Every node of every NeuralSplat of one folder shares one
 ## material; what differs per node is in instance uniforms.
 ##
 ## The cut. Every frame, from the root down, a node is refined into its children while
@@ -29,6 +31,8 @@ extends Node3D
 const SHADER_PATH := "res://Experiments/NeuralSplat/neural_splat.gdshader"
 ## The network evaluation the shader includes; its NET_ARCH line names the architecture.
 const NET_EVAL_PATH := "res://Experiments/NeuralSplat/net_eval_rows.gdshaderinc"
+## The early-out networks' evaluation (train/train_earlyout.py), likewise.
+const EARLY_EVAL_PATH := "res://Experiments/NeuralSplat/early_eval_rows.gdshaderinc"
 const WEIGHTS_ROOT := "res://Experiments/NeuralSplat/weights"
 const TEX_WIDTH := 256
 # The impostor's shadow bias, 3% of the radius, in the mesh's units here.
@@ -82,6 +86,14 @@ const SHADOW_BIAS := 0.03
 		use_occupancy = value
 		if is_inside_tree():
 			rebuild()
+## Before the full network, run the node's early-out network (train/train_earlyout.py) and
+## discard the rays it says the full one leaves empty. No effect without one. Off by
+## default: on the RTX 3090 it saves no more than it costs (README, Neural splats).
+@export var use_early_out := false:
+	set(value):
+		use_early_out = value
+		if is_inside_tree():
+			rebuild()
 ## Whether the splats cast shadows.
 @export var cast_shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
 	set(value):
@@ -91,11 +103,12 @@ const SHADOW_BIAS := 0.03
 ## The camera the cut is made for; the viewport's current camera if not set.
 @export var camera: Camera3D
 
-# Materials by "<folder>|<unshaded>|<debug>|<coverage_bias>|<use_occupancy>", shared by every NeuralSplat of one mesh.
+# Materials by "<folder>|<unshaded>|<debug>|<coverage_bias>|<use_occupancy>|<use_early_out>", shared by every NeuralSplat of one mesh.
 static var _materials := {}
 static var _quad: QuadMesh
 static var _shaders := {}
 static var _arch := {}
+static var _early_arch := {}
 
 var tree := {}
 var _instances: Array[MeshInstance3D] = []
@@ -126,7 +139,7 @@ func rebuild() -> bool:
 	tree = load_tree(weights_dir)
 	if tree.is_empty():
 		return false
-	var key := "%s|%s|%s|%s|%s" % [weights_dir, unshaded, debug_level, coverage_bias, use_occupancy]
+	var key := "%s|%s|%s|%s|%s|%s" % [weights_dir, unshaded, debug_level, coverage_bias, use_occupancy, use_early_out]
 	var mat: ShaderMaterial = _materials.get(key)
 	if mat == null:
 		var tex := load_weights_texture(weights_dir, tree)
@@ -145,6 +158,11 @@ func rebuild() -> bool:
 			mat.set_shader_parameter("occ_dirs", int(tree.occupancy.dirs))
 			mat.set_shader_parameter("occ_disc", int(tree.occupancy.disc))
 			mat.set_shader_parameter("occ_cols", int(tree.occupancy.cols))
+		var early := load_early_texture(weights_dir, tree) if use_early_out else null
+		mat.set_shader_parameter("use_early_out", early != null)
+		if early != null:
+			mat.set_shader_parameter("early_weights", early)
+			mat.set_shader_parameter("early_rows", int(tree.early.rows_per_node))
 		_materials[key] = mat
 	if _quad == null:
 		_quad = QuadMesh.new()
@@ -300,7 +318,7 @@ static func load_tree(dir: String) -> Dictionary:
 	if net.is_empty():
 		push_error("NeuralSplat: %s has no network; run train/train_splats.py" % path)
 		return {}
-	var arch := shader_arch()
+	var arch := shader_arch(NET_EVAL_PATH)
 	for k in ["width", "layers", "freqs", "dir_freqs", "activation", "input_size"]:
 		# JSON numbers come back as floats; the NET_ARCH line's values are strings.
 		if str(net.get(k)).trim_suffix(".0") != arch.get(k, ""):
@@ -323,17 +341,62 @@ static func load_tree(dir: String) -> Dictionary:
 	return data
 
 
-## The architecture net_eval_rows.gdshaderinc was generated for, from its NET_ARCH line,
-## as strings.
-static func shader_arch() -> Dictionary:
-	if _arch.is_empty():
-		for line in FileAccess.get_file_as_string(NET_EVAL_PATH).split("\n"):
+## The architecture a generated include (net_eval_rows.gdshaderinc by default) was
+## generated for, from its NET_ARCH line, as strings.
+static func shader_arch(path := NET_EVAL_PATH) -> Dictionary:
+	var arch: Dictionary = _arch if path == NET_EVAL_PATH else _early_arch
+	if arch.is_empty():
+		for line in FileAccess.get_file_as_string(path).split("\n"):
 			if line.begins_with("// NET_ARCH "):
 				for pair in line.trim_prefix("// NET_ARCH ").split(" ", false):
 					var kv := pair.split("=")
 					if kv.size() == 2:
-						_arch[kv[0]] = kv[1]
-	return _arch
+						arch[kv[0]] = kv[1]
+	return arch
+
+
+## The early-out networks' texture of a folder (train/train_earlyout.py), or null, with a
+## warning if tree.json names one that cannot be used: one trained for other full
+## networks than weights.bin's, or for another architecture than the shader evaluates.
+## early.res if it is there and the right size, else built from early.bin.
+static func load_early_texture(dir: String, tree_data: Dictionary) -> Texture2D:
+	if not tree_data.has("early"):
+		return null
+	var early: Dictionary = tree_data.early
+	var bin_path := dir.path_join("weights.bin")
+	if FileAccess.file_exists(bin_path) and FileAccess.get_sha256(bin_path).substr(0, 16) != str(early.get("trained_on", "")):
+		push_warning("NeuralSplat: %s's early-out networks were trained for other weights; run train/train_earlyout.py" % dir)
+		return null
+	var arch := shader_arch(EARLY_EVAL_PATH)
+	for k in ["width", "layers", "freqs", "dir_freqs", "activation", "input_size"]:
+		if str(early.get(k)).trim_suffix(".0") != arch.get(k, ""):
+			push_warning("NeuralSplat: %s's early-out networks have %s = %s, the shader evaluates %s" % [dir, k, early.get(k), arch.get(k)])
+			return null
+	var expected := _layout(arch)
+	var layout: Array = early.get("layout", [])
+	var ok := layout.size() == expected.size() and int(early.get("tex_width", 0)) == TEX_WIDTH
+	for l in expected.size():
+		ok = ok and l < layout.size() and int(layout[l].w_offset) == expected[l][0] and int(layout[l].b_offset) == expected[l][1]
+	if not ok:
+		push_warning("NeuralSplat: %s's early-out networks have a layout the shader does not read" % dir)
+		return null
+	var h := int(early.tex_height)
+	var res_path := dir.path_join("early.res")
+	if ResourceLoader.exists(res_path):
+		var tex := load(res_path) as Texture2D
+		if tex != null and tex.get_height() == h:
+			return tex
+	return early_from_bin(dir, tree_data)
+
+
+## early.bin as a texture, or null with a warning if it is missing or the wrong size.
+static func early_from_bin(dir: String, tree_data: Dictionary) -> ImageTexture:
+	var h := int(tree_data.early.tex_height)
+	var bytes := FileAccess.get_file_as_bytes(dir.path_join("early.bin"))
+	if bytes.size() != TEX_WIDTH * h * 16:
+		push_warning("NeuralSplat: %s/early.bin is missing or not %d rows" % [dir, h])
+		return null
+	return ImageTexture.create_from_image(Image.create_from_data(TEX_WIDTH, h, false, Image.FORMAT_RGBAF, bytes))
 
 
 ## The weights texture of a folder: weights.res if it is there, else built from weights.bin.
@@ -451,7 +514,7 @@ static func _layout(arch: Dictionary) -> Array:
 	var sizes := [int(arch.input_size)]
 	for i in int(arch.layers):
 		sizes.append(int(arch.width))
-	sizes.append(8)
+	sizes.append(int(arch.get("outputs", "8")))
 	var result := []
 	var at := 0
 	for l in sizes.size() - 1:

@@ -10,8 +10,12 @@ extends SceneTree
 ## turns it on, and then a coverage mismatch is reported, not failed on: it is the share
 ## of the network's coverage the texture cuts (colour must still match where both cover).
 ##
+## --early turns on the early-out networks (train/train_earlyout.py): they keep nearly
+## every ray the network covers (train_earlyout.py's --recall), so the coverage mismatch
+## must stay within MAX_COVERAGE_MISMATCH, and is failed on unless --occupancy is on too.
+##
 ## Run windowed (a --headless run renders nothing):
-##   godot --path . -s res://Experiments/NeuralSplat/tools/check_parity.gd -- [--only a,b] [--root <weights root>] [--sheet] [--occupancy] [--out <dir>]
+##   godot --path . -s res://Experiments/NeuralSplat/tools/check_parity.gd -- [--only a,b] [--root <weights root>] [--sheet] [--occupancy] [--early] [--out <dir>]
 ##
 ## Each view is rendered twice: with the splat at the identity, and moved, turned and
 ## scaled with the camera following, which must give the same picture. Writes
@@ -31,6 +35,7 @@ var _only: PackedStringArray = []
 var _out := "res://Screenshots/neural_splat"
 var _sheet := false
 var _occupancy := false
+var _early := false
 var _failures := 0
 var _views := 0
 var _results := {}
@@ -52,6 +57,8 @@ func _initialize() -> void:
 				_sheet = true
 			"--occupancy":
 				_occupancy = true
+			"--early":
+				_early = true
 		i += 1
 	_run.call_deferred()
 
@@ -71,7 +78,7 @@ func _run() -> void:
 			continue
 		await _check_mesh(name, dir, transforms)
 	var f := FileAccess.open(ProjectSettings.globalize_path(_out).path_join("parity.json"), FileAccess.WRITE)
-	f.store_string(JSON.stringify({"views": _views, "failures": _failures, "occupancy": _occupancy, "max_levels": MAX_LEVELS,
+	f.store_string(JSON.stringify({"views": _views, "failures": _failures, "occupancy": _occupancy, "early": _early, "max_levels": MAX_LEVELS,
 			"max_coverage_mismatch": MAX_COVERAGE_MISMATCH, "meshes": _results}, "\t"))
 	f.close()
 	print("check_parity: %d views, %s" % [_views, "all match" if _failures == 0 else "%d differ" % _failures])
@@ -97,6 +104,7 @@ func _check_mesh(name: String, dir: String, transforms: Array) -> void:
 	# The network's own coverage threshold, as train_splats.py drew the references.
 	splat.coverage_bias = 0.0
 	splat.use_occupancy = _occupancy
+	splat.use_early_out = _early
 	splat.weights_dir = dir
 	splat.solo_node = 0
 	vp.add_child(splat)
