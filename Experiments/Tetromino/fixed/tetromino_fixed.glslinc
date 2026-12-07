@@ -1,0 +1,51 @@
+// What the fixed-colour tetromino passes share: the piece types, whose colours are fixed as in
+// classic falling-block games, and the 1-cell filler. Needs nothing but #version.
+//
+// The 19 fixed shapes of TETROMINO_CELLS (tetromino_tiling.glslinc) are 7 types, in table
+// order: I 0-1, O 2, T 3-6, S 7-8, Z 9-10, J 11-14, L 15-18. Shape 19, which only these
+// passes use, is the filler: a single cell, all four of its table entries (0, 0), so a
+// cell's anchor is found as for any other piece, and its four "cells" are the same one.
+
+const int FILLER_SHAPE = 19;
+const int FILLER_TYPE = 7;
+// Types and the filler: the size of the colour table.
+const int FIXED_COLOURS = 8;
+
+// filler_mode: FIXED draws the filler in its own colour (grey by default), SCENE in the
+// colour of the frame under it, NEAREST in the colour of the type that matches its cell best.
+const int FILLER_FIXED = 0;
+const int FILLER_SCENE = 1;
+const int FILLER_NEAREST = 2;
+
+// How far a cell's colour (Oklab, as cells.glsl measures it) is from a type's colour (Oklab):
+// the cell's chroma scaled by match_chroma, the L axis by lightness_weight.
+float match_distance(vec3 cell, vec3 type_lab, float lightness_weight, float match_chroma) {
+	vec3 d = cell * vec3(1.0, match_chroma, match_chroma) - type_lab;
+	d.x *= lightness_weight;
+	return length(d);
+}
+
+int piece_type(int shape) {
+	if (shape < 2) {
+		return 0;
+	}
+	if (shape < 3) {
+		return 1;
+	}
+	if (shape < 7) {
+		return 2;
+	}
+	if (shape < 9) {
+		return 3;
+	}
+	if (shape < 11) {
+		return 4;
+	}
+	if (shape < 15) {
+		return 5;
+	}
+	if (shape < 19) {
+		return 6;
+	}
+	return FILLER_TYPE;
+}

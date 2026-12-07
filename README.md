@@ -118,6 +118,7 @@ the capture runs the new one.
 | Tetromino mosaic | `Experiments/Tetromino/tetromino_effect.gd` | `Scenes/Experiments/Tetromino/` | `Screenshots/tetromino/`, `Screenshots/tetromino_c14/` |
 | Tetromino mosaic, dynamic tiling | `Experiments/Tetromino/dynamic/tetromino_dynamic_effect.gd` | `Scenes/Experiments/TetrominoDynamic/` | `Screenshots/tetromino_dynamic/` (and `_edges`, `_changes`, `_c2`, `_c8`, `_eager`) |
 | Tetromino mosaic, small palette | `Experiments/Tetromino/palette/tetromino_palette_effect.gd` | `Scenes/Experiments/TetrominoPalette/` | `Screenshots/tetromino_palette/` (and `_nearest`, `_hash`, `_split`, `_cube8`, `_cells`) |
+| Tetromino mosaic, fixed colours | `Experiments/Tetromino/fixed/tetromino_fixed_effect.gd` | `Scenes/Experiments/TetrominoFixed/` | `Screenshots/tetromino_fixed/` (and `_flat`, `_grey`, `_scenefill`, `_hue`, `_changes`, `_fillers`) |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
 
 ### Tetromino mosaic
@@ -288,7 +289,7 @@ Checked:
   a factor of 2 between runs, as for the fixed tiling, so compare passes, not that file.
 
 Godot does not reimport a `.glsl` when only a `.glslinc` it includes changed: after editing
-`tetromino_mosaic.glslinc` or `postfx_inc.glslinc`, delete the shader's file in
+`tetromino_mosaic.glslinc`, `tetromino_color.glslinc` or `postfx_inc.glslinc`, delete the shader's file in
 `.godot/imported/` (or change the `.glsl` itself) before `--import`, or the capture runs the
 old shader. That means every wrapper that includes it, the `*_prepass.glsl` ones too. An `#include` inside an include is not resolved either, so the wrappers include
 the three files one after another.
@@ -405,6 +406,118 @@ shades come from a table of 32 colours x 9 shade factors that the pre-pass fills
 The default now costs 0.4–1.1 ms, from 1.0–1.9 ms, about 0.1–0.5 ms over the plain mosaic in
 the same runs (see the table under "Two passes"). With `detail` above 0 the choice depends on
 each pixel's brightness, so the main pass still makes it per pixel, and costs what it did.
+
+### Tetromino mosaic with fixed colours
+
+`TetrominoFixedEffect` (`Experiments/Tetromino/fixed/`) gives every piece type one fixed
+colour, as classic falling-block games do: I cyan, O yellow, T purple, S green, Z red, J blue,
+L orange (`type_colours`, sRGB; empty means these). The image is made by choosing the shapes: a
+blue region is tiled with J pieces, a red one with Z pieces. Where no tetromino fits, a 1-cell
+filler stands in. The effect is the dynamic tiling (see above) with another cost in its repair
+pass, so the tiling changes as the colours under it change, a few pieces at a time.
+
+Each frame, on the GPU and with no readback:
+
+1. **Edges** (`dynamic/edges.glsl`), as in the dynamic effect.
+2. **Cell colours** (`fixed/cells.glsl`, a thread per cell): the mean of the frame over the
+   cell, through the scene's tonemapper, in Oklab, smoothed over frames by `colour_smoothing`.
+3. **Repair** (`fixed/repair_fixed.glsl`): the window search of `repair.glsl`, with the 19
+   shapes and the filler (shape 19, one cell). A piece costs the distance from each of its
+   cells' colours to its type's colour, plus `edge_weight` times the depth edges it joins, plus
+   `change_cost` if it is new. A filler costs `filler_cost`, plus the distance to the colour it
+   is drawn in. A window is skipped when even the best conceivable tiling (each cell at its
+   cheapest colour) could not beat the current one by `accept_margin`, which is most of them
+   once the tiling has settled. The search cuts every branch that cannot beat the best tiling
+   so far by that bound, and stops after `max_steps` steps.
+4. **Pre-pass and mosaic** (`tetromino_mosaic.glslinc` with `FIXED` and `DYNAMIC` defined):
+   each piece takes its type's colour, with the usual bevel.
+
+The colour distance is Oklab's, with the cell's chroma multiplied by `match_chroma` (5) and the
+lightness axis by `lightness_weight` (0.3). The scenes are pastel next to the type colours: with
+their chroma as it is, the type nearest grey (orange, or cyan) wins almost everywhere, and the
+trees of Grove came out orange. At 5 the trees are green, the sky blue fading to cyan, and the
+sand castle of RuinsVista yellow against orange sand.
+
+**The tonemapper.** As in the palette effect, the effect does the scene's ACES tonemapping
+itself (`exposure`, `white`), and its copies set the environment to Linear with glow and
+adjustments off, so the colours it writes are the ones on screen. The tonemapper and Oklab are
+in `tetromino_color.glslinc`, shared with the palette effect.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Tetromino/fixed/tetromino_fixed_effect.gd res://Scenes/Experiments/TetrominoFixed --env tonemap_mode=0 --env tonemap_exposure=1.0 --env tonemap_white=1.0 --env glow_enabled=false --env adjustment_enabled=false
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/TetrominoFixed --out res://Screenshots/tetromino_fixed --bench
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/TetrominoFixed --out res://Screenshots/tetromino_fixed --only RuinsVista --video --no-stills --size 1280x720 --seconds 10 --crf 28
+```
+
+Parameters, besides those of the dynamic effect:
+
+- `shade` (0.7): how much of the frame's lightness a piece takes, in Oklab, keeping its type's
+  hue and chroma. At 0 the pieces are the flat type colours, and an object of one colour is
+  one flat area. At 0.7 its shading shows.
+- `filler_mode`: `NEAREST` (default) draws a filler in the colour of the type its cell matches
+  best, so fillers blend into their region and only their outline shows. `FIXED` draws them in
+  `filler_colour` (grey): the grey walls of Blockout become grey fillers. `SCENE` draws them in
+  the frame's own colour, so what no type matches shows as it is, in square cells.
+- `filler_cost` (0.03): per filler cell, in Oklab distance. Low, a piece of the wrong colour is
+  broken into fillers soon, and the fillers merge into pieces of the right type when a window
+  allows it. Without cheap fillers the starting tiling's pieces stayed, scattered over every region:
+  a region of one colour can be re-tiled only where the free cells of a window happen to be
+  tileable with that one shape (S and Z cannot tile any rectangle). Under `SCENE` the cost must
+  be higher (0.15 in the `_scenefill` set): at 0.03 nearly every cell is a filler, and the
+  image is square pixels.
+- `match_chroma`, `lightness_weight`, `edge_weight` (0.05): the cost, as above.
+- `max_changes` (1024), `accept_margin` (0.04), `change_cost` (0.01): as in the dynamic
+  effect, but in units of Oklab distance. Colour is wrong almost everywhere under the starting
+  tiling, so many more windows change at first than in the dynamic effect.
+- `max_fillers` (16): fillers per window. `max_steps` (2048): search steps per window. At 128
+  the search costs half as much, and more pieces of the wrong colour stay.
+- `view`: `FILLERS` draws the fillers white and the rest dark; `CHANGES` and `INVALID` as in
+  the dynamic effect, with the rest of the frame in grey, so that red Z and purple T pieces
+  do not count as changes or broken pieces.
+- `colour_smoothing` (0.5), `exposure`, `white`.
+
+**Shots.** `Screenshots/tetromino_fixed/` holds the default: stills of all five scenes,
+`bench.json`, and clips (`bench.mp4`) of Blockout, PropShowcase and RuinsVista. The other sets
+are from scratch copies that were not kept, with stills and clips of Blockout and RuinsVista:
+
+- `_flat`: `shade` 0, the flat colours;
+- `_grey`: `filler_mode` FIXED, grey fillers;
+- `_scenefill`: `filler_mode` SCENE, `filler_cost` 0.15;
+- `_hue`: `lightness_weight` 0, `shade` 1: matched by hue and chroma alone, lit by the scene.
+
+`_changes` (the `CHANGES` view) and `_fillers` (the `FILLERS` view) have clips of Blockout,
+PropShowcase and RuinsVista.
+
+Checked:
+
+- **Validity.** `view = INVALID` over the 10 s flythrough of each of the five scenes (300
+  frames each): no magenta pixel in any frame (`tools/check_dynamic.py invalid`).
+- **Fixed colours.** Every pixel of the `_flat` stills is within 1 level of one of the seven
+  type colours or of their bevel and outline shades: 15 to 35 distinct colours per still.
+- **Fillers.** In the `FILLERS` view, about 12 % of the frame is fillers on average over the
+  three flythroughs, 14 to 16 % at most (`tools/check_dynamic.py fillers`).
+- **Changes.** In the `CHANGES` view, the pieces changed in the last 15 frames cover 11 to 23 %
+  of the frame on average, against 0.6 to 1.8 % for the dynamic effect. So about 1.5 to 3 % of
+  the frame changes in a frame while the camera moves, which is far more than the dynamic
+  effect: colour changes wherever the camera moves, not only along depth edges. With the camera
+  still, the tiling settles: stills in the `CHANGES` view after 120 frames have no red pixel.
+- **The other effects are unchanged.** The plain and dynamic shaders compile to the same SPIR-V
+  as before. The palette shaders do not, as their tonemapper moved to `tetromino_color.glslinc`.
+  Their stills of Blockout and RuinsVista are identical to the committed ones (0 px), as are
+  those of the plain mosaic and dynamic Blockout. Dynamic RuinsVista differs, as two runs of
+  the same build already did.
+- **Loads clean.** `--import` and a headless load of all five copies give no ERROR or WARNING.
+- **Cost**, GPU timestamps at 1920x1080 (RTX 3090), Blockout and RuinsVista flythroughs, two
+  runs each:
+  - cells pass 0.02–0.04 ms;
+  - cells and repair together 1.0–1.6 ms, against 0.16–0.5 ms for the dynamic effect's repair;
+  - the pre-pass 0.03–0.04 ms.
+
+  So the effect costs about 1 ms more than the dynamic one. That is the search: with fillers it
+  branches 20 ways at each of up to 16 cells, and while the camera moves many windows search.
+  `max_steps` 512 brings the repair to 0.5–0.8 ms, and 128 to 0.25–0.5 ms, with more pieces of
+  the wrong colour left. The frame times in `bench.json` vary by a factor of 2 between identical
+  runs on this machine; use the pass times.
 
 ## Neural impostors
 

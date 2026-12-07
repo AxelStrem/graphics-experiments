@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://4gp5fyjqr7w6"
+path="res://.godot/imported/tetromino_fixed_prepass.glsl-0cc79c13b7b894000cd26036e500055b.res"
+
+[deps]
+
+source_file="res://Experiments/Tetromino/fixed/tetromino_fixed_prepass.glsl"
+dest_files=["res://.godot/imported/tetromino_fixed_prepass.glsl-0cc79c13b7b894000cd26036e500055b.res"]
+
+[params]
+

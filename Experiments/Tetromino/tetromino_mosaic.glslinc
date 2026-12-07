@@ -9,6 +9,10 @@
 // pass keeps changing (see dynamic/tetromino_dynamic_effect.gd). palette/tetromino_palette.glsl
 // defines PALETTE: the piece colours are then tonemapped and chosen from a small palette,
 // by palette/tetromino_palette.glslinc, which it includes after this file.
+// fixed/tetromino_fixed.glsl defines FIXED as well as DYNAMIC: every piece type then has a
+// fixed colour, the tiling may hold 1-cell fillers (shape 19), and the colours are written
+// display-referred, tonemapped here (see fixed/tetromino_fixed_effect.gd). It includes
+// tetromino_color.glslinc and fixed/tetromino_fixed.glslinc before this file.
 //
 // Each effect runs two passes of this file. The pre-pass (a wrapper that defines PREPASS:
 // tetromino_prepass.glsl and its dynamic/ and palette/ twins) runs one thread per cell and
@@ -47,7 +51,24 @@ const int VIEW_NONE = 0;
 const int VIEW_EDGES = 1;
 const int VIEW_CHANGES = 2;
 const int VIEW_INVALID = 3;
+const int VIEW_FILLERS = 4;
 const uint CHANGE_FADE_FRAMES = 15u;
+
+#ifdef FIXED
+// The colour table the effect writes: two vec4 of parameters, then the 7 types' colours and
+// the filler's, display-referred linear RGB.
+layout(set = 0, binding = 8, std430) restrict readonly buffer FixedBuffer {
+	// exposure, ACES white after the curve, shade, filler_mode
+	vec4 fixed_header;
+	// lightness_weight, match_chroma
+	vec4 fixed_match;
+	vec4 fixed_buf[];
+};
+// The cells' colours as the repair pass matched them (fixed/cells.glsl), Oklab.
+layout(set = 0, binding = 9, std430) restrict readonly buffer CellsBuffer {
+	vec4 cells_buf[];
+};
+#endif
 
 // The cell's place on the grid, which is a torus. Cells are only a few outside it, and the
 // remainder of a negative int is not defined in GLSL.
@@ -119,7 +140,12 @@ int piece_index(ivec2 cell, int cs) {
 #ifndef DYNAMIC
 shared uint tiling_s[TILING_SIZE * TILING_SIZE / 4];
 #endif
+#ifdef FIXED
+// The filler's four entries (0, 0) after the 76 of the tetrominoes.
+shared ivec2 cells_s[80];
+#else
 shared ivec2 cells_s[76];
+#endif
 
 void load_tables() {
 	uint t = gl_LocalInvocationIndex;
@@ -132,6 +158,11 @@ void load_tables() {
 	for (uint i = t; i < 76u; i += threads) {
 		cells_s[i] = TETROMINO_CELLS[i];
 	}
+#ifdef FIXED
+	if (t < 4u) {
+		cells_s[76u + t] = ivec2(0);
+	}
+#endif
 #ifdef PALETTE
 	palette_load_tables();
 #endif
@@ -237,6 +268,51 @@ float shade_factor(int kind) {
 	return r;
 }
 
+#ifdef FIXED
+vec3 fixed_tonemap(vec3 color) {
+	return aces_tonemap(color, fixed_header.x, fixed_header.y);
+}
+
+// The colour of a piece in the fixed-colour mosaic, display-referred: its type's colour, given
+// shade of the lightness of the frame under it (in Oklab, keeping the type's hue and chroma);
+// a filler under FILLER_SCENE takes the frame's colour itself, and under FILLER_NEAREST the
+// colour of the type its cell matches best, by the repair pass's measure.
+vec3 fixed_piece_colour(ivec2 anchor, int shape, int cs, int samples) {
+	vec3 mean = vec3(0.0);
+	for (int j = 0; j < 4; j++) {
+		mean += cell_mean(anchor + cells_s[shape * 4 + j], cs, samples);
+	}
+	vec3 seen = fixed_tonemap(mean * 0.25);
+	int type = piece_type(shape);
+	int filler_mode = int(fixed_header.w);
+	if (type == FILLER_TYPE && filler_mode == FILLER_SCENE) {
+		return seen;
+	}
+	if (type == FILLER_TYPE && filler_mode == FILLER_NEAREST) {
+		ivec2 p = wrap_cell(anchor);
+		vec3 lab = cells_buf[p.y * GRID.x + p.x].xyz;
+		float best = 1.0e9;
+		for (int t = 0; t < FILLER_TYPE; t++) {
+			float d = match_distance(lab, oklab(fixed_buf[t].rgb), fixed_match.x, fixed_match.y);
+			if (d < best) {
+				best = d;
+				type = t;
+			}
+		}
+	}
+	vec3 c = fixed_buf[type].rgb;
+	float shade = fixed_header.z;
+	if (shade > 0.0) {
+		vec3 lab = oklab(c);
+		lab.x = mix(lab.x, oklab(seen).x, shade);
+		// A light colour made dark, or a dark one light, can fall outside the gamut; clamped, its
+		// hue shifts a little.
+		c = clamp(oklab_to_linear(lab), vec3(0.0), vec3(1.0));
+	}
+	return c;
+}
+#endif
+
 #ifdef PALETTE
 // The palette index of a piece of colour rgb (scene-linear) at the given cell of it.
 int piece_pick(vec3 rgb, ivec2 cell, ivec2 anchor, int shape) {
@@ -283,15 +359,30 @@ vec3 debug_view(vec3 result, ivec2 cell, ivec2 f, int cs, ivec2 anchor, int shap
 				return mix(result, vec3(1.6, 0.05, 0.05), 1.0 - float(age) / float(CHANGE_FADE_FRAMES));
 			}
 		}
+#ifdef FIXED
+		// In grey, or the red Z pieces would read as changes.
+		return vec3(postfx_luma(result) * 0.8);
+#else
 		return result * 0.8;
+#endif
 	}
+#ifdef FIXED
+	if (view == VIEW_FILLERS) {
+		return shape == FILLER_SHAPE ? vec3(1.0) : vec3(postfx_luma(result) * 0.3);
+	}
+#endif
 	if (view == VIEW_INVALID) {
 		for (int j = 0; j < 4; j++) {
 			if (anchor_at(anchor + cells_s[shape * 4 + j]) != anchor) {
 				return vec3(1.5, 0.0, 1.5);
 			}
 		}
+#ifdef FIXED
+		// In grey, or light purple T pieces would pass for broken ones.
+		return vec3(postfx_luma(result) * 0.8);
+#else
 		return result * 0.8;
+#endif
 	}
 	return result;
 }
@@ -325,6 +416,9 @@ void main() {
 	int index = cell.y * grid.x + cell.x;
 	if (MODE == MODE_CELLS) {
 		vec3 m = cell_mean(cell, cs, samples);
+#ifdef FIXED
+		m = fixed_tonemap(m);
+#endif
 #ifdef PALETTE
 		m = palette_color(palette_pick_cell(palette_tonemap(m), cell));
 #endif
@@ -337,7 +431,11 @@ void main() {
 	// Each of a piece's four cells works out the same mean: four times the work of one
 	// thread per piece, but a 64th of what the main pass did at 8 px cells, and with no
 	// second pass to spread the result over the piece's cells.
+#ifdef FIXED
+	vec3 piece = fixed_piece_colour(anchor, shape, cs, samples);
+#else
 	vec3 piece = piece_colour(anchor, shape, cs, samples);
+#endif
 	float pal = 0.0;
 #ifdef PALETTE
 	// With DETAIL, the choice depends on each pixel's brightness, and the main pass makes it.
@@ -362,6 +460,9 @@ void main() {
 		// Tonemapped all the same: the environment's tonemapper is off in this effect's
 		// scenes, so this is the frame as the baseline shows it, less glow.
 		c.rgb = palette_tonemap(c.rgb);
+#endif
+#ifdef FIXED
+		c.rgb = fixed_tonemap(c.rgb);
 #endif
 		imageStore(color, pixel, c);
 		return;
@@ -395,7 +496,12 @@ void main() {
 		vec4 pre = piece_buf[piece_index(cell, cs)];
 		piece = pre.rgb;
 		// Some of the frame's own detail kept inside the piece, as relative brightness.
+#ifdef FIXED
+		// The piece is display-referred here, so the pixel is compared tonemapped too.
+		float lp = DETAIL > 0.0 ? postfx_luma(fixed_tonemap(c.rgb)) : 0.0;
+#else
 		float lp = postfx_luma(c.rgb);
+#endif
 		float lm = postfx_luma(piece);
 		if (lm > 1.0e-4) {
 			piece *= mix(1.0, clamp(lp / lm, 0.25, 4.0), DETAIL);

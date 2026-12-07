@@ -10,4 +10,5 @@
 #include "res://Experiments/Tetromino/tetromino_tiling.glslinc"
 #include "res://Experiments/Tetromino/palette/tetromino_ranks.glslinc"
 #include "res://Experiments/Tetromino/tetromino_mosaic.glslinc"
+#include "res://Experiments/Tetromino/tetromino_color.glslinc"
 #include "res://Experiments/Tetromino/palette/tetromino_palette.glslinc"

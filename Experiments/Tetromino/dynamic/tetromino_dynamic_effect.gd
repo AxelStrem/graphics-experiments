@@ -12,7 +12,8 @@ extends TetrominoEffect
 ## The tiling lives in screen space, as the fixed one does: a moving camera makes pieces
 ## re-snap to edges as the edges slide under them. See repair.glsl for the search.
 
-enum View { NONE, EDGES, CHANGES, INVALID }
+## FILLERS is for TetrominoFixedEffect only: there it draws the 1-cell fillers in white.
+enum View { NONE, EDGES, CHANGES, INVALID, FILLERS }
 
 const WINDOW := 4
 const SHADER_DIR := "res://Experiments/Tetromino/dynamic/"
@@ -123,22 +124,15 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> v
 	_rd.compute_list_end()
 
 	if adapt:
-		_repair(frame)
+		_repair(frame, uniforms)
 	super(size, uniforms, frame)
 
 
-func _repair(frame: int) -> void:
+## The repair pass. `uniforms` are those of the main pass, for a subclass whose repair reads
+## the frame.
+func _repair(frame: int, _uniforms: Array[RDUniform]) -> void:
 	var windows := (_grid.x / WINDOW) * (_grid.y / WINDOW)
-	var h := (frame * 0x9E3779B1) & 0xffffffff
-	var perm_a := 1
-	for p in SHUFFLE_PRIMES:
-		if windows % p != 0:
-			perm_a = p
-			break
-	var repair_push := PackedInt32Array([
-		_grid.x, _grid.y, (h >> 7) % WINDOW, (h >> 17) % WINDOW,
-		frame, max_changes, perm_a, (h >> 3) % windows,
-	]).to_byte_array()
+	var repair_push := _repair_order(frame).to_byte_array()
 	repair_push.append_array(PackedFloat32Array([change_cost, accept_margin, 0.0, 0.0]).to_byte_array())
 	var repair_set := UniformSetCacheRD.get_cache(_repair_shader, 0, [
 		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, [_state]),
@@ -152,6 +146,22 @@ func _repair(frame: int) -> void:
 	_rd.compute_list_set_push_constant(list, repair_push, repair_push.size())
 	_rd.compute_list_dispatch(list, (windows + 63) / 64, 1, 1)
 	_rd.compute_list_end()
+
+
+## The start of the repair pass's push constant: the grid, this frame's window offset, the
+## frame, max_changes and the shuffle of the windows.
+func _repair_order(frame: int) -> PackedInt32Array:
+	var windows := (_grid.x / WINDOW) * (_grid.y / WINDOW)
+	var h := (frame * 0x9E3779B1) & 0xffffffff
+	var perm_a := 1
+	for p in SHUFFLE_PRIMES:
+		if windows % p != 0:
+			perm_a = p
+			break
+	return PackedInt32Array([
+		_grid.x, _grid.y, (h >> 7) % WINDOW, (h >> 17) % WINDOW,
+		frame, max_changes, perm_a, (h >> 3) % windows,
+	])
 
 
 func _get_extra_uniforms(view: int) -> Array[RDUniform]:
