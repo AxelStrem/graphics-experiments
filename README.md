@@ -1184,6 +1184,62 @@ other:
   0.024% coverage mismatch). `orbit` images with the mode on and off differ by less than
   two runs without it differ from each other.
 
+### Impostors outside the depth prepass
+
+The fork's `render_mode depth_prepass_disabled` takes an opaque material out of the
+Forward+ depth prepass. The material then writes its depth in the colour pass, testing
+LESS_OR_EQUAL there instead of EQUAL. The rest of the scene keeps the prepass. The
+impostor's network then runs once per covered pixel instead of twice. With `depth_behind`
+the impostor still tests early against everything the prepass drew.
+`NeuralImpostor.depth_prepass` adds the mode when it is off, and **off is the default**.
+
+The tools draw the impostors in the prepass unless told otherwise, so their times compare
+with the runs above. `impostor_test.gd orbit` and `check_parity.gd` take
+`--impostor-no-prepass` and `--no-prepass` respectively. `bench` times every impostor case
+both ways in the same run (`impostor_no_prepass_ms`). It also saves each PropShowcase shot
+both ways, `propshowcase_<shot>.png` and `propshowcase_<shot>_no_prepass.png`.
+
+```
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench [--weights <root>] [--no-prepass] --out <dir>
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit --impostor-no-prepass --out <dir>
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- [--root <root>] --no-prepass
+```
+
+Results are on an RTX 3090 at 1920x1080 on Vulkan, in
+`Screenshots/neural_impostor_noprepass/<w64|w32>_<prepass|noprepass>/`. Each cell is GPU
+ms with the impostors in the prepass / out of it, in the same run. The "whole scene off"
+rows are separate runs with `--no-prepass`, with nothing in the prepass, so both of their
+cases time the same thing. Their two numbers show the noise, up to 20% here (shot D):
+
+| width | prepass | full screen | A | B | C | D |
+|---|---|---|---|---|---|---|
+| 64 | on | 6.9 / 4.2 | 14.9 / 10.4 | 26.2 / 20.9 | 71.8 / 44.2 | 45.9 / 34.7 |
+| 64 | whole scene off | 5.9 / 5.5 | 15.1 / 15.2 | 23.6 / 22.9 | 51.7 / 51.1 | 35.7 / 44.0 |
+| 32 | on | 3.9 / 2.9 | 7.8 / 5.1 | 11.1 / 10.6 | 29.2 / 16.6 | 19.7 / 12.5 |
+| 32 | whole scene off | 2.4 / 2.9 | 5.3 / 5.4 | 8.9 / 9.5 | 20.0 / 20.2 | 12.7 / 13.8 |
+
+- **Leaving only the impostors out saves as much as turning the prepass off everywhere.**
+  The 64-wide impostors take 20-39% less (shot C 71.8 to 44.2 ms), and the 32-wide ones
+  25-43% (shot C 29.2 to 16.6 ms). The exception is the 32-wide shot B, at 4%, within the
+  noise. The rest of the scene keeps its prepass, and with it its SSAO, SSR and early-Z.
+- **The cost: SSAO does not see the impostors.** They are missing from the prepass's
+  depth and normal-roughness buffers. They receive no ambient occlusion, so their creases
+  and undersides come out a little lighter. They cast none onto the ground, so they lose
+  the soft contact darkening at their base. SSR and SSIL would miss them the same way.
+  - Only the impostors and the ground beneath them change. In
+    `ssao_shot_D.png` (in the prepass, out of it, difference x6), the bright outlines in
+    the sky are the clouds, which drift between any two frames. The two images of a
+    "whole scene off" run differ there just as much.
+  - `orbit_close_compare.png` shows the barrel. Its inside is lighter, and so is the sand
+    where it touches the ground. Real shadows from the sun and the point light are
+    unchanged: shadow maps are separate passes.
+  - Over all 36 orbit views, 0.1% of pixels differ by more than 8 levels, at most 35.
+- `check_parity` matches out of the prepass on both widths: at most 1 level, and at most
+  0.024% of pixels whose coverage differs.
+- The mode only acts in Forward+; Mobile and Compatibility ignore it. Scenes whose look
+  depends on SSAO around the props can set `depth_prepass = true` on their impostors. The
+  captures in `Screenshots/neural_impostor/` were made in the prepass, before this change.
+
 The fourth step stands the impostors in for the meshes of a copy of a scene, and captures
 it like the baseline:
 

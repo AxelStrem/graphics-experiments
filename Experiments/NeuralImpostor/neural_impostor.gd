@@ -18,6 +18,15 @@ extends MeshInstance3D
 ## depth_behind: the quad lies in front of the mesh's bounding sphere, so the depth the
 ## shader writes only moves fragments farther, and early-Z can reject fragments hidden
 ## behind nearer geometry before the network runs. Vulkan only; D3D12 ignores it.
+##
+## With depth_prepass off (the default) the shader adds the fork's render_mode depth_prepass_disabled:
+## Forward+ leaves the impostor out of the depth prepass and draws it once, in the colour
+## pass, which writes its depth. With the prepass the network runs twice per covered
+## pixel, once for the prepass's depth and again in the colour pass, because the shader
+## writes DEPTH. The cost: the impostor is missing from the prepass's depth and
+## normal-roughness buffers, so SSAO, SSIL and SSR do not see it: it receives no SSAO
+## and casts none onto the ground. On PropShowcase that costs little to the eye and saves
+## 20-43% of the impostors' GPU time (README, "Impostors outside the depth prepass").
 
 ## Shader and the network evaluation it includes, by net width. Each net_eval's NET_ARCH
 ## line names the architecture it was generated for.
@@ -54,11 +63,20 @@ const TEX_WIDTH := 256
 		if is_inside_tree():
 			rebuild()
 
-# Materials by "<folder>|<unshaded>|<conservative_depth>", shared by every impostor of one
-# mesh.
+## Draw the impostor in Godot's depth prepass (see above). Off, the default, runs the
+## network once per pixel instead of twice, and hides the impostor from SSAO, SSIL and SSR.
+@export var depth_prepass := false:
+	set(value):
+		depth_prepass = value
+		if is_inside_tree():
+			rebuild()
+
+# Materials by "<folder>|<unshaded>|<conservative_depth>|<depth_prepass>", shared by every
+# impostor of one mesh.
 static var _materials := {}
 static var _quad: QuadMesh
-# Shaders by "<width>|<unshaded>|<conservative_depth>", architectures by net_eval path.
+# Shaders by "<width>|<unshaded>|<conservative_depth>|<depth_prepass>", architectures by
+# net_eval path.
 static var _shaders := {}
 static var _arch := {}
 
@@ -74,7 +92,7 @@ func _ready() -> void:
 func rebuild() -> bool:
 	if weights_dir == "":
 		return false
-	var key := "%s|%s|%s" % [weights_dir, unshaded, conservative_depth]
+	var key := "%s|%s|%s|%s" % [weights_dir, unshaded, conservative_depth, depth_prepass]
 	var mat: ShaderMaterial = _materials.get(key)
 	net = load_net(weights_dir)
 	if net.is_empty():
@@ -84,7 +102,7 @@ func rebuild() -> bool:
 		if tex == null:
 			return false
 		mat = ShaderMaterial.new()
-		mat.shader = _shader(int(net.width), unshaded, conservative_depth)
+		mat.shader = _shader(int(net.width), unshaded, conservative_depth, depth_prepass)
 		mat.set_shader_parameter("weights", tex)
 		mat.set_shader_parameter("center", _vec3(net.center))
 		mat.set_shader_parameter("radius", float(net.radius))
@@ -213,11 +231,13 @@ static func weights_dir_for(m: Mesh, root := WEIGHTS_ROOT) -> String:
 	return dir if FileAccess.file_exists(dir.path_join("net.json")) else ""
 
 
-static func _shader(width: int, plain: bool, conservative: bool) -> Shader:
-	var key := "%d|%s|%s" % [width, plain, conservative]
+static func _shader(width: int, plain: bool, conservative: bool, prepass: bool) -> Shader:
+	var key := "%d|%s|%s|%s" % [width, plain, conservative, prepass]
 	if not _shaders.has(key):
 		var base := load(SHADERS[width][0]) as Shader
 		var modes := ("unshaded, " if plain else "") + ("depth_behind, " if conservative else "")
+		if not prepass:
+			modes += "depth_prepass_disabled, "
 		if modes != "":
 			var s := Shader.new()
 			s.code = base.code.replace("render_mode ", "render_mode " + modes)

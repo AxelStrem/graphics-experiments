@@ -1,0 +1,56 @@
+{
+	"depth_prepass": false,
+	"driver": "vulkan",
+	"fullscreen_EA04_Prop_Barrel_01a": {
+		"empty_ms": 0.975000023841858,
+		"impostor_minus_empty_ms": 1.4559999704361,
+		"impostor_ms": 2.43099999427795,
+		"impostor_no_conservative_ms": 2.93199992179871,
+		"impostor_no_occupancy_ms": 3.42499995231628,
+		"impostor_no_prepass_ms": 2.88000011444092,
+		"impostor_no_shadow_ms": 2.32999992370605,
+		"mesh_ms": 1.17599999904633
+	},
+	"godot": "4.8-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"impostor_depth_prepass": true,
+	"propshowcase": {
+		"impostors": 13,
+		"shots": {
+			"Shot_A_Overview": {
+				"impostor_ms": 5.27500009536743,
+				"impostor_no_conservative_ms": 5.3899998664856,
+				"impostor_no_occupancy_ms": 6.93699979782104,
+				"impostor_no_prepass_ms": 5.41300010681152,
+				"impostor_no_shadow_ms": 3.74300003051758,
+				"mesh_ms": 1.82400000095367
+			},
+			"Shot_B_Raft": {
+				"impostor_ms": 8.93599987030029,
+				"impostor_no_conservative_ms": 9.54699993133545,
+				"impostor_no_occupancy_ms": 12.9670000076294,
+				"impostor_no_prepass_ms": 9.49499988555908,
+				"impostor_no_shadow_ms": 4.98999977111816,
+				"mesh_ms": 1.78199994564056
+			},
+			"Shot_C_Bus": {
+				"impostor_ms": 20.0189990997314,
+				"impostor_no_conservative_ms": 20.2339992523193,
+				"impostor_no_occupancy_ms": 33.2550010681152,
+				"impostor_no_prepass_ms": 20.1800003051758,
+				"impostor_no_shadow_ms": 15.2880001068115,
+				"mesh_ms": 2.71600008010864
+			},
+			"Shot_D_Low": {
+				"impostor_ms": 12.6770000457764,
+				"impostor_no_conservative_ms": 13.5699996948242,
+				"impostor_no_occupancy_ms": 21.5069999694824,
+				"impostor_no_prepass_ms": 13.7919998168945,
+				"impostor_no_shadow_ms": 9.60200023651123,
+				"mesh_ms": 1.83800005912781
+			}
+		}
+	},
+	"size": "1920x1080",
+	"weights": "res://Experiments/NeuralImpostor/weights_w32"
+}
