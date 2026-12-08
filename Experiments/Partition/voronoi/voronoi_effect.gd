@@ -25,6 +25,7 @@ enum Method { BRUTE, GRID, JFA }
 enum FillMode { FLAT, GRADIENT }
 enum View { NONE, PASS_THROUGH, CELLS, EDGES, RESIDUAL, SITES }
 
+const FillStyle := preload("res://Experiments/Partition/partition_fill_style.gd")
 const DIR := "res://Experiments/Partition/voronoi/"
 const PREP_SHADER := "res://Experiments/Partition/partition_prep.glsl"
 const SITE_BYTES := 32
@@ -113,6 +114,19 @@ const PASSES := ["prep", "stats", "solve", "grad", "update", "grid", "jfa", "dra
 ## Width of the blend between neighbouring cells, in pixels: anti-aliasing.
 @export_range(0.0, 4.0, 0.1) var aa_px := 1.5
 
+@export_group("Fill style")
+## How each region is drawn from its fill (partition_fill_style.glslinc): SMOOTH as fitted;
+## PALETTE in flat bands of the EARTH_16 palette (its scenes set the tonemapper to Linear);
+## HALFTONE as dots and HATCH as strokes along the slope, of the gradient's two end colours.
+@export var fill_style: FillStyle.Style = FillStyle.Style.SMOOTH
+## Period of the HALFTONE and HATCH patterns, in pixels of a 1080-high frame.
+@export_range(2.0, 32.0, 0.5) var pattern_px := 6.0
+## PALETTE: how many flat bands a region's gradient is cut into.
+@export_range(1, 8, 1) var palette_bands := 3
+## PALETTE: the scene's exposure and ACES white, applied before choosing (as TetrominoPalette).
+@export_range(0.1, 4.0, 0.01) var palette_exposure := 0.85
+@export_range(1.0, 16.0, 0.01) var palette_white := 3.29
+
 @export_group("Debug")
 ## CELLS colours each cell at random, EDGES shows the edge strength, RESIDUAL each cell's
 ## mean error, SITES marks the sites (dying ones red).
@@ -162,9 +176,8 @@ func _get_params() -> PackedFloat32Array:
 	return PackedFloat32Array([
 		_slots(), grid.x, grid.y, _bucket_side_for(size),
 		method, view, line_px * scale, line_darkening,
-		fit.x, fit.y, 0.0, saturation,
-		aa_px, 0.0, 0.0, 0.0,
-	])
+		fit.x, fit.y, aa_px, saturation,
+	] + FillStyle.params(fill_style, pattern_px, palette_bands, palette_exposure, palette_white, size.y))
 
 
 ## Site slots: the cells, and room for splits while retired cells are still shrinking.

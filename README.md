@@ -1198,7 +1198,122 @@ dropped:
 - Under a per-site metric, cells can become non-convex, or split in two.
 - The boundary gradient of the Voronoi energy would need deriving again for moving metrics.
 - The brush-stroke look is cheaper as a hatch fill along each region's slope, which
-  a later item adds to all three partitions.
+  "Fill styles" below adds to all three partitions.
+
+### Fill styles
+
+The three partitions can draw their regions in other ways than the smooth fill. Each
+effect (`VoronoiEffect`, `LinesEffect`, `BspEffect`) has a "Fill style" group:
+
+- `fill_style`
+- `pattern_px`
+- `palette_bands`
+- `palette_exposure`
+- `palette_white`
+
+The styles live in one include, `Experiments/Partition/partition_fill_style.glslinc`. Each
+draw pass calls its `fill_styled()` where it called `fill_eval()`: for the pixel's region,
+for the region across the nearest boundary (anti-aliasing), and for the BSP and line
+partitions' region being born or dying. A style uses only what the fit already gives a
+region: its mean, the main direction of its slope (`fill_direction()`), and the two ends of
+its 1D gradient at ± the reach (`d.x`). There is no new pass and no new statistic.
+`partition_fill_style.gd` packs the parameters into the draw pass's `p3`. The Voronoi
+pass's anti-aliasing width moved from `p3.x` to `p2.z` to make room.
+
+- **`SMOOTH`** (default): the fill as fitted. Nothing changes for the existing scenes.
+- **`PALETTE`**: the region's gradient is cut into `palette_bands` (3) flat bands along its
+  slope, and a flat region is one band.
+  - Each band takes the colour of TetrominoPalette's `EARTH_16` nearest the fill at its
+    middle, in Oklab after ACES. The tonemapper comes from
+    `Experiments/Tetromino/tetromino_color.glslinc`, unchanged, with `palette_exposure` and
+    `palette_white` at the baselines' 0.85 and 3.29.
+  - The pass has no palette buffer, so the include holds the 16 colours as constants
+    (linear and Oklab), written out from `TetrominoPaletteEffect.EARTH_16`.
+  - As with the palette mosaic, the scene copies set the environment to Linear with glow
+    off, so the colours written are the ones on screen. A scene that keeps its own
+    tonemapper (a `PARTITION_SET="fill_style=1"` run on the plain copies) shows them
+    tonemapped twice, paler.
+  - Band edges are blended over a pixel, as region edges are.
+- **`HALFTONE`**: the gradient's two end colours as dots. The dots sit on a grid
+  `pattern_px` apart (in pixels of a 1080-high frame), centred on the region's centroid and
+  turned to its slope, so the pattern moves and turns with the region rather than sliding
+  under it.
+  - The darker colour's share follows the position along the gradient. Its dots grow into
+    a checker and then into light dots on dark. The screen is the sum of two cosines,
+    thresholded.
+  - A flat region (or one of a faint slope) has its two colours pushed at least 0.06
+    apart in q luma about its mean (`FILL_MIN_SPREAD`), so it still shows a 50 % pattern.
+- **`HATCH`**: the same two colours as strokes running along the slope, `pattern_px` apart.
+  Their width follows the position along the gradient: a cosine thresholded at
+  cos(π · share), so the share is exact.
+
+The patterns are anti-aliased without derivatives, which a compute pass does not have.
+The threshold is softened over the field's analytic slope a pixel. Where that vanishes, at
+a dot's centre, the field's curvature over a pixel stands in, so small dots fade in rather
+than flicker. `pattern_px` scales with the frame's height like the other pixel widths, so
+a 4K frame shows the same pattern, finer in pixels, not one twice as dense.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/voronoi/voronoi_effect.gd res://Scenes/Experiments/PartitionVoronoiHalftone --only Blockout,DesertCamp,RuinsVista --set fill_style=2
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/voronoi/voronoi_effect.gd res://Scenes/Experiments/PartitionVoronoiHatch --only Blockout,DesertCamp,RuinsVista --set fill_style=3
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/voronoi/voronoi_effect.gd res://Scenes/Experiments/PartitionVoronoiPalette --only Blockout,DesertCamp,RuinsVista --set fill_style=1 --env tonemap_mode=0 --env tonemap_exposure=1.0 --env tonemap_white=1.0 --env glow_enabled=false --env adjustment_enabled=false
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/PartitionVoronoiHalftone --out res://Screenshots/partition_voronoi_halftone --settle 240
+```
+
+The scene copies are of the Voronoi partition, which has the most varied regions. They
+cover Blockout, DesertCamp and RuinsVista, and in the menu they sit under "Screen
+partitions > Voronoi cells" beside the smooth fill. The line and BSP partitions take the
+same styles through `fill_style` in the editor or through `PARTITION_SET`.
+
+A capture run of the three scenes together loses the D3D12 device on RuinsVista's first
+still (`0x887a0005`). The plain Voronoi copies do the same, and the tool still reports
+0 errors. So each style's RuinsVista stills were captured in a run of their own.
+
+**Stills** (`Screenshots/partition_voronoi_{palette,halftone,hatch}/`, the same shots as
+`Screenshots/partition_voronoi/`, settled 240 frames):
+
+- `PALETTE` reads as a posterised poster. The sky is two or three flat blues and the sand
+  one or two tans, and the cells of one colour merge, so the cell structure shows only
+  where neighbours differ. `Experiments/Tetromino/tools/check_palette.py` finds 98.1 to
+  99.2 % of every still's pixels within 1 level of a palette colour. The rest are the
+  anti-aliased edges between cells and bands (`aa_px 0` would give 100 %, stepped).
+- `HALFTONE` gives a print look. The dots grow towards the dark end of each cell, so the
+  shading across a column or a rock is carried by dot size.
+- `HATCH` strokes follow each cell's slope, so neighbouring cells hatch at different
+  angles and the cell boundaries show even where the colours match. On the large flat sky
+  cells the minimum spread gives a faint fine stroke.
+- As in the smooth fill, a thin sliver cell along a bright edge can take a stray hue. The
+  pattern styles make it more visible, since they draw the gradient's ends, where the
+  stray hue is strongest.
+
+**Cost** at 3840x2160: the draw pass, median of the 120 frames of the stepped RuinsVista
+flythrough (4 s, `step_flythrough.tscn`, `PARTITION_SET="fill_style=<n>"` on the plain
+copies), RTX 3090, D3D12. The draw times here are bimodal from run to run: one run of a
+setting can land on either mode, about 0.6 ms apart for Voronoi and the lines. So the
+table gives the lowest of 2 runs (3 for Voronoi), in ms:
+
+| Draw pass | `SMOOTH` | `PALETTE` | `HALFTONE` | `HATCH` |
+| --- | --- | --- | --- | --- |
+| Voronoi, 128 cells | 1.00 | 1.42 (+0.42) | 1.04 (+0.04) | 1.10 (+0.10) |
+| Lines, 32 lines | 1.38 | 2.11 (+0.73) | 1.27 (≈0) | 1.25 (≈0) |
+| BSP, 128 shards | 0.65 | 1.28 (+0.63) | 0.72 (+0.07) | 0.71 (+0.06) |
+
+- **The two patterns cost under 0.1 ms at 4K,** within the noise for the lines. Each is a
+  few trigonometric functions per region evaluated.
+- **`PALETTE` costs 0.4 to 0.7 ms at 4K.** Each band's colour is chosen again in every
+  pixel: ACES, a cube root per channel for Oklab, and 16 distances, once per region
+  evaluated, and twice near a band edge.
+  - A pass that chose each region's band colours once a frame, after the solve, would
+    remove nearly all of it. It was not added, to keep the styles to the draw pass.
+  - The Voronoi draw now evaluates the neighbouring cell only within the anti-aliasing
+    band, where it has weight. Before, it did so for every pixel, which made `PALETTE`
+    cost +0.8 to 1.2 ms there.
+
+**Radial gradients, not tried.** A radial fill needs each region's Σr, Σr² and Σq·r about
+its centroid. That is three new statistics in all three stats passes, a new solve, and a
+choice of whether a region is linear or radial. That is a new fit, beyond what this item
+set out to do, which was to restyle the fit already there. Large regions rarely look
+radial anyway: the sky and the sand run one way, and the objects' cells are small.
 
 ## Neural impostors
 

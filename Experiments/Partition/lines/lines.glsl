@@ -22,6 +22,7 @@
 //   p0: table mask, view, ink width (px), ink darkening
 //   p1: fit grid width, height, anti-aliasing width (px), saturation
 //   p2: aspect ratio, softness of a growing segment's ends (height units)
+//   p3: fill style (partition_fill_style.glslinc)
 
 layout(set = 0, binding = 7, std430) restrict readonly buffer KeyBuffer {
 	uint keys[];
@@ -30,6 +31,9 @@ layout(set = 0, binding = 7, std430) restrict readonly buffer KeyBuffer {
 #define TABLE_KEYS
 #include "res://PostFX/postfx_inc.glslinc"
 #include "res://Experiments/Partition/partition_fit.glslinc"
+#include "res://Experiments/Tetromino/tetromino_color.glslinc"
+#define FILL_STYLE_PARAMS pc.p3
+#include "res://Experiments/Partition/partition_fill_style.glslinc"
 #include "res://Experiments/Partition/lines/lines_inc.glslinc"
 
 layout(set = 0, binding = 5, std430) restrict readonly buffer PackedBuffer {
@@ -69,7 +73,7 @@ vec3 region_colour(uvec2 sig) {
 
 // The region's colour in the fitting space, or its debug colour.
 vec3 region_q(uint slot, uvec2 sig, vec2 p, bool regions) {
-	return regions ? region_colour(sig | uvec2(1u)) : fill_eval(fills[slot], p);
+	return regions ? region_colour(sig | uvec2(1u)) : fill_styled(fills[slot], p);
 }
 
 uint find_solved(uvec2 sig, uint mask) {

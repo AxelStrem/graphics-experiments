@@ -48,7 +48,28 @@
 						{
 							"title": "Voronoi cells",
 							"description": "128 Voronoi cells fitted to the frame by gradient descent, each a 1D gradient; cells split and retire as the picture needs.",
-							"folder": "res://Scenes/Experiments/PartitionVoronoi"
+							"children": [
+								{
+									"title": "Smooth gradients",
+									"description": "Each cell its fitted 1D gradient (fill_style SMOOTH).",
+									"folder": "res://Scenes/Experiments/PartitionVoronoi"
+								},
+								{
+									"title": "Palette bands",
+									"description": "Each cell's gradient in three flat bands of the 16-colour EARTH_16 palette, tonemapped by the effect (fill_style PALETTE).",
+									"folder": "res://Scenes/Experiments/PartitionVoronoiPalette"
+								},
+								{
+									"title": "Halftone",
+									"description": "Each cell's two gradient ends as dots on a grid turned to its slope, the dots growing along it (fill_style HALFTONE).",
+									"folder": "res://Scenes/Experiments/PartitionVoronoiHalftone"
+								},
+								{
+									"title": "Hatching",
+									"description": "Each cell's two gradient ends as strokes along its slope, their width following it (fill_style HATCH).",
+									"folder": "res://Scenes/Experiments/PartitionVoronoiHatch"
+								}
+							]
 						},
 						{
 							"title": "Straight lines",

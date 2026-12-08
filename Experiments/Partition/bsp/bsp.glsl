@@ -23,9 +23,13 @@
 // Parameters (BspEffect._get_params):
 //   p0: view, ink width (px), ink darkening, anti-aliasing width (px)
 //   p1: fit grid width, height, saturation, softness of a growing segment's ends (height units)
+//   p3: fill style (partition_fill_style.glslinc)
 
 #include "res://PostFX/postfx_inc.glslinc"
 #include "res://Experiments/Partition/partition_fit.glslinc"
+#include "res://Experiments/Tetromino/tetromino_color.glslinc"
+#define FILL_STYLE_PARAMS pc.p3
+#include "res://Experiments/Partition/partition_fill_style.glslinc"
 #include "res://Experiments/Partition/bsp/bsp_inc.glslinc"
 
 layout(set = 0, binding = 5, std430) restrict readonly buffer TreeBuffer {
@@ -82,7 +86,7 @@ vec3 leaf_q(uint leaf, uint slot, vec2 p, bool regions) {
 		uint h = hash_u(leaf * 0x9e3779b1u + 0x632be5abu);
 		return to_q(vec3(h & 255u, (h >> 8) & 255u, (h >> 16) & 255u) / 255.0);
 	}
-	return fill_eval(fills[slot], p);
+	return fill_styled(fills[slot], p);
 }
 
 void main() {

@@ -9,12 +9,15 @@
 // Parameters (VoronoiEffect._get_params):
 //   p0: site slots, bucket grid width, height, bucket side
 //   p1: method, view, line width (px), line darkening
-//   p2: fit grid width, height, -, saturation
-//   p3: anti-aliasing width (px)
+//   p2: fit grid width, height, anti-aliasing width (px), saturation
+//   p3: fill style (partition_fill_style.glslinc)
 
 #define HAS_BUCKETS
 #include "res://PostFX/postfx_inc.glslinc"
 #include "res://Experiments/Partition/partition_fit.glslinc"
+#include "res://Experiments/Tetromino/tetromino_color.glslinc"
+#define FILL_STYLE_PARAMS pc.p3
+#include "res://Experiments/Partition/partition_fill_style.glslinc"
 #include "res://Experiments/Partition/voronoi/voronoi_sites.glslinc"
 
 layout(set = 0, binding = 5, std430) restrict readonly buffer SiteBuffer {
@@ -114,7 +117,7 @@ void main() {
 	if (i < 0 || fills[i].a.w < 0.0) {
 		return;
 	}
-	vec3 qi = fill_eval(fills[i], p);
+	vec3 qi = fill_styled(fills[i], p);
 	if (view == VIEW_CELLS) {
 		qi = to_q(cell_colour(i));
 	}
@@ -122,9 +125,13 @@ void main() {
 	float t_px = 1.0e6;
 	if (j >= 0 && fills[j].a.w >= 0.0) {
 		t_px = bisector_distance(gi, gj, i, j) * h;
-		vec3 qj = view == VIEW_CELLS ? to_q(cell_colour(j)) : fill_eval(fills[j], p);
-		float aa = max(pc.p3.x, 1.0e-3);
-		q = mix(qj, qi, clamp(0.5 + t_px / aa, 0.5, 1.0));
+		float aa = max(pc.p2.z, 1.0e-3);
+		// Beyond half the blend width the neighbour has no weight, and a styled fill costs
+		// enough (PALETTE most) not to evaluate it for nothing.
+		if (t_px < 0.5 * aa) {
+			vec3 qj = view == VIEW_CELLS ? to_q(cell_colour(j)) : fill_styled(fills[j], p);
+			q = mix(qj, qi, clamp(0.5 + t_px / aa, 0.5, 1.0));
+		}
 	}
 	vec3 c = from_q(q);
 	float sat = pc.p2.w;

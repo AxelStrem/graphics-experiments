@@ -1,0 +1,201 @@
+// Fill styles shared by the partitions' draw passes (Voronoi, lines, BSP): other ways to
+// draw a region than its smooth fill, made from what the fit already gives each region
+// (partition_fit.glslinc): its mean, the main direction of its slope, and the two ends of
+// its 1D gradient. No new pass and no new statistics: each style is evaluated per pixel
+// where the draw pass evaluated the fill.
+//
+//   SMOOTH    the fill as it is (fill_eval).
+//   PALETTE   the gradient cut into `bands` flat bands, each in the palette colour nearest
+//             its middle, as it looks after ACES (the TetrominoPalette approach: the scene
+//             copies set the environment's tonemapper to Linear, so these are the colours
+//             on screen).
+//   HALFTONE  the gradient's two end colours as dots on a grid turned to the slope, the
+//             share of the darker colour following the position along the gradient.
+//   HATCH     the same two colours as strokes along the slope, their width following it.
+//
+// The including shader defines FILL_STYLE_PARAMS as a vec4 of its push constant:
+//   x: style (FILL_*), y: pattern period in pixels (HALFTONE, HATCH) or band count
+//   (PALETTE), z: exposure, w: ACES white after the curve (PALETTE). See
+//   partition_fill_style.gd, which packs them.
+// Needs postfx_inc.glslinc (pc), partition_fit.glslinc and tetromino_color.glslinc.
+
+#define FILL_SMOOTH 0
+#define FILL_PALETTE 1
+#define FILL_HALFTONE 2
+#define FILL_HATCH 3
+
+// The least a pattern's two colours differ in luma (in q), so that a flat region, or one of
+// a faint slope, still shows its pattern.
+const float FILL_MIN_SPREAD = 0.06;
+
+// TetrominoPaletteEffect.EARTH_16 in linear sRGB, and the same in Oklab, written out by
+// hand (sRGB decoded exactly; Oklab by oklab()), since this pass has no palette buffer.
+// Keep the two in step if the palette there changes.
+const int FILL_PALETTE_N = 16;
+const vec3 FILL_PALETTE_RGB[FILL_PALETTE_N] = vec3[](
+		vec3(0.010330, 0.011612, 0.014444), // 1a1c20
+		vec3(0.059511, 0.063010, 0.068478), // 45474a
+		vec3(0.184475, 0.174647, 0.147027), // 77746b
+		vec3(0.401978, 0.371238, 0.304987), // aaa496
+		vec3(0.715694, 0.693872, 0.644480), // dcd9d2
+		vec3(0.102242, 0.048172, 0.021219), // 5a3e28
+		vec3(0.323143, 0.174647, 0.064803), // 9a7448
+		vec3(0.584078, 0.417885, 0.208637), // c9ad7e
+		vec3(0.806952, 0.679542, 0.423268), // e8d7ae
+		vec3(0.760525, 0.456411, 0.059511), // e2b445
+		vec3(0.025187, 0.068478, 0.023153), // 2c4a2a
+		vec3(0.114435, 0.254152, 0.042311), // 5f8a3a
+		vec3(0.376262, 0.520996, 0.111932), // a5bf5e
+		vec3(0.158961, 0.296138, 0.577580), // 6f94c8
+		vec3(0.391572, 0.520996, 0.715694), // a8bfdc
+		vec3(0.391572, 0.059511, 0.028426)); // a8452f
+const vec3 FILL_PALETTE_LAB[FILL_PALETTE_N] = vec3[](
+		vec3(0.226045, -0.000814, -0.008292),
+		vec3(0.397125, -0.001149, -0.005570),
+		vec3(0.558881, -0.000396, 0.014071),
+		vec3(0.719751, 0.000901, 0.020972),
+		vec3(0.885703, 0.000442, 0.010027),
+		vec3(0.389955, 0.027124, 0.044474),
+		vec3(0.586655, 0.026964, 0.071995),
+		vec3(0.760852, 0.011937, 0.069534),
+		vec3(0.882779, 0.001830, 0.057051),
+		vec3(0.791718, 0.009872, 0.135727),
+		vec3(0.376073, -0.051145, 0.038828),
+		vec3(0.583613, -0.081260, 0.088376),
+		vec3(0.764065, -0.067242, 0.108163),
+		vec3(0.659820, -0.019926, -0.086012),
+		vec3(0.796935, -0.013075, -0.046585),
+		vec3(0.518755, 0.112399, 0.075917));
+
+// A region's gradient as an axis: the fill at p is mu + t * half, t the position along
+// dir from the centroid in units of the reach, held within [-1, 1] as fill_eval holds it.
+struct FillAxis {
+	vec2 centre;
+	vec2 dir;
+	float reach;
+	vec3 mu;
+	vec3 half_;
+};
+
+FillAxis fill_axis(Fill f) {
+	FillAxis ax;
+	ax.centre = f.b.xy;
+	ax.dir = fill_direction(f);
+	ax.reach = f.d.x;
+	ax.mu = f.a.rgb;
+	// Every channel's slope lies along dir (fill_solve), so at the reach the fill is at its end.
+	ax.half_ = fill_eval(f, ax.centre + ax.dir * ax.reach) - ax.mu;
+	return ax;
+}
+
+float fill_axis_t(FillAxis ax, vec2 p) {
+	return ax.reach > 0.0 ? clamp(dot(p - ax.centre, ax.dir) / ax.reach, -1.0, 1.0) : 0.0;
+}
+
+// The palette colour nearest q as it looks after the tonemapper, back in q.
+vec3 fill_palette_snap(vec3 q, float exposure, float white) {
+	vec3 lab = oklab(aces_tonemap(from_q(q), exposure, white));
+	int best = 0;
+	float best_d = 1.0e30;
+	for (int k = 0; k < FILL_PALETTE_N; k++) {
+		vec3 d = lab - FILL_PALETTE_LAB[k];
+		float dd = dot(d, d);
+		if (dd < best_d) {
+			best_d = dd;
+			best = k;
+		}
+	}
+	return to_q(FILL_PALETTE_RGB[best]);
+}
+
+// PALETTE: band k of n spans t in [2k/n - 1, 2(k+1)/n - 1] and takes the palette colour
+// nearest the fill at its middle. A band's edge is blended with the next band over a pixel,
+// as the draw passes blend regions, so it is anti-aliased rather than stepped.
+vec3 fill_palette(FillAxis ax, vec2 p, vec4 s) {
+	float h = pc.raster_size.y;
+	int n = max(int(s.y + 0.5), 1);
+	if (ax.reach <= 0.0) {
+		return fill_palette_snap(ax.mu, s.z, s.w);
+	}
+	float u = dot(p - ax.centre, ax.dir) / ax.reach;
+	float t = clamp(u, -1.0, 1.0);
+	float b = (t + 1.0) * 0.5 * float(n);
+	int k = clamp(int(floor(b)), 0, n - 1);
+	vec3 own = fill_palette_snap(ax.mu + ((float(k) + 0.5) / float(n) * 2.0 - 1.0) * ax.half_, s.z, s.w);
+	if (abs(u) >= 1.0 || n == 1) {
+		return own;
+	}
+	// Distance to the nearer inner band edge, in pixels: b moves n / (2 reach h) a pixel.
+	float frac_b = b - float(k);
+	int other = frac_b < 0.5 ? k - 1 : k + 1;
+	if (other < 0 || other >= n) {
+		return own;
+	}
+	float edge_px = min(frac_b, 1.0 - frac_b) * 2.0 * ax.reach * h / float(n);
+	if (edge_px >= 0.5) {
+		return own;
+	}
+	vec3 next = fill_palette_snap(ax.mu + ((float(other) + 0.5) / float(n) * 2.0 - 1.0) * ax.half_, s.z, s.w);
+	return mix(next, own, 0.5 + edge_px);
+}
+
+// HALFTONE and HATCH: the darker and lighter end of the gradient, at least
+// FILL_MIN_SPREAD apart, and the share of the darker one at p, so that the pattern
+// averages to about the fill. Its screen is in pixels from the region's centroid, turned
+// to the slope, so it moves and turns with the region rather than sliding under it.
+vec3 fill_pattern(FillAxis ax, vec2 p, int style, float period_px) {
+	float h = pc.raster_size.y;
+	const vec3 lw = vec3(0.2126, 0.7152, 0.0722);
+	vec3 half_ = ax.half_;
+	float l = dot(half_, lw);
+	if (abs(l) < FILL_MIN_SPREAD) {
+		half_ += vec3((l < 0.0 ? -FILL_MIN_SPREAD : FILL_MIN_SPREAD) - l);
+	}
+	vec3 lo = clamp(ax.mu - half_, vec3(0.0), vec3(0.995));
+	vec3 hi = clamp(ax.mu + half_, vec3(0.0), vec3(0.995));
+	float t = fill_axis_t(ax, p);
+	// lo is the colour at t = -1; it is the darker unless the slope runs the other way.
+	bool lo_dark = dot(hi - lo, lw) >= 0.0;
+	vec3 dark = lo_dark ? lo : hi;
+	vec3 light = lo_dark ? hi : lo;
+	float cover = lo_dark ? 0.5 * (1.0 - t) : 0.5 * (1.0 + t);
+
+	float period = max(period_px, 1.0);
+	vec2 x = (p - ax.centre) * h / period;
+	float u = dot(x, ax.dir);
+	float v = dot(x, vec2(-ax.dir.y, ax.dir.x));
+	const float TAU = 6.28318530718;
+	float field, thr, slope;
+	if (style == FILL_HATCH) {
+		// Strokes along dir: dark where cos(2 pi v) > cos(pi cover), a share of exactly cover.
+		field = cos(TAU * v);
+		thr = cos(3.14159265359 * clamp(cover, 0.0, 1.0));
+		slope = TAU / period * abs(sin(TAU * v));
+	} else {
+		// Dots: the sum of two cosines, dark dots growing into a checker and then into light
+		// dots on dark as cover rises; the share is close to cover.
+		field = 0.5 * (cos(TAU * u) + cos(TAU * v));
+		thr = 1.0 - 2.0 * clamp(cover, 0.0, 1.0);
+		slope = 0.5 * TAU / period * length(vec2(sin(TAU * u), sin(TAU * v)));
+	}
+	// Anti-aliased over a pixel by the field's analytic slope a pixel (a compute pass has no
+	// fwidth). Where the slope vanishes, at a dot's centre, its curvature over a pixel
+	// stands in, so a dot a pixel wide fades in rather than popping.
+	slope = max(slope, 0.5 * TAU * TAU / (period * period));
+	float ink = clamp((field - thr) / slope + 0.5, 0.0, 1.0);
+	return mix(light, dark, ink);
+}
+
+// The region's colour at p in the fitting space, in the style chosen.
+vec3 fill_styled(Fill f, vec2 p) {
+	vec4 s = FILL_STYLE_PARAMS;
+	int style = int(s.x + 0.5);
+	if (style == FILL_SMOOTH) {
+		return fill_eval(f, p);
+	}
+	FillAxis ax = fill_axis(f);
+	if (style == FILL_PALETTE) {
+		return fill_palette(ax, p, s);
+	}
+	return fill_pattern(ax, p, style, s.y);
+}
