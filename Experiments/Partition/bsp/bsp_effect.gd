@@ -369,20 +369,18 @@ func _allocate(size: Vector2i, fit: Vector2i) -> void:
 	_leaves_allocated = leaves
 	_slots = _slot_count()
 
-	_nodes = _rd.storage_buffer_create(_slots * NODE_BYTES)
-	_tree = _rd.storage_buffer_create(_slots * TREE_BYTES)
-	_info = _rd.storage_buffer_create(_slots * INFO_BYTES)
-	_geo = _rd.storage_buffer_create(_slots * 16)
-	_grads = _rd.storage_buffer_create(_slots * GSTRIDE * 4)
-	_control = _rd.storage_buffer_create(64)
-	_samples = _rd.storage_buffer_create(fit.x * fit.y * 16)
-	_ids = _rd.storage_buffer_create(fit.x * fit.y * 16)
-	_errors = _rd.storage_buffer_create(fit.x * fit.y * 16)
+	_nodes = _zeroed_storage_buffer(_slots * NODE_BYTES)
+	_tree = _zeroed_storage_buffer(_slots * TREE_BYTES)
+	_info = _zeroed_storage_buffer(_slots * INFO_BYTES)
+	_geo = _zeroed_storage_buffer(_slots * 16)
+	_grads = _zeroed_storage_buffer(_slots * GSTRIDE * 4)
+	_control = _zeroed_storage_buffer(64)
+	_samples = _zeroed_storage_buffer(fit.x * fit.y * 16)
+	_ids = _zeroed_storage_buffer(fit.x * fit.y * 16)
+	_errors = _zeroed_storage_buffer(fit.x * fit.y * 16)
 	for i in 2:
-		_fills[i] = _rd.storage_buffer_create(_slots * FILL_BYTES)
-	_stats = _rd.storage_buffer_create(_slots * LSTRIDE * 4)
-	# The prep pass blends each sample's edge strength into its last.
-	_rd.buffer_clear(_samples, 0, fit.x * fit.y * 16)
+		_fills[i] = _zeroed_storage_buffer(_slots * FILL_BYTES)
+	_stats = _zeroed_storage_buffer(_slots * LSTRIDE * 4)
 	_reset_state()
 
 

@@ -395,22 +395,20 @@ func _allocate(size: Vector2i, fit: Vector2i) -> void:
 	_slots = _slot_count()
 	_table = _table_size(_slots, fit)
 
-	_lines = _rd.storage_buffer_create(_slots * LINE_BYTES)
-	_grads = _rd.storage_buffer_create(_slots * 16)
-	_control = _rd.storage_buffer_create(64)
-	_packed = _rd.storage_buffer_create(_slots * PACKED_BYTES)
-	_samples = _rd.storage_buffer_create(fit.x * fit.y * 16)
-	_ids = _rd.storage_buffer_create(fit.x * fit.y * 16)
-	_errors = _rd.storage_buffer_create(fit.x * fit.y * 16)
+	_lines = _zeroed_storage_buffer(_slots * LINE_BYTES)
+	_grads = _zeroed_storage_buffer(_slots * 16)
+	_control = _zeroed_storage_buffer(64)
+	_packed = _zeroed_storage_buffer(_slots * PACKED_BYTES)
+	_samples = _zeroed_storage_buffer(fit.x * fit.y * 16)
+	_ids = _zeroed_storage_buffer(fit.x * fit.y * 16)
+	_errors = _zeroed_storage_buffer(fit.x * fit.y * 16)
 	for i in 2:
-		_keys[i] = _rd.storage_buffer_create(_table * 16)
+		_keys[i] = _zeroed_storage_buffer(_table * 16)
 		# Read only where a key is found, so never before it is solved.
-		_fills[i] = _rd.storage_buffer_create(_table * FILL_BYTES)
-	_aux = _rd.storage_buffer_create(_table * 16)
-	_stats = _rd.storage_buffer_create(_table * LSTRIDE * 4)
-	_hough = _rd.storage_buffer_create(HOUGH_T * HOUGH_R * 8)
-	# The prep pass blends each sample's edge strength into its last.
-	_rd.buffer_clear(_samples, 0, fit.x * fit.y * 16)
+		_fills[i] = _zeroed_storage_buffer(_table * FILL_BYTES)
+	_aux = _zeroed_storage_buffer(_table * 16)
+	_stats = _zeroed_storage_buffer(_table * LSTRIDE * 4)
+	_hough = _zeroed_storage_buffer(HOUGH_T * HOUGH_R * 8)
 	_reset_state()
 
 

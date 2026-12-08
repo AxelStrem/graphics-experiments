@@ -414,11 +414,11 @@ func _allocate(size: Vector2i, fit: Vector2i) -> void:
 		fills.encode_float(k * FILL_BYTES + 12, -1.0)
 	_sites = _rd.storage_buffer_create(sites.size(), sites)
 	_fills = _rd.storage_buffer_create(fills.size(), fills)
-	_stats = _rd.storage_buffer_create(_nmax * STATS_STRIDE * 4)
-	_samples = _rd.storage_buffer_create(fit.x * fit.y * 16)
-	_ids = _rd.storage_buffer_create(fit.x * fit.y * 16)
-	_buckets = _rd.storage_buffer_create(_bucket_bytes())
-	_dummy = _rd.storage_buffer_create(16)
+	_stats = _zeroed_storage_buffer(_nmax * STATS_STRIDE * 4)
+	_samples = _zeroed_storage_buffer(fit.x * fit.y * 16)
+	_ids = _zeroed_storage_buffer(fit.x * fit.y * 16)
+	_buckets = _zeroed_storage_buffer(_bucket_bytes())
+	_dummy = _zeroed_storage_buffer(16)
 
 
 func _allocate_jfa(size: Vector2i) -> void:
@@ -426,8 +426,8 @@ func _allocate_jfa(size: Vector2i) -> void:
 		if rid.is_valid():
 			_rd.free_rid(rid)
 	_jfa_size = size
-	_jfa_a = _rd.storage_buffer_create(size.x * size.y * 4)
-	_jfa_b = _rd.storage_buffer_create(size.x * size.y * 4)
+	_jfa_a = _zeroed_storage_buffer(size.x * size.y * 4)
+	_jfa_b = _zeroed_storage_buffer(size.x * size.y * 4)
 	_jfa_final = _jfa_a
 
 

@@ -186,6 +186,9 @@ func _capture_stills(root: Node, scene_name: String, out_dir: String) -> void:
 		for i in _settle:
 			await RenderingServer.frame_post_draw
 		var image := _viewport.get_texture().get_image()
+		if not _has_pixels(image):
+			_fail("%s/%s: no image to save (rendering device lost?)" % [scene_name, cam.name])
+			continue
 		var file := out_dir.path_join(String(cam.name) + ".png")
 		var err := image.save_png(file)
 		if err != OK:
@@ -253,7 +256,11 @@ func _record_video(root: Node, scene_name: String, out_dir: String) -> void:
 		place.call(float(i) / (frames - 1))
 		await RenderingServer.frame_post_draw
 		var file := tmp.path_join("frame_%05d.png" % i)
-		var err := _viewport.get_texture().get_image().save_png(file)
+		var image := _viewport.get_texture().get_image()
+		if not _has_pixels(image):
+			_fail("%s: no image for frame %d (rendering device lost?)" % [scene_name, i])
+			return
+		var err := image.save_png(file)
 		if err != OK:
 			_fail("cannot write %s (error %d)" % [file, err])
 			return
@@ -413,6 +420,13 @@ func _collect(into: Dictionary, mat: Material) -> void:
 		if mat is ShaderMaterial and (mat as ShaderMaterial).shader:
 			into[mat] = true
 		mat = mat.next_pass
+
+
+## Reading the viewport back gives null when the GPU readback fails - after the rendering
+## device was lost, every one does - and save_png on it would end the scene's coroutine with
+## a script error the error count never sees.
+func _has_pixels(image: Image) -> bool:
+	return image != null and not image.is_empty()
 
 
 func _fail(message: String) -> void:

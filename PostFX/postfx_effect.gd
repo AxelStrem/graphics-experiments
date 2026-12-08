@@ -206,3 +206,13 @@ func _uniform(type: int, binding: int, ids: Array) -> RDUniform:
 	for id in ids:
 		u.add_id(id)
 	return u
+
+
+## A storage buffer of `bytes` bytes, cleared to zero. RenderingDevice leaves a buffer made
+## without data uninitialised, holding whatever a freed buffer left in that memory - such as
+## the last scene's effect's - and a pass that reads one before writing it (a search over
+## garbage bucket bounds) can hang the GPU until the driver removes the device.
+func _zeroed_storage_buffer(bytes: int) -> RID:
+	var rid := _rd.storage_buffer_create(bytes)
+	_rd.buffer_clear(rid, 0, bytes)
+	return rid
