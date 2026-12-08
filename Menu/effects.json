@@ -93,7 +93,18 @@
 		{
 			"title": "Neural impostors",
 			"description": "Each mesh drawn as one camera-facing quad whose shader runs a small network trained on that mesh.",
-			"folder": "res://Scenes/Experiments/NeuralImpostor"
+			"children": [
+				{
+					"title": "64-wide nets",
+					"description": "The impostors as trained by default: 3 hidden layers of 64.",
+					"folder": "res://Scenes/Experiments/NeuralImpostor"
+				},
+				{
+					"title": "32-wide nets",
+					"description": "The same meshes with 3 hidden layers of 32: about a third of the work a pixel, and more smeared.",
+					"folder": "res://Scenes/Experiments/NeuralImpostorW32"
+				}
+			]
 		},
 		{
 			"title": "Neural splats",

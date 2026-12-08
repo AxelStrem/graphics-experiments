@@ -2,8 +2,12 @@ extends SceneTree
 ## Looks at the neural impostors in PropShowcase's light and times them.
 ##
 ## Run windowed (a --headless run renders nothing):
-##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit [--prop <name>] [--out <dir>] [--no-occupancy]
-##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench [--out <dir>]
+##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit [--prop <name>] [--out <dir>] [--no-occupancy] [--weights <root>]
+##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench [--out <dir>] [--weights <root>]
+##
+## --weights takes the impostors' networks from another weights root than
+## NeuralImpostor.WEIGHTS_ROOT, for example res://Experiments/NeuralImpostor/weights_w32
+## for the 32-wide nets. Give such a run its own --out, as both modes write fixed names.
 ##
 ## orbit: PropShowcase's ground, sky and sun, one prop (default EA04_Prop_Barrel_01a) with
 ## its impostor beside it (the real mesh on the left) and a shadowed point light, seen
@@ -29,6 +33,7 @@ var _prop := "EA04_Prop_Barrel_01a"
 var _out := "res://Screenshots/neural_impostor"
 var _errors := 0
 var _occupancy := true
+var _weights_root := NeuralImpostorScript.WEIGHTS_ROOT
 
 
 func _initialize() -> void:
@@ -43,6 +48,8 @@ func _initialize() -> void:
 				_out = value; i += 1
 			"--no-occupancy":
 				_occupancy = false
+			"--weights":
+				_weights_root = value.trim_suffix("/"); i += 1
 			_:
 				_mode = args[i]
 		i += 1
@@ -81,7 +88,7 @@ func _add_impostors(under: Node, parent: Node, offset: Vector3, hide_source: boo
 		var mi := node as MeshInstance3D
 		if mi is NeuralImpostorScript:
 			continue
-		var dir := NeuralImpostorScript.weights_dir_for(mi.mesh)
+		var dir := NeuralImpostorScript.weights_dir_for(mi.mesh, _weights_root)
 		if dir == "":
 			push_warning("impostor_test: no weights for %s" % mi.name)
 			continue
@@ -226,7 +233,7 @@ func _set_shadows(imps: Array, on: bool) -> void:
 func _bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	var result := {"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string, "size": "%dx%d" % [FULL.x, FULL.y]}
+	var result := {"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string, "size": "%dx%d" % [FULL.x, FULL.y], "weights": _weights_root}
 
 	# (a) One impostor filling the screen, under PropShowcase's sun.
 	var vp := _viewport(FULL)

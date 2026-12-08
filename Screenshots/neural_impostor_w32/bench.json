@@ -1,0 +1,28 @@
+{
+  "captured": "2026-12-08T02:55:42Z",
+  "godot": "4.8-dev (custom_build)",
+  "adapter": "NVIDIA GeForce RTX 3090",
+  "adapter_vendor": "NVIDIA",
+  "api": "12_0",
+  "driver": "d3d12",
+  "size": [
+    1920,
+    1080
+  ],
+  "scenes": {
+    "PropShowcase": {
+      "seconds": 24.0,
+      "frames": 2362,
+      "avg_fps": 98.3979751746965,
+      "avg_ms": 10.1628107511826,
+      "p50_ms": 9.84700012207031,
+      "p95_ms": 13.2220001220703,
+      "p99_ms": 14.5319995880127,
+      "max_ms": 15.7349996566772,
+      "low_1pct_fps": 67.0153403280583,
+      "avg_gpu_ms": 9.69942971269121,
+      "avg_draw_calls": 14,
+      "avg_primitives": 28
+    }
+  }
+}

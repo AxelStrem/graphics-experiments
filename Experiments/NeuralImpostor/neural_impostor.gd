@@ -9,11 +9,22 @@ extends MeshInstance3D
 ## The folder holds net.json and either weights.res (an ImageTexture,
 ## tools/import_weights.gd writes it) or weights.bin (train.py's float texels), from which
 ## the texture is built at load. Every impostor of one folder shares one material.
+##
+## The shader is chosen by net.json's width: 64-wide nets (train.py's default, weights/)
+## and 32-wide ones (train.py --width 32, weights_w32/) each have their own, which differ
+## only in the network evaluation they include.
 
-const SHADER_PATH := "res://Experiments/NeuralImpostor/neural_impostor.gdshader"
-## The network evaluation the shader includes; its NET_ARCH line names the architecture.
-const NET_EVAL_PATH := "res://Experiments/NeuralImpostor/net_eval.gdshaderinc"
+## Shader and the network evaluation it includes, by net width. Each net_eval's NET_ARCH
+## line names the architecture it was generated for.
+const SHADERS := {
+	64: ["res://Experiments/NeuralImpostor/neural_impostor.gdshader",
+		"res://Experiments/NeuralImpostor/net_eval.gdshaderinc"],
+	32: ["res://Experiments/NeuralImpostor/neural_impostor_w32.gdshader",
+		"res://Experiments/NeuralImpostor/net_eval_w32.gdshaderinc"],
+}
 const WEIGHTS_ROOT := "res://Experiments/NeuralImpostor/weights"
+## The 32-wide nets of the same meshes, to compare against WEIGHTS_ROOT's.
+const WEIGHTS_ROOT_W32 := "res://Experiments/NeuralImpostor/weights_w32"
 const TEX_WIDTH := 256
 
 ## The mesh's weights folder.
@@ -33,6 +44,7 @@ const TEX_WIDTH := 256
 # Materials by "<folder>|<unshaded>", shared by every impostor of one mesh.
 static var _materials := {}
 static var _quad: QuadMesh
+# Shaders by "<width>|<unshaded>", architectures by net_eval path.
 static var _shaders := {}
 static var _arch := {}
 
@@ -58,7 +70,7 @@ func rebuild() -> bool:
 		if tex == null:
 			return false
 		mat = ShaderMaterial.new()
-		mat.shader = _shader(unshaded)
+		mat.shader = _shader(int(net.width), unshaded)
 		mat.set_shader_parameter("weights", tex)
 		mat.set_shader_parameter("center", _vec3(net.center))
 		mat.set_shader_parameter("radius", float(net.radius))
@@ -81,8 +93,8 @@ func rebuild() -> bool:
 	return true
 
 
-## net.json of a weights folder, checked against the architecture the shader evaluates;
-## empty if it is missing or differs.
+## net.json of a weights folder, checked against the architecture of the shader its width
+## selects; empty if it is missing, has a width no shader evaluates, or differs.
 static func load_net(dir: String) -> Dictionary:
 	var path := dir.path_join("net.json")
 	var text := FileAccess.get_file_as_string(path)
@@ -93,7 +105,11 @@ static func load_net(dir: String) -> Dictionary:
 	if not data is Dictionary:
 		push_error("NeuralImpostor: %s does not parse" % path)
 		return {}
-	var arch := shader_arch()
+	var width := int(data.get("width", 0))
+	if not SHADERS.has(width):
+		push_error("NeuralImpostor: %s has width %s, and only widths %s have a shader" % [path, data.get("width"), SHADERS.keys()])
+		return {}
+	var arch := shader_arch(width)
 	for k in ["width", "layers", "freqs", "dir_freqs", "activation", "input_size"]:
 		# JSON numbers come back as floats; the NET_ARCH line's values are strings.
 		if str(data.get(k)).trim_suffix(".0") != arch.get(k, ""):
@@ -112,17 +128,20 @@ static func load_net(dir: String) -> Dictionary:
 	return data
 
 
-## The architecture net_eval.gdshaderinc was generated for, from its NET_ARCH line:
+## The architecture the net_eval of a width was generated for, from its NET_ARCH line:
 ## width, layers, freqs, dir_freqs, activation, input_size, as strings.
-static func shader_arch() -> Dictionary:
-	if _arch.is_empty():
-		for line in FileAccess.get_file_as_string(NET_EVAL_PATH).split("\n"):
+static func shader_arch(width := 64) -> Dictionary:
+	var path: String = SHADERS[width][1]
+	if not _arch.has(path):
+		var arch := {}
+		for line in FileAccess.get_file_as_string(path).split("\n"):
 			if line.begins_with("// NET_ARCH "):
 				for pair in line.trim_prefix("// NET_ARCH ").split(" ", false):
 					var kv := pair.split("=")
 					if kv.size() == 2:
-						_arch[kv[0]] = kv[1]
-	return _arch
+						arch[kv[0]] = kv[1]
+		_arch[path] = arch
+	return _arch[path]
 
 
 ## The weights texture of a folder: weights.res if it is there, else built from weights.bin.
@@ -180,16 +199,17 @@ static func weights_dir_for(m: Mesh, root := WEIGHTS_ROOT) -> String:
 	return dir if FileAccess.file_exists(dir.path_join("net.json")) else ""
 
 
-static func _shader(plain: bool) -> Shader:
-	if not _shaders.has(plain):
-		var base := load(SHADER_PATH) as Shader
+static func _shader(width: int, plain: bool) -> Shader:
+	var key := "%d|%s" % [width, plain]
+	if not _shaders.has(key):
+		var base := load(SHADERS[width][0]) as Shader
 		if plain:
 			var s := Shader.new()
 			s.code = base.code.replace("render_mode ", "render_mode unshaded, ")
-			_shaders[plain] = s
+			_shaders[key] = s
 		else:
-			_shaders[plain] = base
-	return _shaders[plain]
+			_shaders[key] = base
+	return _shaders[key]
 
 
 # [w_offset, b_offset] of each layer in texels, as train.py packs them.

@@ -188,7 +188,7 @@ the capture runs the new one.
 | Tetromino mosaic, fixed colours | `Experiments/Tetromino/fixed/tetromino_fixed_effect.gd` | `Scenes/Experiments/TetrominoFixed/` | `Screenshots/tetromino_fixed/` (and `_flat`, `_grey`, `_scenefill`, `_hue`, `_changes`, `_fillers`) |
 | Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
 | Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
-| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
+| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/` |
 
 ### Tetromino mosaic
 
@@ -1081,8 +1081,13 @@ godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- ben
   `Screenshots/neural_impostor/`.
 
 The network is evaluated by straight-line code in `net_eval.gdshaderinc`, which
-`tools/gen_net_shader.py` generates for one architecture (64 wide, 3 hidden layers). To
-use another architecture, generate the code again and retrain every mesh with it.
+`tools/gen_net_shader.py` generates for one architecture (64 wide, 3 hidden layers). The
+rest of the shader is `neural_impostor_body.gdshaderinc`, shared by every architecture.
+`neural_impostor_w32.gdshader` is the same shader for 32-wide nets, with
+`net_eval_w32.gdshaderinc`. `NeuralImpostor` picks the shader by `net.json`'s width, from
+its `SHADERS` table. To add another architecture, generate its net_eval
+(`gen_net_shader.py --width N --out ...`), add a three-line shader that includes it and the
+body, and add both to `SHADERS`.
 
 The impostors are expensive. Each one runs the network (about 12k multiply-adds) for every
 pixel inside its bounding sphere, and so do the depth prepass, each overlapping sphere and
@@ -1093,6 +1098,33 @@ meshes. The occupancy test brings that down to 15-49 ms, and 7.5 ms for one impo
 full screen (`shader_bench.json`; `bench` also times each case with the test off). It
 skips only the empty rays, so a prop that covers the screen still pays for the network on
 every pixel it covers.
+
+### 32-wide nets
+
+`Experiments/NeuralImpostor/weights_w32/` holds the same 13 meshes trained with 3 hidden
+layers of 32 instead of 64: about a third of the multiply-adds a pixel. Each folder's
+`occupancy.png` is a copy of the 64-wide one, because it depends on the mesh, not on the
+net. The 32-wide copy of PropShowcase is `Scenes/Experiments/NeuralImpostorW32/`, and its
+captures are in `Screenshots/neural_impostor_w32/`.
+`PropShowcase_64_vs_32.png` there shows each shot with 64-wide nets beside 32-wide ones.
+
+```
+python Experiments/NeuralImpostor/train/train.py Experiments/NeuralImpostor/data --width 32 --out Experiments/NeuralImpostor/weights_w32
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/import_weights.gd -- res://Experiments/NeuralImpostor/weights_w32
+godot --path . -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- --root res://Experiments/NeuralImpostor/weights_w32
+godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench --weights res://Experiments/NeuralImpostor/weights_w32 --out res://Screenshots/neural_impostor_w32
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- --only PropShowcase --weights res://Experiments/NeuralImpostor/weights_w32 --out res://Scenes/Experiments/NeuralImpostorW32 --force
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostorW32 --out res://Screenshots/neural_impostor_w32 --bench
+```
+
+They are 2.5-3.5 times as fast. In the same session, with both widths benched back to
+back on a loaded desktop, the 13 impostors took 8.6 / 12.8 / 23.3 / 23.5 ms on shots A-D,
+against 19.7 / 32.3 / 67.9 / 68.7 ms 64-wide. The BenchPath took 9.7 ms GPU against
+33.5 ms. The 64-wide rerun is in `Screenshots/neural_impostor_w32/rerun_64/`. On average
+they lose 0.046 IoU, 1.2 dB of albedo and 3 degrees of normal. From afar the two look
+alike. Up close, the 32-wide nets round shapes off and merge detail: the bus becomes an
+egg with one blue smear for its windows, the washing station's thin arch shrinks to a
+horn, and its stripes turn into a green wash.
 
 The fourth step stands the impostors in for the meshes of a copy of a scene, and captures
 it like the baseline:

@@ -2,7 +2,7 @@ extends SceneTree
 ## Copies baseline scenes and stands a NeuralImpostor in for every mesh that has trained
 ## weights.
 ##
-##   godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- [--only A,B] [--out <root>] [--report] [--force]
+##   godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- [--only A,B] [--out <root>] [--weights <root>] [--report] [--force]
 ##
 ## Every scene of Scenes/Baseline (or those named by --only) is copied with
 ## Tools/copy_scene.gd into <root>/<Name>/ (default res://Scenes/Experiments/NeuralImpostor).
@@ -15,7 +15,9 @@ extends SceneTree
 ##
 ## A scene in which no mesh has weights is not copied. --report only lists, for every
 ## scene, which meshes have weights and which do not, and writes nothing. --force
-## replaces copies that exist.
+## replaces copies that exist. --weights takes the networks from another weights root than
+## NeuralImpostor.WEIGHTS_ROOT: the 32-wide nets go to their own copies,
+##   -- --only PropShowcase --weights res://Experiments/NeuralImpostor/weights_w32 --out res://Scenes/Experiments/NeuralImpostorW32
 ##
 ## The copies then capture like the baseline:
 ##   godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostor --out res://Screenshots/neural_impostor --bench
@@ -24,6 +26,8 @@ const CopyScene := preload("res://Tools/copy_scene.gd")
 const NeuralImpostorScript := preload("res://Experiments/NeuralImpostor/neural_impostor.gd")
 const BASELINE := "res://Scenes/Baseline"
 const DEFAULT_OUT := "res://Scenes/Experiments/NeuralImpostor"
+
+var _weights_root := NeuralImpostorScript.WEIGHTS_ROOT
 
 
 func _init() -> void:
@@ -39,12 +43,14 @@ func _init() -> void:
 				only = args[i + 1].split(",", false); i += 1
 			"--out":
 				out = args[i + 1].trim_suffix("/"); i += 1
+			"--weights":
+				_weights_root = args[i + 1].trim_suffix("/"); i += 1
 			"--report":
 				report = true
 			"--force":
 				force = true
 			_:
-				printerr("usage: godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- [--only A,B] [--out <root>] [--report] [--force]")
+				printerr("usage: godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- [--only A,B] [--out <root>] [--weights <root>] [--report] [--force]")
 				quit(2)
 				return
 		i += 1
@@ -65,7 +71,7 @@ func _split(root: Node) -> Array:
 		if node is NeuralImpostorScript:
 			continue
 		var mi := node as MeshInstance3D
-		if NeuralImpostorScript.weights_dir_for(mi.mesh) != "":
+		if NeuralImpostorScript.weights_dir_for(mi.mesh, _weights_root) != "":
 			with_w.append(mi)
 		else:
 			without.append(mi)
@@ -123,7 +129,7 @@ func _apply(scene_name: String, out_root: String, report: bool, force: bool) -> 
 		var mi := node as MeshInstance3D
 		var imp: MeshInstance3D = NeuralImpostorScript.new()
 		imp.name = String(mi.name) + "_Impostor"
-		imp.weights_dir = NeuralImpostorScript.weights_dir_for(mi.mesh)
+		imp.weights_dir = NeuralImpostorScript.weights_dir_for(mi.mesh, _weights_root)
 		# A sibling with the mesh's own local transform stands where the mesh does. The
 		# scene is not in a tree here, so the impostor builds its quad when it is loaded.
 		imp.transform = mi.transform

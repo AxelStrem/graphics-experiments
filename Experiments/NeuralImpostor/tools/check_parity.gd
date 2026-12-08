@@ -131,8 +131,17 @@ func _compare(ref: Image, got: Image) -> Dictionary:
 	var total := 0.0
 	var covered := 0
 	var mismatch := 0
-	for y in ref.get_height():
-		for x in ref.get_width():
+	var w := ref.get_width()
+	var h := ref.get_height()
+	for y in h:
+		for x in w:
+			# train.py renders the whole square, but the shader discards every ray outside
+			# the bounding sphere, the disc inscribed in it here; a net may predict a floater
+			# in the corners (the 32-wide trunk does), which no impostor ever draws.
+			var u := 2.0 * (x + 0.5) / w - 1.0
+			var v := 2.0 * (y + 0.5) / h - 1.0
+			if u * u + v * v >= 1.0:
+				continue
 			var a := ref.get_pixel(x, y)
 			var b := got.get_pixel(x, y)
 			var ca := a.a > 0.5
