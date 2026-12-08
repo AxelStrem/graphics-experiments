@@ -1,45 +1,45 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://ds0h6mhk8ef00"]
 
 [ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_1g86g"]
 [ext_resource type="PackedScene" path="res://Prefabs/Prop/Barrel/EA04_Prop_Barrel_01a.tscn" id="2_a38tx"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_Barrel_01a.glb::ArrayMesh_1lkag" id="3_14t1b"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_Barrel_01a_EA04_Prop_Barrel_01a/occupancy.res" id="3_14t1b"]
 [ext_resource type="PackedScene" path="res://Prefabs/Animal/Bird/EA04_Animal_Bird_01a.tscn" id="3_m2k45"]
 [ext_resource type="PackedScene" path="res://Prefabs/Prop/Skull/EA04_Prop_Skull_01a.tscn" id="4_701sj"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_Barrel_01a.glb::ConcavePolygonShape3D_sjenu" id="4_oor11"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_Barrel_01a_EA04_Prop_Barrel_01a/weights.res" id="4_oor11"]
 [ext_resource type="PackedScene" path="res://Prefabs/Prop/Fireplace/EA04_Prop_Fireplace_01a.tscn" id="5_fk8wk"]
-[ext_resource type="Script" path="res://Experiments/NeuralImpostor/neural_impostor.gd" id="5_vetrr"]
+[ext_resource type="Script" uid="uid://dfhx3brsdosod" path="res://Experiments/NeuralImpostor/neural_impostor.gd" id="5_vetrr"]
 [ext_resource type="PackedScene" path="res://Prefabs/Prop/cauldron/EA04_Prop_cauldron_01a.tscn" id="6_reno3"]
 [ext_resource type="PackedScene" path="res://Prefabs/Env/Plants/EA04_Env_Plants_Cactus_01c.tscn" id="7_amomw"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Animal_Bird_01a.glb::ArrayMesh_ox2mv" id="7_bmyje"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Animal_Bird_01a.glb::ConcavePolygonShape3D_njv1v" id="8_ftpyu"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Animal_Bird_01a_EA04_Animal_Bird_01a/occupancy.res" id="7_vetrr"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Animal_Bird_01a_EA04_Animal_Bird_01a/weights.res" id="8_bmyje"]
 [ext_resource type="PackedScene" path="res://Prefabs/Env/Rocks/EA04_Env_Rocks_Gray_01b.tscn" id="8_icy8t"]
 [ext_resource type="PackedScene" path="res://Prefabs/Env/Trunk/EA04_Env_Trunk_and_Stone.tscn" id="9_f1u8e"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_Skull_01a.glb::ArrayMesh_0cr7t" id="10_agkuk"]
 [ext_resource type="PackedScene" path="res://Prefabs/Wehicule/Raft/EA04_Wehicule_Raft_01a.tscn" id="10_eua4g"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_Skull_01a_EA04_Prop_Skull_01a/occupancy.res" id="10_ftpyu"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_Skull_01a_EA04_Prop_Skull_01a/weights.res" id="11_agkuk"]
 [ext_resource type="PackedScene" path="res://Prefabs/Wehicule/bus/Cucumber_bus_01a.tscn" id="11_tixnf"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_Skull_01a.glb::ConcavePolygonShape3D_n2082" id="11_v62un"]
 [ext_resource type="PackedScene" path="res://Prefabs/Prop/Flag/EA04_Prop_washing_Comp.tscn" id="12_rjnfm"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_Fireplace_01a.glb::ArrayMesh_xf7hg" id="13_avsov"]
 [ext_resource type="PackedScene" path="res://Prefabs/Bld/EA04_Bld_Tower_Main_01a.tscn" id="13_hk2l0"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_Fireplace_01a.glb::ConcavePolygonShape3D_i02hf" id="14_6fotm"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_cauldron_01a.glb::ArrayMesh_dkk5n" id="16_5oikx"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_cauldron_01a.glb::ConcavePolygonShape3D_gl30g" id="17_sum7r"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Plants_Cactus_01c.glb::ArrayMesh_4m8qv" id="19_5q0ra"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Plants_Cactus_01c.glb::ConcavePolygonShape3D_b52dl" id="20_bqcaf"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Rocks_Gray_01b.glb::ArrayMesh_ro1rs" id="22_77o2c"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Rocks_Gray_01b.glb::ConcavePolygonShape3D_afg08" id="23_c6l5d"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Tree_Trunk_01b.glb::ArrayMesh_5w2ts" id="25_xl6a0"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Tree_Trunk_01b.glb::ConcavePolygonShape3D_2i3i7" id="26_umvgh"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Env_Stone_Gray_01a.glb::ArrayMesh_vgi7l" id="27_0g18r"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Env_Stone_Gray_01a.glb::ConcavePolygonShape3D_ql76h" id="28_bvdke"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Wehicule_Raft_01a.glb::ArrayMesh_m7ey1" id="30_flqhn"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Wehicule_Raft_01a.glb::ConcavePolygonShape3D_sncqw" id="31_emr54"]
-[ext_resource type="ArrayMesh" path="res://Meshes/Cucumber_bus_01a.glb::ArrayMesh_8o4xy" id="33_l0ck3"]
-[ext_resource type="Shape3D" path="res://Meshes/Cucumber_bus_01a.glb::ConcavePolygonShape3D_tkmak" id="34_y58c2"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Prop_washing_Comp.glb::ArrayMesh_a1cg0" id="36_2kq43"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Prop_washing_Comp.glb::ConcavePolygonShape3D_fltt4" id="37_fvomw"]
-[ext_resource type="ArrayMesh" path="res://Meshes/EA04_Bld_Tower_Main_01a.glb::ArrayMesh_1j46a" id="39_q5v82"]
-[ext_resource type="Shape3D" path="res://Meshes/EA04_Bld_Tower_Main_01a.glb::ConcavePolygonShape3D_6ig2i" id="40_2oh7t"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_Fireplace_01a_EA04_Prop_Fireplace_01a/occupancy.res" id="13_v62un"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_Fireplace_01a_EA04_Prop_Fireplace_01a/weights.res" id="14_avsov"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_cauldron_01a_EA04_Prop_cauldron_01a/occupancy.res" id="16_6fotm"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_cauldron_01a_EA04_Prop_cauldron_01a/weights.res" id="17_5oikx"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Plants_Cactus_01c_EA04_Env_Plants_Cactus_01c/occupancy.res" id="19_sum7r"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Plants_Cactus_01c_EA04_Env_Plants_Cactus_01c/weights.res" id="20_5q0ra"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Rocks_Gray_01b_EA04_Env_Rocks_Gray_01b/occupancy.res" id="22_bqcaf"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Rocks_Gray_01b_EA04_Env_Rocks_Gray_01b/weights.res" id="23_77o2c"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Tree_Trunk_01b_EA04_Env_Tree_Trunk_01b/occupancy.res" id="25_c6l5d"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Tree_Trunk_01b_EA04_Env_Tree_Trunk_01b/weights.res" id="26_xl6a0"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Stone_Gray_01a_EA04_Env_Stone_Gray_01a/occupancy.res" id="27_umvgh"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Env_Stone_Gray_01a_EA04_Env_Stone_Gray_01a/weights.res" id="28_0g18r"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Wehicule_Raft_01a_EA04_Wehicule_Raft_01a/occupancy.res" id="30_bvdke"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Wehicule_Raft_01a_EA04_Wehicule_Raft_01a/weights.res" id="31_flqhn"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/Cucumber_bus_01a_Cucumber_bus_01a_001/occupancy.res" id="33_emr54"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/Cucumber_bus_01a_Cucumber_bus_01a_001/weights.res" id="34_l0ck3"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_washing_Comp_EA04_Prop_washing_Comp/occupancy.res" id="36_y58c2"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Prop_washing_Comp_EA04_Prop_washing_Comp/weights.res" id="37_2kq43"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Bld_Tower_Main_01a_EA04_Bld_Tower_Main_01a/occupancy.res" id="39_fvomw"]
+[ext_resource type="Texture2D" path="res://Experiments/NeuralImpostor/weights/EA04_Bld_Tower_Main_01a_EA04_Bld_Tower_Main_01a/weights.res" id="40_q5v82"]
 
 [sub_resource type="Sky" id="Sky_w7bhd"]
 sky_material = ExtResource("1_1g86g")
@@ -68,6 +68,243 @@ roughness = 0.9
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_p1mep"]
 size = Vector2(2000, 2000)
+
+[sub_resource type="Shader" id="Shader_2oh7t"]
+code = "// Neural impostor: draws a mesh as one camera-facing quad whose fragments evaluate the
+// mesh's small MLP (trained by train/train.py) on their own ray, and hand Godot the
+// albedo, normal and depth it predicts, so Forward+ lights and shadows it like a mesh.
+//
+// The network sees a ray (d, p) in the object frame: the mesh's local space, centred on
+// `center` and divided by `radius`. d is the unit direction from the object towards the
+// eye, p the ray's point closest to the centre. Rays that miss the bounding sphere are
+// discarded before the network runs, and so are rays the mesh's occupancy texture
+// (tools/build_occupancy.py) says cannot hit it. In the shadow pass the light is the camera, so the
+// same code casts the impostor's shadow from the light's rays.
+//
+// The network itself is net_eval.gdshaderinc, which tools/gen_net_shader.py writes for
+// one architecture (train.py's default: 56 inputs, 3 hidden ReLU layers of 64, 8 outputs)
+// with every loop unrolled and every weight read from the `weights` texture (train.py's
+// float RGBA texels) at a constant texel. The rest of the shader is
+// neural_impostor_body.gdshaderinc. neural_impostor_w32.gdshader is the same for 32-wide
+// nets; NeuralImpostor (neural_impostor.gd) picks one by net.json's width and refuses a
+// net.json of another architecture or layout.
+shader_type spatial;
+render_mode depth_behind, depth_prepass_disabled, skip_vertex_transform, cull_disabled;
+
+#include \"res://Experiments/NeuralImpostor/net_eval.gdshaderinc\"
+#include \"res://Experiments/NeuralImpostor/neural_impostor_body.gdshaderinc\"
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8v5m6"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("4_oor11")
+shader_parameter/center = Vector3(0.11034483, 0.5146193, -0.15688396)
+shader_parameter/radius = 0.973862693309784
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("3_14t1b")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="QuadMesh" id="QuadMesh_33ktj"]
+size = Vector2(2, 2)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nb4uv"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("8_bmyje")
+shader_parameter/center = Vector3(0.02268982, 0.26643777, -0.08455849)
+shader_parameter/radius = 0.353824033141136
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("7_vetrr")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dngvv"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("11_agkuk")
+shader_parameter/center = Vector3(-0.13139683, 0.23203011, -0.038758397)
+shader_parameter/radius = 0.777706882953644
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("10_ftpyu")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ma2x7"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("14_avsov")
+shader_parameter/center = Vector3(-0.012974143, -0.00804621, -0.07101828)
+shader_parameter/radius = 0.530628272294998
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("13_v62un")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_njv18"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("17_5oikx")
+shader_parameter/center = Vector3(0, -0.14302927, 0)
+shader_parameter/radius = 0.499541106820106
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("16_6fotm")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ce3ib"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("20_5q0ra")
+shader_parameter/center = Vector3(-0.06961775, 2.0690906, 0.08348203)
+shader_parameter/radius = 2.16490300655365
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("19_sum7r")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_4fpmg"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("23_77o2c")
+shader_parameter/center = Vector3(-0.03624344, 1.5903311, -0.73526204)
+shader_parameter/radius = 2.51491785049438
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("22_bqcaf")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ih3yq"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("26_xl6a0")
+shader_parameter/center = Vector3(0.015879303, 0.1390388, -0.08902705)
+shader_parameter/radius = 1.93732513189316
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("25_c6l5d")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ycpna"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("28_0g18r")
+shader_parameter/center = Vector3(-0.15265745, 0.6293774, -0.0359419)
+shader_parameter/radius = 1.14924121856689
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("27_umvgh")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rw3rb"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("31_flqhn")
+shader_parameter/center = Vector3(0.15677238, 1.185263, -0.25650644)
+shader_parameter/radius = 2.549038438797
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("30_bvdke")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_l1gop"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("34_l0ck3")
+shader_parameter/center = Vector3(0, 2.3620987, -2.1457672e-06)
+shader_parameter/radius = 3.76646246910095
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("33_emr54")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sdgl4"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("37_2kq43")
+shader_parameter/center = Vector3(0.3972749, 1.7757329, -0.23709351)
+shader_parameter/radius = 2.21610528945923
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("36_y58c2")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dsfof"]
+render_priority = 0
+shader = SubResource("Shader_2oh7t")
+shader_parameter/weights = ExtResource("40_q5v82")
+shader_parameter/center = Vector3(-5.722046e-06, 8.369138, -3.5762787e-06)
+shader_parameter/radius = 9.90748500823975
+shader_parameter/quad_margin = 1.02
+shader_parameter/roughness = 1.0
+shader_parameter/metallic = 0.0
+shader_parameter/specular = 0.5
+shader_parameter/shadow_depth_bias = 0.03
+shader_parameter/use_occupancy = true
+shader_parameter/occupancy = ExtResource("39_fvomw")
+shader_parameter/occ_dirs = 16
+shader_parameter/occ_disc = 32
 
 [sub_resource type="Curve3D" id="Curve3D_4w2yy"]
 _data = {
@@ -103,12 +340,11 @@ transform = Transform3D(0.9396926, 0, 0.34202012, 0, 1, 0, -0.34202012, 0, 0.939
 
 [node name="EA04_Prop_Barrel_01a" parent="Props/EA04_Prop_Barrel_01a" index="0" unique_id=1679082331]
 visible = false
-mesh = ExtResource("3_14t1b")
-
-[node name="CollisionShape3D" parent="Props/EA04_Prop_Barrel_01a/EA04_Prop_Barrel_01a/StaticBody3D" parent_id_path=PackedInt32Array(1637612375, 206261306) index="0" unique_id=1721806821]
-shape = ExtResource("4_oor11")
 
 [node name="EA04_Prop_Barrel_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Prop_Barrel_01a" unique_id=214167734]
+material_override = SubResource("ShaderMaterial_8v5m6")
+custom_aabb = AABB(-0.8635179, -0.45924342, -1.1307466, 1.9477254, 1.9477254, 1.9477254)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Prop_Barrel_01a_EA04_Prop_Barrel_01a"
 
@@ -117,12 +353,11 @@ transform = Transform3D(0.74999994, 0, 1.2990382, 0, 1.5, 0, -1.2990382, 0, 0.74
 
 [node name="EA04_Animal_Bird_01a" parent="Props/EA04_Animal_Bird_01a" index="0" unique_id=1863990966]
 visible = false
-mesh = ExtResource("7_bmyje")
-
-[node name="CollisionShape3D" parent="Props/EA04_Animal_Bird_01a/EA04_Animal_Bird_01a/StaticBody3D" parent_id_path=PackedInt32Array(2043584003, 1069702900) index="0" unique_id=537936858]
-shape = ExtResource("8_ftpyu")
 
 [node name="EA04_Animal_Bird_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Animal_Bird_01a" unique_id=2146645828]
+material_override = SubResource("ShaderMaterial_nb4uv")
+custom_aabb = AABB(-0.3311342, -0.08738625, -0.4383825, 0.70764804, 0.70764804, 0.70764804)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Animal_Bird_01a_EA04_Animal_Bird_01a"
 
@@ -131,12 +366,11 @@ transform = Transform3D(0.8660254, 0, -0.5, 0, 1, 0, 0.5, 0, 0.8660254, -3.8, 0,
 
 [node name="EA04_Prop_Skull_01a" parent="Props/EA04_Prop_Skull_01a" index="0" unique_id=365002615]
 visible = false
-mesh = ExtResource("10_agkuk")
-
-[node name="CollisionShape3D" parent="Props/EA04_Prop_Skull_01a/EA04_Prop_Skull_01a/StaticBody3D" parent_id_path=PackedInt32Array(1960503946, 661925368) index="0" unique_id=629916149]
-shape = ExtResource("11_v62un")
 
 [node name="EA04_Prop_Skull_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Prop_Skull_01a" unique_id=812733993]
+material_override = SubResource("ShaderMaterial_dngvv")
+custom_aabb = AABB(-0.9091037, -0.54567677, -0.81646526, 1.5554137, 1.5554137, 1.5554137)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Prop_Skull_01a_EA04_Prop_Skull_01a"
 
@@ -145,12 +379,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.21, 0.5)
 
 [node name="EA04_Prop_Fireplace_01a" parent="Props/EA04_Prop_Fireplace_01a" index="0" unique_id=2093577866]
 visible = false
-mesh = ExtResource("13_avsov")
-
-[node name="CollisionShape3D" parent="Props/EA04_Prop_Fireplace_01a/EA04_Prop_Fireplace_01a/StaticBody3D" parent_id_path=PackedInt32Array(1496146997, 642869067) index="0" unique_id=966273443]
-shape = ExtResource("14_6fotm")
 
 [node name="EA04_Prop_Fireplace_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Prop_Fireplace_01a" unique_id=1847836528]
+material_override = SubResource("ShaderMaterial_ma2x7")
+custom_aabb = AABB(-0.5436024, -0.5386745, -0.60164654, 1.0612565, 1.0612565, 1.0612565)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Prop_Fireplace_01a_EA04_Prop_Fireplace_01a"
 
@@ -159,12 +392,11 @@ transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.965
 
 [node name="EA04_Prop_cauldron_01a" parent="Props/EA04_Prop_cauldron_01a" index="0" unique_id=1279168715]
 visible = false
-mesh = ExtResource("16_5oikx")
-
-[node name="CollisionShape3D" parent="Props/EA04_Prop_cauldron_01a/EA04_Prop_cauldron_01a/StaticBody3D" parent_id_path=PackedInt32Array(128513772, 779226117) index="0" unique_id=781498747]
-shape = ExtResource("17_sum7r")
 
 [node name="EA04_Prop_cauldron_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Prop_cauldron_01a" unique_id=1702641716]
+material_override = SubResource("ShaderMaterial_njv18")
+custom_aabb = AABB(-0.4995411, -0.6425704, -0.4995411, 0.9990822, 0.9990822, 0.9990822)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Prop_cauldron_01a_EA04_Prop_cauldron_01a"
 
@@ -173,12 +405,12 @@ transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.7660
 
 [node name="EA04_Env_Plants_Cactus_01c" parent="Props/EA04_Env_Plants_Cactus_01c" index="0" unique_id=1347542096]
 visible = false
-mesh = ExtResource("19_5q0ra")
-
-[node name="CollisionShape3D" parent="Props/EA04_Env_Plants_Cactus_01c/EA04_Env_Plants_Cactus_01c/StaticBody3D" parent_id_path=PackedInt32Array(132259768, 61273026) index="0" unique_id=1573647465]
-shape = ExtResource("20_bqcaf")
 
 [node name="EA04_Env_Plants_Cactus_01c_Impostor" type="MeshInstance3D" parent="Props/EA04_Env_Plants_Cactus_01c" unique_id=330316930]
+transform = Transform3D(1.0000001, 0, 2.9802322e-08, 0, 1, 0, -2.9802322e-08, 0, 1.0000001, 2.2237368, 0, 1.8659363)
+material_override = SubResource("ShaderMaterial_ce3ib")
+custom_aabb = AABB(-2.2345207, -0.09581232, -2.081421, 4.329806, 4.329806, 4.329806)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Env_Plants_Cactus_01c_EA04_Env_Plants_Cactus_01c"
 
@@ -187,12 +419,11 @@ transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.984
 
 [node name="EA04_Env_Rocks_Gray_01b" parent="Props/EA04_Env_Rocks_Gray_01b" index="0" unique_id=2097303091]
 visible = false
-mesh = ExtResource("22_77o2c")
-
-[node name="CollisionShape3D" parent="Props/EA04_Env_Rocks_Gray_01b/EA04_Env_Rocks_Gray_01b/StaticBody3D" parent_id_path=PackedInt32Array(163178045, 1099943316) index="0" unique_id=1651960284]
-shape = ExtResource("23_c6l5d")
 
 [node name="EA04_Env_Rocks_Gray_01b_Impostor" type="MeshInstance3D" parent="Props/EA04_Env_Rocks_Gray_01b" unique_id=1793318741]
+material_override = SubResource("ShaderMaterial_4fpmg")
+custom_aabb = AABB(-2.5511613, -0.9245868, -3.2501798, 5.0298357, 5.0298357, 5.0298357)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Env_Rocks_Gray_01b_EA04_Env_Rocks_Gray_01b"
 
@@ -201,26 +432,21 @@ transform = Transform3D(0.49999997, 0, -0.86602545, 0, 1, 0, 0.86602545, 0, 0.49
 
 [node name="EA04_Env_Tree_Trunk_01b" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Tree_Trunk_01b" index="0" unique_id=328587570]
 visible = false
-mesh = ExtResource("25_xl6a0")
-
-[node name="CollisionShape3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Tree_Trunk_01b/EA04_Env_Tree_Trunk_01b/StaticBody3D" index="0" unique_id=697257005]
-shape = ExtResource("26_umvgh")
 
 [node name="EA04_Env_Tree_Trunk_01b_Impostor" type="MeshInstance3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Tree_Trunk_01b" index="1" unique_id=1183389441]
+material_override = SubResource("ShaderMaterial_ih3yq")
+custom_aabb = AABB(-1.9214458, -1.7982863, -2.0263522, 3.8746502, 3.8746502, 3.8746502)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Env_Tree_Trunk_01b_EA04_Env_Tree_Trunk_01b"
 
-[node name="EA04_Env_Stone_Gray_01a" parent="Props/EA04_Env_Trunk_and_Stone" index="1"]
-transform = Transform3D(-0.729503, -0.0142236, 0.683823, -0.00312586, 0.999842, 0.0174609, -0.683964, 0.0106469, -0.729433, 0.0678749, -0.462004, -0.514927)
-
 [node name="EA04_Env_Stone_Gray_01a" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Stone_Gray_01a" index="0" unique_id=781686911]
 visible = false
-mesh = ExtResource("27_0g18r")
-
-[node name="CollisionShape3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Stone_Gray_01a/EA04_Env_Stone_Gray_01a/StaticBody3D" index="0" unique_id=1625328555]
-shape = ExtResource("28_bvdke")
 
 [node name="EA04_Env_Stone_Gray_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Env_Trunk_and_Stone/EA04_Env_Stone_Gray_01a" index="1" unique_id=372680501]
+material_override = SubResource("ShaderMaterial_ycpna")
+custom_aabb = AABB(-1.3018987, -0.5198638, -1.185183, 2.2984824, 2.2984824, 2.2984824)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Env_Stone_Gray_01a_EA04_Env_Stone_Gray_01a"
 
@@ -229,12 +455,11 @@ transform = Transform3D(-0.50000006, 0, 0.8660254, 0, 1, 0, -0.8660254, 0, -0.50
 
 [node name="EA04_Wehicule_Raft_01a" parent="Props/EA04_Wehicule_Raft_01a" index="0" unique_id=818604985]
 visible = false
-mesh = ExtResource("30_flqhn")
-
-[node name="CollisionShape3D" parent="Props/EA04_Wehicule_Raft_01a/EA04_Wehicule_Raft_01a/StaticBody3D" parent_id_path=PackedInt32Array(1551633632, 1891957536) index="0" unique_id=228602479]
-shape = ExtResource("31_emr54")
 
 [node name="EA04_Wehicule_Raft_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Wehicule_Raft_01a" unique_id=774655202]
+material_override = SubResource("ShaderMaterial_rw3rb")
+custom_aabb = AABB(-2.392266, -1.3637754, -2.8055449, 5.098077, 5.098077, 5.098077)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Wehicule_Raft_01a_EA04_Wehicule_Raft_01a"
 
@@ -243,12 +468,12 @@ transform = Transform3D(0.90630776, 0, -0.42261827, 0, 1, 0, 0.42261827, 0, 0.90
 
 [node name="Cucumber_bus_01a" parent="Props/Cucumber_bus_01a" index="0" unique_id=1822882196]
 visible = false
-mesh = ExtResource("33_l0ck3")
-
-[node name="CollisionShape3D" parent="Props/Cucumber_bus_01a/Cucumber_bus_01a/StaticBody3D" parent_id_path=PackedInt32Array(406729739, 191231155) index="0" unique_id=1311631072]
-shape = ExtResource("34_y58c2")
 
 [node name="Cucumber_bus_01a_Impostor" type="MeshInstance3D" parent="Props/Cucumber_bus_01a" unique_id=1417334768]
+transform = Transform3D(1.0000001, 0, 0, 0, 1, 0, 0, 0, 1.0000001, -0.16188931, 0, 0.075490475)
+material_override = SubResource("ShaderMaterial_l1gop")
+custom_aabb = AABB(-3.7664626, -1.4043639, -3.7664647, 7.532925, 7.532925, 7.532925)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/Cucumber_bus_01a_Cucumber_bus_01a_001"
 
@@ -257,12 +482,11 @@ transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.984
 
 [node name="EA04_Prop_washing_Comp" parent="Props/EA04_Prop_washing_Comp" index="0" unique_id=1785669439]
 visible = false
-mesh = ExtResource("36_2kq43")
-
-[node name="CollisionShape3D" parent="Props/EA04_Prop_washing_Comp/EA04_Prop_washing_Comp/StaticBody3D" parent_id_path=PackedInt32Array(753568240, 1598580204) index="0" unique_id=1000907792]
-shape = ExtResource("37_fvomw")
 
 [node name="EA04_Prop_washing_Comp_Impostor" type="MeshInstance3D" parent="Props/EA04_Prop_washing_Comp" unique_id=1117733056]
+material_override = SubResource("ShaderMaterial_sdgl4")
+custom_aabb = AABB(-1.8188303, -0.44037235, -2.4531987, 4.4322104, 4.4322104, 4.4322104)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Prop_washing_Comp_EA04_Prop_washing_Comp"
 
@@ -271,12 +495,11 @@ transform = Transform3D(0.9659258, 0, 0.25881904, 0, 1, 0, -0.25881904, 0, 0.965
 
 [node name="EA04_Bld_Tower_Main_01a" parent="Props/EA04_Bld_Tower_Main_01a" index="0" unique_id=1829873424]
 visible = false
-mesh = ExtResource("39_q5v82")
-
-[node name="CollisionShape3D" parent="Props/EA04_Bld_Tower_Main_01a/EA04_Bld_Tower_Main_01a/StaticBody3D" parent_id_path=PackedInt32Array(232120281, 986632204) index="0" unique_id=1906800222]
-shape = ExtResource("40_2oh7t")
 
 [node name="EA04_Bld_Tower_Main_01a_Impostor" type="MeshInstance3D" parent="Props/EA04_Bld_Tower_Main_01a" unique_id=953198539]
+material_override = SubResource("ShaderMaterial_dsfof")
+custom_aabb = AABB(-9.907491, -1.5383472, -9.907489, 19.81497, 19.81497, 19.81497)
+mesh = SubResource("QuadMesh_33ktj")
 script = ExtResource("5_vetrr")
 weights_dir = "res://Experiments/NeuralImpostor/weights/EA04_Bld_Tower_Main_01a_EA04_Bld_Tower_Main_01a"
 
@@ -310,6 +533,7 @@ metadata/bench_seconds = 24.0
 metadata/look_target = Vector3(0, 1.2, -4)
 
 [node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=1213272592]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 16, 5.2, -4)
 rotation_mode = 4
 loop = false
 
