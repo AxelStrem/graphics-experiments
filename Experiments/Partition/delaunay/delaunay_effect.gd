@@ -43,6 +43,8 @@ const KIND_RIGHT := 2
 const KIND_TOP := 3
 const KIND_BOTTOM := 4
 const KIND_CORNER := 5
+## Vertices to a group in delaunay_tri.glsl's fan pass (its VPG).
+const TRI_VPG := 4
 const PASSES := ["prep", "stats", "update", "grid", "tri", "check", "draw", "end"]
 
 @export_group("Vertices")
@@ -321,12 +323,12 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> v
 	_stamp("tri")
 	var tri_storage := _storage([_sites, _buckets, _fans, _control, _infos])
 	var tri_params := [_nmax, _bucket_grid.x, _bucket_grid.y, _bucket_side]
-	# Groups of 16: each vertex's search and wrap is a long serial chain, so a few hundred
-	# vertices are spread over as many of the GPU's multiprocessors as there are.
-	var tri_groups := Vector2i((_nmax + 15) / 16, 1)
-	_dispatch("tri", tri_storage, tri_params + [0.0, aspect, 0, 0], tri_groups)
+	# The fans: 4 vertices to a group of 64, each searched and wrapped by 16 threads, so that
+	# a few hundred vertices still spread over all of the GPU's multiprocessors and the long
+	# search of a vertex in an empty stretch is shared. The check: a thread per vertex.
+	_dispatch("tri", tri_storage, tri_params + [0.0, aspect, 0, 0], Vector2i((_nmax + TRI_VPG - 1) / TRI_VPG, 1))
 	_stamp("check")
-	_dispatch("tri", tri_storage, tri_params + [1.0, aspect, 0, 0], tri_groups)
+	_dispatch("tri", tri_storage, tri_params + [1.0, aspect, 0, 0], Vector2i((_nmax + 63) / 64, 1))
 	_stamp("draw")
 
 

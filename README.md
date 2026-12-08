@@ -1371,6 +1371,20 @@ carried over from the last frame. For each vertex:
   goes round until the first neighbour comes back. On the frame's sides, where nothing is
   left on that side, it goes the other way round as well, which gives an open fan.
 
+Each vertex is worked by 16 threads, 4 vertices to a group of 64. The time of the pass is
+set by its slowest vertex, one alone in an empty stretch of sky that searches many rings,
+so the threads share that work:
+
+- **Search.** The threads split each ring's buckets between them. They queue in shared
+  memory the vertices that could enter a sector's list. Then one thread per sector merges
+  the queue into its sorted list. This gives the same lists as one thread inserting them
+  all, ties aside.
+- **Wrap.** At each step of the wrap, the threads score the 48 candidates between them,
+  and thread 0 takes the best and keeps the fan.
+
+On one thread per vertex the pass took 0.6 to 1.6 ms. Shared, it takes 0.2 to 0.5 ms, with
+the same fan counters. Splits of 8 by 8 and 2 by 32 threads were no faster.
+
 A second dispatch counts the triangles, each once from its lowest-numbered vertex. It also
 checks that the fans agree: every triangle of a vertex's fan must be in its other two
 corners' fans.
@@ -1481,25 +1495,31 @@ Voronoi partition's `GRID` figures are from its own table above.
 
 | Free vertices (triangles) | 1080p | 1080p triangulation | 4K | 4K triangulation | Voronoi `GRID` 1080p | Voronoi `GRID` 4K |
 | --- | --- | --- | --- | --- | --- | --- |
-| 64 (175) | 0.51 / 1.55 | 0.75 | 1.83 / 2.91 | 0.69 | 0.56 / 0.85 | 1.98 / 2.57 |
-| 256 (580) | 0.48 / 1.85 | 1.08 | 1.43 / 2.27 | 0.61 | 0.52 / 1.51 | 1.90 / 2.64 |
-| 1024 (2140) | 0.27 / 1.40 | 0.87 | 1.73 / 3.44 | 1.33 | 0.49 / 1.36 | 1.37 / 1.75 |
-| 4096 (8350) | 0.55 / 2.64 | 1.65 | 1.74 / 3.87 | 1.57 | 0.63 / 1.51 | 4.00 / 5.66 |
+| 64 (175) | 0.55 / 1.18 | 0.30 | 1.83 / 2.43 | 0.26 | 0.56 / 0.85 | 1.98 / 2.57 |
+| 256 (570) | 0.57 / 1.28 | 0.41 | 1.74 / 2.39 | 0.34 | 0.52 / 1.51 | 1.90 / 2.64 |
+| 1024 (2140) | 0.59 / 1.42 | 0.49 | 1.83 / 2.57 | 0.42 | 0.49 / 1.36 | 1.37 / 1.75 |
+| 4096 (8350) | 0.56 / 1.64 | 0.62 | 1.92 / 2.99 | 0.59 | 0.63 / 1.51 | 4.00 / 5.66 |
 
-- **The draw costs about what Voronoi `GRID`'s does,** 0.3 to 0.55 ms at 1080p and 1.4 to
-  1.8 ms at 4K. At 4096 vertices it is less than half. A pixel searches its single nearest
+With the fans on one thread per vertex (measured the same way, before the shared search),
+the triangulation was 0.81, 1.08, 1.51 and 1.67 ms at 1080p and 0.72, 0.98, 1.36 and
+1.61 ms at 4K, and the totals 1.68, 1.90, 2.33 and 2.67 ms at 1080p and 2.88, 3.03, 3.49
+and 3.83 ms at 4K.
+
+- **The draw costs about what Voronoi `GRID`'s does,** 0.5 to 0.6 ms at 1080p and 1.7 to
+  1.9 ms at 4K. At 4096 vertices it is less than half. A pixel searches its single nearest
   vertex (the first version searched two, as the Voronoi search does, and cost 35 % more at
   4K), then usually tests one or two triangles.
-- **The triangulation is what costs:** 0.6 to 1.7 ms, whatever the count.
-  - Its time is set by the slowest vertex, not by the count. A vertex in an empty stretch
-    of sky searches far rings of buckets before every sector has 6 candidates, and that is
-    one long chain of dependent loads.
-  - So the effect's total is 1.4 to 2.6 ms at 1080p and 2.3 to 3.9 ms at 4K. That is up to
-    1.7 ms more than the Voronoi partition, and less at 4K with 256 or 4096 vertices.
-  - Moving the candidate lists from local arrays to shared memory helped little.
-  - A search shared among several threads per vertex, or the plan's kinetic triangulation
-    (keep the fans from frame to frame and only flip what moved), would remove most of
-    this cost. Neither was built.
+- **The triangulation:** 0.3 to 0.6 ms, with the search shared by 16 threads per vertex.
+  - Its time is set by the slowest vertex more than by the count. A vertex in an empty
+    stretch of sky searches far rings of buckets before every sector has 6 candidates.
+    On one thread per vertex that was one long chain of dependent loads, and the
+    triangulation cost 0.7 to 1.7 ms. Moving the candidate lists from local arrays to
+    shared memory had helped little.
+  - So the effect's total is 1.2 to 1.6 ms at 1080p and 2.4 to 3.0 ms at 4K. That is about
+    what the Voronoi partition costs: less at 4K but with 1024 vertices, and at 1080p less
+    with 256.
+  - The plan's kinetic triangulation (keep the fans from frame to frame and only flip what
+    moved) could cut it further. It was not built.
 - **The fit costs little:** prep, stats and update together are 0.25 to 0.45 ms. The spawn
   pass (in `update`) grows to 0.2 ms at 4096.
 
