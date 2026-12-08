@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://t5k03d2cc5a0"
+path="res://.godot/imported/delaunay_stats.glsl-2e4f7c6353d5106dcb948042609843cc.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/delaunay/delaunay_stats.glsl"
+dest_files=["res://.godot/imported/delaunay_stats.glsl-2e4f7c6353d5106dcb948042609843cc.res"]
+
+[params]
+

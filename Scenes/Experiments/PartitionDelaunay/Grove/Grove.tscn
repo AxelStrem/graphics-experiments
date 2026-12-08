@@ -1,0 +1,1013 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_3i30y"]
+[ext_resource type="ArrayMesh" path="res://Scenes/Experiments/PartitionDelaunay/Grove/Trees/tree_1404.res" id="2_dxsjd"]
+[ext_resource type="Script" path="res://Experiments/Partition/delaunay/delaunay_effect.gd" id="2_h3lfw"]
+[ext_resource type="ArrayMesh" path="res://Scenes/Experiments/PartitionDelaunay/Grove/Trees/tree_1202.res" id="3_s38nx"]
+[ext_resource type="ArrayMesh" path="res://Scenes/Experiments/PartitionDelaunay/Grove/Trees/tree_1303.res" id="4_tyuhx"]
+[ext_resource type="ArrayMesh" path="res://Scenes/Experiments/PartitionDelaunay/Grove/Trees/tree_1505.res" id="5_6uhwr"]
+[ext_resource type="ArrayMesh" path="res://Scenes/Experiments/PartitionDelaunay/Grove/Trees/tree_1101.res" id="6_ohibb"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Plants/EA04_Env_Plants_Grass_01a.tscn" id="7_55t4m"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Roots/EA04_Env_Tree_Root_01c.tscn" id="8_nme31"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Plants/EA04_Env_Plants_Grass_Dry_01c.tscn" id="9_0vcn0"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Stone/EA04_Env_Stone_Gray_01b.tscn" id="10_8rjbf"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Plants/EA04_Env_Plants_Grass_01b.tscn" id="11_dh1bf"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Rocks/EA04_Env_Rocks_Gray_01d.tscn" id="12_rcjwo"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Trunk/EA04_Env_Tree_Trunk_01b.tscn" id="13_et7gx"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Plants/EA04_Env_Plants_Cactus_01a.tscn" id="14_8y25l"]
+[ext_resource type="PackedScene" path="res://Prefabs/Prop/Fireplace/EA04_Prop_Fireplace_01a.tscn" id="15_nhth7"]
+[ext_resource type="PackedScene" path="res://Prefabs/Env/Trunk/EA04_Env_Tree_Trunk_01a.tscn" id="16_v4af6"]
+[ext_resource type="PackedScene" path="res://Prefabs/Prop/Barrel/EA04_Prop_Barrel_01a.tscn" id="17_fc75i"]
+
+[sub_resource type="Sky" id="Sky_eqrhi"]
+sky_material = ExtResource("1_3i30y")
+
+[sub_resource type="Environment" id="Environment_pdnhb"]
+background_mode = 2
+sky = SubResource("Sky_eqrhi")
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.62, 0.6, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 3
+tonemap_exposure = 0.85
+tonemap_white = 3.29
+ssao_enabled = true
+ssao_radius = 2.0
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.8
+glow_bloom = 0.05
+glow_hdr_threshold = 1.3
+fog_enabled = true
+fog_light_color = Color(0.93, 0.885, 0.79, 1)
+fog_light_energy = 0.3
+fog_sun_scatter = 0.19
+fog_density = 0.006
+fog_aerial_perspective = 0.25
+fog_sky_affect = 0.0
+
+[sub_resource type="CompositorEffect" id="CompositorEffect_8loqi"]
+resource_local_to_scene = false
+resource_name = ""
+enabled = true
+effect_callback_type = 4
+needs_motion_vectors = false
+needs_normal_roughness = false
+script = ExtResource("2_h3lfw")
+
+[sub_resource type="Compositor" id="Compositor_qay12"]
+compositor_effects = Array[CompositorEffect]([SubResource("CompositorEffect_8loqi")])
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e40f8"]
+albedo_color = Color(0.7, 0.62, 0.45, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_1tsge"]
+size = Vector2(2000, 2000)
+
+[sub_resource type="Curve3D" id="Curve3D_8gycm"]
+_data = {
+"points": PackedVector3Array(4.3333335, 0.25, 2.6666667, -4.3333335, -0.25, -2.6666667, 44, 4, 30, 6.6666665, 0.33333334, 4.5, -6.6666665, -0.33333334, -4.5, 18, 2.5, 14, 5, 0, 3.6666667, -5, 0, -3.6666667, 4, 2, 3, 4.6666665, -0.16666667, -1.1666666, -4.6666665, 0.16666667, 1.1666666, -12, 2.5, -8, -0.33333334, -0.5833333, -5.6666665, 0.33333334, 0.5833333, 5.6666665, -24, 3, 10, -7.3333335, -0.8333333, -3.6666667, 7.3333335, 0.8333333, 3.6666667, -10, 6, 26, -9, 0.33333334, -0.6666667, 9, -0.33333334, 0.6666667, 20, 8, 32, -4, 0.6666667, 0.33333334, 4, -0.6666667, -0.33333334, 44, 4, 30),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 8
+
+[node name="Grove" type="Node3D" unique_id=1593375466]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=601890324]
+environment = SubResource("Environment_pdnhb")
+compositor = SubResource("Compositor_qay12")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=2142965632]
+transform = Transform3D(0.49999997, 0.5566704, -0.663414, 0, 0.76604444, 0.6427876, 0.86602545, -0.32139376, 0.3830222, 0, 0, 0)
+light_color = Color(1, 0.945, 0.855, 1)
+light_energy = 1.35
+light_angular_distance = 1.3
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 2.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 200.0
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1086493790]
+material_override = SubResource("StandardMaterial3D_e40f8")
+mesh = SubResource("PlaneMesh_1tsge")
+
+[node name="Trees" type="Node3D" parent="." unique_id=715387153]
+
+[node name="Tree01" type="MeshInstance3D" parent="Trees" unique_id=1414796037]
+transform = Transform3D(0.7387197, 0, 0.32513085, 0, 0.807104, 0, -0.32513085, 0, 0.7387197, 23.516636, 0, -6.505018)
+mesh = ExtResource("2_dxsjd")
+
+[node name="Tree02" type="MeshInstance3D" parent="Trees" unique_id=1614149800]
+transform = Transform3D(-0.47348714, 0, -0.73440397, 0, 0.8738073, 0, 0.73440397, 0, -0.47348714, 18.534, 0, -0.6216278)
+mesh = ExtResource("3_s38nx")
+
+[node name="Tree03" type="MeshInstance3D" parent="Trees" unique_id=117342409]
+transform = Transform3D(-0.85325575, 0, -0.09201425, 0, 0.8582028, 0, 0.09201425, 0, -0.85325575, 3.29953, 0, -13.771227)
+mesh = ExtResource("4_tyuhx")
+
+[node name="Tree04" type="MeshInstance3D" parent="Trees" unique_id=1254761012]
+transform = Transform3D(-0.64270854, 0, -0.1073338, 0, 0.6516094, 0, 0.1073338, 0, -0.64270854, 31.299042, 0, -10.035326)
+mesh = ExtResource("5_6uhwr")
+
+[node name="Tree05" type="MeshInstance3D" parent="Trees" unique_id=683337344]
+transform = Transform3D(-0.44403577, 0, 0.704063, 0, 0.8323896, 0, -0.704063, 0, -0.44403577, -26.408585, 0, 32.44905)
+mesh = ExtResource("4_tyuhx")
+
+[node name="Tree06" type="MeshInstance3D" parent="Trees" unique_id=934485902]
+transform = Transform3D(-0.06967726, 0, -0.61673737, 0, 0.62066084, 0, 0.61673737, 0, -0.06967726, 31.733711, 0, -1.6787224)
+mesh = ExtResource("2_dxsjd")
+
+[node name="Tree07" type="MeshInstance3D" parent="Trees" unique_id=768878987]
+transform = Transform3D(-0.6495806, 0, -0.5230998, 0, 0.83401936, 0, 0.5230998, 0, -0.6495806, -10.826599, 0, -23.810015)
+mesh = ExtResource("2_dxsjd")
+
+[node name="Tree08" type="MeshInstance3D" parent="Trees" unique_id=2011741611]
+transform = Transform3D(-0.15675528, 0, 0.6805403, 0, 0.69836044, 0, -0.6805403, 0, -0.15675528, 18.9328, 0, 28.330315)
+mesh = ExtResource("5_6uhwr")
+
+[node name="Tree09" type="MeshInstance3D" parent="Trees" unique_id=712290782]
+transform = Transform3D(-0.6836736, 0, -0.6042331, 0, 0.91241837, 0, 0.6042331, 0, -0.6836736, -17.42107, 0, 14.985916)
+mesh = ExtResource("2_dxsjd")
+
+[node name="Tree10" type="MeshInstance3D" parent="Trees" unique_id=547707066]
+transform = Transform3D(-0.651378, 0, -0.4182643, 0, 0.77410483, 0, 0.4182643, 0, -0.651378, -34.41362, 0, 21.232014)
+mesh = ExtResource("2_dxsjd")
+
+[node name="Tree11" type="MeshInstance3D" parent="Trees" unique_id=1439649291]
+transform = Transform3D(-0.40991947, 0, 0.71944165, 0, 0.82802796, 0, -0.71944165, 0, -0.40991947, -27.94885, 0, 8.450562)
+mesh = ExtResource("6_ohibb")
+
+[node name="Tree12" type="MeshInstance3D" parent="Trees" unique_id=669035709]
+transform = Transform3D(0.6581094, 0, -0.30479893, 0, 0.72526574, 0, 0.30479893, 0, 0.6581094, -1.9602623, 0, 8.685829)
+mesh = ExtResource("4_tyuhx")
+
+[node name="Tree13" type="MeshInstance3D" parent="Trees" unique_id=807874657]
+transform = Transform3D(0.08226946, 0, -0.6557124, 0, 0.66085327, 0, 0.6557124, 0, 0.08226946, 34.201912, 0, -30.063145)
+mesh = ExtResource("5_6uhwr")
+
+[node name="Tree14" type="MeshInstance3D" parent="Trees" unique_id=75857972]
+transform = Transform3D(-0.40660667, 0, -0.6631679, 0, 0.77789503, 0, 0.6631679, 0, -0.40660667, -20.753534, 0, -20.26962)
+mesh = ExtResource("5_6uhwr")
+
+[node name="Tree15" type="MeshInstance3D" parent="Trees" unique_id=2130496382]
+transform = Transform3D(0.7266536, 0, 0.02716212, 0, 0.72716105, 0, -0.02716212, 0, 0.7266536, 13.2118225, 0, 22.03888)
+mesh = ExtResource("5_6uhwr")
+
+[node name="Tree16" type="MeshInstance3D" parent="Trees" unique_id=141950971]
+transform = Transform3D(0.14564583, 0, 0.58881587, 0, 0.6065615, 0, -0.58881587, 0, 0.14564583, 35.354286, 0, 22.383606)
+mesh = ExtResource("6_ohibb")
+
+[node name="Tree17" type="MeshInstance3D" parent="Trees" unique_id=461213315]
+transform = Transform3D(-0.67628837, 0, -0.23167244, 0, 0.71486926, 0, 0.23167244, 0, -0.67628837, 25.615139, 0, -23.66381)
+mesh = ExtResource("3_s38nx")
+
+[node name="Tree18" type="MeshInstance3D" parent="Trees" unique_id=1330774980]
+transform = Transform3D(-0.3125866, 0, 0.6998083, 0, 0.76644766, 0, -0.6998083, 0, -0.3125866, -5.4728565, 0, -11.299303)
+mesh = ExtResource("6_ohibb")
+
+[node name="Tree19" type="MeshInstance3D" parent="Trees" unique_id=216890142]
+transform = Transform3D(-0.26463962, 0, -0.6021951, 0, 0.65777886, 0, 0.6021951, 0, -0.26463962, -13.757839, 0, 24.31638)
+mesh = ExtResource("4_tyuhx")
+
+[node name="Tree20" type="MeshInstance3D" parent="Trees" unique_id=1276735290]
+transform = Transform3D(-0.73662657, 0, -0.5172491, 0, 0.9000918, 0, 0.5172491, 0, -0.73662657, 11.617996, 0, -16.89919)
+mesh = ExtResource("2_dxsjd")
+
+[node name="Tree21" type="MeshInstance3D" parent="Trees" unique_id=1054087984]
+transform = Transform3D(-0.36323884, 0, -0.49992403, 0, 0.6179535, 0, 0.49992403, 0, -0.36323884, 3.0498505, 0, 17.161648)
+mesh = ExtResource("5_6uhwr")
+
+[node name="Tree22" type="MeshInstance3D" parent="Trees" unique_id=997576975]
+transform = Transform3D(0.7656125, 0, 0.2716767, 0, 0.8123858, 0, -0.2716767, 0, 0.7656125, -1.3270073, 0, -35.112007)
+mesh = ExtResource("3_s38nx")
+
+[node name="Undergrowth" type="Node3D" parent="." unique_id=733201631]
+
+[node name="EA04_Env_Plants_Grass_01a" type="Node3D" parent="Undergrowth" unique_id=107055416 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.0345609, 0, -1.1650803, 0, 1.5581169, 0, 1.1650803, 0, 1.0345609, -8.051285, 0, 38.607796)
+
+[node name="EA04_Env_Tree_Root_01c" type="Node3D" parent="Undergrowth" unique_id=732691355 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.91509557, 0, -0.3865189, 0, 0.99337643, 0, 0.3865189, 0, -0.91509557, -15.879776, 0, -20.96854)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c" type="Node3D" parent="Undergrowth" unique_id=986906261 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(1.2908845, 0, -0.16310899, 0, 1.3011484, 0, 0.16310899, 0, 1.2908845, 6.1850967, 0, 29.840775)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c2" type="Node3D" parent="Undergrowth" unique_id=1371043982 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(0.17626825, 0, 1.4617968, 0, 1.4723859, 0, -1.4617968, 0, 0.17626825, -9.17783, 0, -15.030453)
+
+[node name="EA04_Env_Stone_Gray_01b" type="Node3D" parent="Undergrowth" unique_id=1308396850 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.7993649, 0, -0.28171414, 0, 0.8475536, 0, 0.28171414, 0, 0.7993649, 3.5114708, 0, -29.367249)
+
+[node name="EA04_Env_Plants_Grass_01b" type="Node3D" parent="Undergrowth" unique_id=2115699161 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.36751348, 0, 0.7118456, 0, 0.80111814, 0, -0.7118456, 0, 0.36751348, -29.138464, 0, 7.6382027)
+
+[node name="EA04_Env_Rocks_Gray_01d" type="Node3D" parent="Undergrowth" unique_id=198231402 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.31757036, 0, -0.67920804, 0, 0.749783, 0, 0.67920804, 0, 0.31757036, 27.897743, 0, 32.449005)
+
+[node name="EA04_Env_Tree_Trunk_01b" type="Node3D" parent="Undergrowth" unique_id=756047229 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.6360004, 0, -0.6403418, 0, 0.9025155, 0, 0.6403418, 0, -0.6360004, -18.246159, 0, 32.52661)
+
+[node name="EA04_Env_Plants_Grass_01b2" type="Node3D" parent="Undergrowth" unique_id=1724304334 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.7303088, 0, -1.3720126, 0, 1.5542746, 0, 1.3720126, 0, -0.7303088, -4.2063065, 0, 32.29058)
+
+[node name="EA04_Env_Plants_Cactus_01a" type="Node3D" parent="Undergrowth" unique_id=294958861 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.626108, 0, -0.36776716, 0, 0.7261294, 0, 0.36776716, 0, 0.626108, -36.64153, 0, -35.355553)
+
+[node name="EA04_Env_Tree_Root_01c2" type="Node3D" parent="Undergrowth" unique_id=955267004 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.5768181, 0, 0.8782847, 0, 1.0507631, 0, -0.8782847, 0, -0.5768181, 18.181007, 0, -4.0103874)
+
+[node name="EA04_Env_Plants_Cactus_01a2" type="Node3D" parent="Undergrowth" unique_id=616035399 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.53372693, 0, -0.73479664, 0, 0.90817976, 0, 0.73479664, 0, -0.53372693, 37.32219, 0, -38.602016)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c3" type="Node3D" parent="Undergrowth" unique_id=577997259 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-1.308136, 0, -0.660984, 0, 1.4656465, 0, 0.660984, 0, -1.308136, -16.326614, 0, 38.678062)
+
+[node name="EA04_Env_Plants_Grass_01a2" type="Node3D" parent="Undergrowth" unique_id=2130530848 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.0123156, 0, 0.34730816, 0, 1.0702364, 0, -0.34730816, 0, 1.0123156, -24.428902, 0, 5.280197)
+
+[node name="EA04_Env_Stone_Gray_01b2" type="Node3D" parent="Undergrowth" unique_id=1140174604 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.7985521, 0, -0.11507682, 0, 0.80680114, 0, 0.11507682, 0, 0.7985521, 11.841446, 0, 23.468964)
+
+[node name="EA04_Env_Plants_Grass_01b3" type="Node3D" parent="Undergrowth" unique_id=874583452 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.87109196, 0, 0.854825, 0, 1.2204618, 0, -0.854825, 0, 0.87109196, 30.442993, 0, -7.4943695)
+
+[node name="EA04_Env_Rocks_Gray_01d2" type="Node3D" parent="Undergrowth" unique_id=1307059544 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.79627997, 0, 0.29689685, 0, 0.8498291, 0, -0.29689685, 0, -0.79627997, 9.581684, 0, 22.216911)
+
+[node name="EA04_Env_Plants_Grass_01a3" type="Node3D" parent="Undergrowth" unique_id=18160937 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.22054039, 0, -1.1853116, 0, 1.205654, 0, 1.1853116, 0, -0.22054039, -33.540524, 0, -21.141953)
+
+[node name="EA04_Env_Plants_Grass_01b4" type="Node3D" parent="Undergrowth" unique_id=851143187 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.5165608, 0, 1.4876486, 0, 1.5747805, 0, -1.4876486, 0, -0.5165608, 0.23344421, 0, -33.02233)
+
+[node name="EA04_Env_Tree_Trunk_01b2" type="Node3D" parent="Undergrowth" unique_id=843211648 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.8454608, 0, -0.08654167, 0, 0.84987843, 0, 0.08654167, 0, -0.8454608, -22.452406, 0, -37.029613)
+
+[node name="EA04_Env_Plants_Grass_01a4" type="Node3D" parent="Undergrowth" unique_id=1963414352 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.960556, 0, 0.8080668, 0, 1.2552449, 0, -0.8080668, 0, 0.960556, 39.813446, 0, -30.687218)
+
+[node name="EA04_Env_Rocks_Gray_01d3" type="Node3D" parent="Undergrowth" unique_id=1445266372 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.5325737, 0, -1.013821, 0, 1.1451933, 0, 1.013821, 0, -0.5325737, -6.431164, 0, -20.654926)
+
+[node name="EA04_Env_Rocks_Gray_01d4" type="Node3D" parent="Undergrowth" unique_id=437372013 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.9890443, 0, 0.07704676, 0, 0.99204075, 0, -0.07704676, 0, -0.9890443, 14.341587, 0, -19.89396)
+
+[node name="EA04_Env_Stone_Gray_01b3" type="Node3D" parent="Undergrowth" unique_id=999765730 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.06760322, 0, 0.96104765, 0, 0.9634224, 0, -0.96104765, 0, 0.06760322, -17.547379, 0, 21.898994)
+
+[node name="EA04_Env_Plants_Cactus_01a3" type="Node3D" parent="Undergrowth" unique_id=1707707194 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.2002428, 0, 1.1763843, 0, 1.1933051, 0, -1.1763843, 0, -0.2002428, 25.684662, 0, 17.742485)
+
+[node name="EA04_Env_Plants_Grass_01a5" type="Node3D" parent="Undergrowth" unique_id=1756277630 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.20703793, 0, -0.8919405, 0, 0.9156541, 0, 0.8919405, 0, -0.20703793, 18.094322, 0, 24.552185)
+
+[node name="EA04_Env_Tree_Root_01c3" type="Node3D" parent="Undergrowth" unique_id=488752624 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.92272806, 0, 0.23945056, 0, 0.95329094, 0, -0.23945056, 0, -0.92272806, -20.656403, 0, -9.847965)
+
+[node name="EA04_Env_Plants_Cactus_01a4" type="Node3D" parent="Undergrowth" unique_id=276507874 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.753625, 0, 0.2710655, 0, 0.8008914, 0, -0.2710655, 0, 0.753625, 32.567932, 0, -24.845814)
+
+[node name="EA04_Env_Tree_Trunk_01b3" type="Node3D" parent="Undergrowth" unique_id=1740086824 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.7243221, 0, -0.12904683, 0, 0.7357279, 0, 0.12904683, 0, 0.7243221, 23.648216, 0, -4.0915146)
+
+[node name="EA04_Env_Tree_Trunk_01b4" type="Node3D" parent="Undergrowth" unique_id=963852275 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.88317835, 0, -0.58623457, 0, 1.0600353, 0, 0.58623457, 0, 0.88317835, -30.490952, 0, -9.993816)
+
+[node name="EA04_Env_Stone_Gray_01b4" type="Node3D" parent="Undergrowth" unique_id=27706360 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.70033264, 0, -0.88237864, 0, 1.1265247, 0, 0.88237864, 0, -0.70033264, 37.13247, 0, -2.2923203)
+
+[node name="EA04_Env_Plants_Grass_01a6" type="Node3D" parent="Undergrowth" unique_id=1374042917 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-1.4850862, 0, 0.47311804, 0, 1.5586281, 0, -0.47311804, 0, -1.4850862, -3.0483093, 0, 36.212135)
+
+[node name="EA04_Env_Plants_Grass_01b5" type="Node3D" parent="Undergrowth" unique_id=1093815485 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.6862773, 0, -1.1490498, 0, 1.3383915, 0, 1.1490498, 0, -0.6862773, 39.360764, 0, -28.186031)
+
+[node name="EA04_Env_Plants_Grass_01a7" type="Node3D" parent="Undergrowth" unique_id=892204793 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.2376735, 0, 0.84452856, 0, 1.4983538, 0, -0.84452856, 0, 1.2376735, 10.542389, 0, -21.870686)
+
+[node name="EA04_Env_Stone_Gray_01b5" type="Node3D" parent="Undergrowth" unique_id=874550171 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.714242, 0, 0.05224077, 0, 0.7161499, 0, -0.05224077, 0, -0.714242, -8.029449, 0, -37.051533)
+
+[node name="EA04_Env_Tree_Root_01c4" type="Node3D" parent="Undergrowth" unique_id=1428129134 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.61754745, 0, -0.4181258, 0, 0.74578416, 0, 0.4181258, 0, -0.61754745, -10.697193, 0, 14.208683)
+
+[node name="EA04_Env_Plants_Cactus_01a5" type="Node3D" parent="Undergrowth" unique_id=690516591 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.95458704, 0, -0.3915102, 0, 1.0317541, 0, 0.3915102, 0, 0.95458704, -37.72129, 0, 8.172203)
+
+[node name="EA04_Env_Plants_Grass_01b6" type="Node3D" parent="Undergrowth" unique_id=995488011 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.25442827, 0, -0.8033803, 0, 0.84270614, 0, 0.8033803, 0, -0.25442827, -26.885136, 0, -0.8654175)
+
+[node name="EA04_Env_Plants_Cactus_01a6" type="Node3D" parent="Undergrowth" unique_id=1932388186 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.8799349, 0, 0.06746424, 0, 0.88251734, 0, -0.06746424, 0, -0.8799349, -31.801888, 0, -7.7508507)
+
+[node name="EA04_Env_Rocks_Gray_01d5" type="Node3D" parent="Undergrowth" unique_id=995967621 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.8484032, 0, 0.32025617, 0, 0.9068363, 0, -0.32025617, 0, 0.8484032, 33.30581, 0, 13.696312)
+
+[node name="EA04_Env_Plants_Grass_01a8" type="Node3D" parent="Undergrowth" unique_id=1276167406 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.59995437, 0, 1.1425037, 0, 1.2904495, 0, -1.1425037, 0, 0.59995437, 12.629036, 0, 1.4263306)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c4" type="Node3D" parent="Undergrowth" unique_id=1403519846 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.56992793, 0, -1.4924855, 0, 1.5976017, 0, 1.4924855, 0, -0.56992793, -23.00711, 0, -38.788166)
+
+[node name="EA04_Env_Tree_Root_01c5" type="Node3D" parent="Undergrowth" unique_id=1790563872 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.7959996, 0, 0.032533996, 0, 0.7966642, 0, -0.032533996, 0, 0.7959996, 18.645302, 0, 28.708763)
+
+[node name="EA04_Env_Plants_Cactus_01a7" type="Node3D" parent="Undergrowth" unique_id=1200207242 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.7680501, 0, -0.4165548, 0, 0.8737384, 0, 0.4165548, 0, 0.7680501, 12.9291115, 0, 19.646564)
+
+[node name="EA04_Env_Plants_Grass_01a9" type="Node3D" parent="Undergrowth" unique_id=186348780 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.6114307, 0, 1.3606018, 0, 1.4916718, 0, -1.3606018, 0, -0.6114307, 9.109745, 0, 39.69458)
+
+[node name="EA04_Env_Plants_Grass_01b7" type="Node3D" parent="Undergrowth" unique_id=686601437 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.5349516, 0, -1.4758961, 0, 1.5698543, 0, 1.4758961, 0, -0.5349516, 13.050095, 0, -38.956753)
+
+[node name="EA04_Env_Plants_Grass_01b8" type="Node3D" parent="Undergrowth" unique_id=584381616 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.8596504, 0, 1.0514305, 0, 1.3581254, 0, -1.0514305, 0, -0.8596504, -26.870754, 0, -5.138283)
+
+[node name="EA04_Env_Plants_Grass_01a10" type="Node3D" parent="Undergrowth" unique_id=345072786 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-1.242373, 0, 0.36471197, 0, 1.2947993, 0, -0.36471197, 0, -1.242373, 36.435173, 0, 17.479786)
+
+[node name="EA04_Env_Tree_Trunk_01b5" type="Node3D" parent="Undergrowth" unique_id=1467515612 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-1.1212678, 0, -0.10466212, 0, 1.1261419, 0, 0.10466212, 0, -1.1212678, 38.590614, 0, -17.748222)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c5" type="Node3D" parent="Undergrowth" unique_id=829168769 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(0.23926692, 0, 0.9376217, 0, 0.9676689, 0, -0.9376217, 0, 0.23926692, 5.509907, 0, -6.6408424)
+
+[node name="EA04_Env_Plants_Grass_01a11" type="Node3D" parent="Undergrowth" unique_id=1535682016 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.730169, 0, -1.1536344, 0, 1.3652909, 0, 1.1536344, 0, -0.730169, -18.159218, 0, -36.985703)
+
+[node name="EA04_Env_Rocks_Gray_01d6" type="Node3D" parent="Undergrowth" unique_id=1310573066 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.7163995, 0, -0.911194, 0, 1.1590956, 0, 0.911194, 0, 0.7163995, -20.299358, 0, 12.171997)
+
+[node name="EA04_Env_Stone_Gray_01b6" type="Node3D" parent="Undergrowth" unique_id=1184938882 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.19962232, 0, -0.83981764, 0, 0.8632165, 0, 0.83981764, 0, -0.19962232, 2.55476, 0, -20.816376)
+
+[node name="EA04_Env_Plants_Cactus_01a8" type="Node3D" parent="Undergrowth" unique_id=609065878 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.9528882, 0, 0.6594913, 0, 1.1588463, 0, -0.6594913, 0, -0.9528882, -13.0418, 0, -30.224731)
+
+[node name="EA04_Env_Tree_Root_01c6" type="Node3D" parent="Undergrowth" unique_id=1431551497 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.6379753, 0, 0.8807269, 0, 1.0875165, 0, -0.8807269, 0, -0.6379753, 6.2659073, 0, -2.7448578)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c6" type="Node3D" parent="Undergrowth" unique_id=301064488 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(1.1758858, 0, -0.17882012, 0, 1.189405, 0, 0.17882012, 0, 1.1758858, -13.150387, 0, 13.128471)
+
+[node name="EA04_Env_Plants_Grass_01b9" type="Node3D" parent="Undergrowth" unique_id=1184763795 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.4563402, 0, -1.4628894, 0, 1.5324137, 0, 1.4628894, 0, -0.4563402, -16.413914, 0, -26.189041)
+
+[node name="EA04_Env_Plants_Grass_01b10" type="Node3D" parent="Undergrowth" unique_id=846569330 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-1.0852357, 0, 0.734157, 0, 1.3102379, 0, -0.734157, 0, -1.0852357, 11.197285, 0, 34.757294)
+
+[node name="EA04_Env_Plants_Grass_01a12" type="Node3D" parent="Undergrowth" unique_id=1251949028 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.029953, 0, 0.5298961, 0, 1.1582716, 0, -0.5298961, 0, 1.029953, 5.809433, 0, 15.46225)
+
+[node name="EA04_Env_Plants_Grass_01a13" type="Node3D" parent="Undergrowth" unique_id=417329341 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-1.1711065, 0, 0.35402077, 0, 1.2234464, 0, -0.35402077, 0, -1.1711065, -19.00459, 0, -17.135761)
+
+[node name="EA04_Env_Plants_Grass_01b11" type="Node3D" parent="Undergrowth" unique_id=1302671096 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.41224316, 0, 1.477325, 0, 1.5337645, 0, -1.477325, 0, -0.41224316, -18.68401, 0, -19.703419)
+
+[node name="EA04_Env_Tree_Root_01c7" type="Node3D" parent="Undergrowth" unique_id=2033821824 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.9536209, 0, -0.36388227, 0, 1.0206876, 0, 0.36388227, 0, 0.9536209, -27.00054, 0, -34.23539)
+
+[node name="EA04_Env_Plants_Grass_01b12" type="Node3D" parent="Undergrowth" unique_id=1156098417 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.9719099, 0, -0.9769115, 0, 1.3780293, 0, 0.9769115, 0, -0.9719099, -24.071232, 0, -36.86563)
+
+[node name="EA04_Env_Rocks_Gray_01d7" type="Node3D" parent="Undergrowth" unique_id=1889266184 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.62716323, 0, 0.41109064, 0, 0.74988616, 0, -0.41109064, 0, 0.62716323, -3.3417854, 0, -9.933037)
+
+[node name="EA04_Env_Tree_Trunk_01b6" type="Node3D" parent="Undergrowth" unique_id=538187270 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.021852255, 0, 0.8379237, 0, 0.83820856, 0, -0.8379237, 0, -0.021852255, -14.028299, 0, -1.6115417)
+
+[node name="EA04_Env_Plants_Cactus_01a9" type="Node3D" parent="Undergrowth" unique_id=1363182266 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.78043807, 0, 0.56739855, 0, 0.9648962, 0, -0.56739855, 0, 0.78043807, 29.634682, 0, 9.816277)
+
+[node name="EA04_Env_Plants_Grass_01b13" type="Node3D" parent="Undergrowth" unique_id=865712672 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.86710465, 0, 0.4327894, 0, 0.9691115, 0, -0.4327894, 0, -0.86710465, 8.33194, 0, -5.4669075)
+
+[node name="EA04_Env_Stone_Gray_01b7" type="Node3D" parent="Undergrowth" unique_id=1221893959 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.20251587, 0, -0.6734939, 0, 0.70328283, 0, 0.6734939, 0, 0.20251587, -29.176987, 0, -26.313202)
+
+[node name="EA04_Env_Plants_Grass_01a14" type="Node3D" parent="Undergrowth" unique_id=2071403322 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.09793, 0, 0.23256052, 0, 1.1222899, 0, -0.23256052, 0, 1.09793, -19.64281, 0, 26.62793)
+
+[node name="EA04_Env_Stone_Gray_01b8" type="Node3D" parent="Undergrowth" unique_id=1441479469 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.92173105, 0, 0.11334627, 0, 0.9286741, 0, -0.11334627, 0, 0.92173105, -8.630611, 0, -37.226044)
+
+[node name="EA04_Env_Tree_Root_01c8" type="Node3D" parent="Undergrowth" unique_id=642362965 instance=ExtResource("8_nme31")]
+transform = Transform3D(-1.0248516, 0, -0.18740562, 0, 1.0418453, 0, 0.18740562, 0, -1.0248516, 13.609619, 0, -9.606022)
+
+[node name="EA04_Env_Plants_Cactus_01a10" type="Node3D" parent="Undergrowth" unique_id=1762452462 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.35889953, 0, 1.0896683, 0, 1.1472514, 0, -1.0896683, 0, -0.35889953, -14.911713, 0, 11.985123)
+
+[node name="EA04_Env_Plants_Cactus_01a11" type="Node3D" parent="Undergrowth" unique_id=997054382 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.69977766, 0, -0.45649374, 0, 0.835509, 0, 0.45649374, 0, -0.69977766, 18.693066, 0, 31.699448)
+
+[node name="EA04_Env_Plants_Grass_01b14" type="Node3D" parent="Undergrowth" unique_id=1448031660 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-1.440853, 0, 0.37337422, 0, 1.4884441, 0, -0.37337422, 0, -1.440853, 21.612858, 0, -27.866493)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c7" type="Node3D" parent="Undergrowth" unique_id=1192393655 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.9127035, 0, 1.2789149, 0, 1.5711942, 0, -1.2789149, 0, -0.9127035, 37.270966, 0, 32.556885)
+
+[node name="EA04_Env_Plants_Cactus_01a12" type="Node3D" parent="Undergrowth" unique_id=17882695 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.9979963, 0, 0.13042875, 0, 1.0064831, 0, -0.13042875, 0, 0.9979963, -23.512552, 0, -10.36216)
+
+[node name="EA04_Env_Plants_Grass_01a15" type="Node3D" parent="Undergrowth" unique_id=532264469 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.8757647, 0, -0.24150465, 0, 0.9084538, 0, 0.24150465, 0, 0.8757647, -1.375412, 0, 1.1497841)
+
+[node name="EA04_Env_Plants_Grass_01a16" type="Node3D" parent="Undergrowth" unique_id=1117596800 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.35940054, 0, 1.3990828, 0, 1.4445074, 0, -1.3990828, 0, -0.35940054, 6.7917175, 0, 9.882053)
+
+[node name="EA04_Env_Tree_Trunk_01b7" type="Node3D" parent="Undergrowth" unique_id=1920006507 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.6301034, 0, -0.7037979, 0, 0.94464904, 0, 0.7037979, 0, 0.6301034, -26.361374, 0, -9.558941)
+
+[node name="EA04_Env_Plants_Grass_01a17" type="Node3D" parent="Undergrowth" unique_id=225454325 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.003643532, 0, 1.2678175, 0, 1.2678227, 0, -1.2678175, 0, 0.003643532, -37.055542, 0, 3.487606)
+
+[node name="EA04_Env_Rocks_Gray_01d8" type="Node3D" parent="Undergrowth" unique_id=234683284 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.08544789, 0, 1.1348271, 0, 1.1380396, 0, -1.1348271, 0, 0.08544789, 3.531578, 0, -37.010857)
+
+[node name="EA04_Env_Tree_Root_01c9" type="Node3D" parent="Undergrowth" unique_id=431301321 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.3042984, 0, 0.6345172, 0, 0.7037113, 0, -0.6345172, 0, 0.3042984, -20.004028, 0, -13.661228)
+
+[node name="EA04_Env_Tree_Trunk_01b8" type="Node3D" parent="Undergrowth" unique_id=1694838614 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.92402935, 0, 0.4050137, 0, 1.0088936, 0, -0.4050137, 0, -0.92402935, -8.618641, 0, 24.056404)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c8" type="Node3D" parent="Undergrowth" unique_id=1592161879 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.79743713, 0, 0.22360395, 0, 0.82819366, 0, -0.22360395, 0, -0.79743713, 24.479156, 0, 26.019104)
+
+[node name="EA04_Env_Plants_Grass_01b15" type="Node3D" parent="Undergrowth" unique_id=785423896 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.13355938, 0, -1.0454779, 0, 1.0539744, 0, 1.0454779, 0, 0.13355938, -18.400948, 0, -0.2088356)
+
+[node name="EA04_Env_Plants_Grass_01a18" type="Node3D" parent="Undergrowth" unique_id=1062595534 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.7681504, 0, -1.0687749, 0, 1.3161819, 0, 1.0687749, 0, -0.7681504, 0.07323837, 0, 14.832191)
+
+[node name="EA04_Env_Plants_Grass_01b16" type="Node3D" parent="Undergrowth" unique_id=742940762 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.3883742, 0, 1.4523244, 0, 1.5033565, 0, -1.4523244, 0, 0.3883742, 33.938972, 0, 28.31556)
+
+[node name="EA04_Env_Stone_Gray_01b9" type="Node3D" parent="Undergrowth" unique_id=1457494309 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.8988295, 0, 0.62612414, 0, 1.0954113, 0, -0.62612414, 0, -0.8988295, -19.55061, 0, 24.967949)
+
+[node name="EA04_Env_Tree_Trunk_01b9" type="Node3D" parent="Undergrowth" unique_id=1934691094 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-1.0679815, 0, 0.13019162, 0, 1.0758877, 0, -0.13019162, 0, -1.0679815, 1.9750557, 0, 18.460888)
+
+[node name="EA04_Env_Stone_Gray_01b10" type="Node3D" parent="Undergrowth" unique_id=818093507 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.48826608, 0, 0.64705104, 0, 0.810604, 0, -0.64705104, 0, -0.48826608, 0.6542206, 0, -23.998392)
+
+[node name="EA04_Env_Tree_Trunk_01b10" type="Node3D" parent="Undergrowth" unique_id=86665198 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.6737765, 0, -0.5883438, 0, 0.8944961, 0, 0.5883438, 0, 0.6737765, -18.669273, 0, -37.23355)
+
+[node name="EA04_Env_Plants_Grass_01a19" type="Node3D" parent="Undergrowth" unique_id=1673603128 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-1.5011905, 0, -0.5299704, 0, 1.591993, 0, 0.5299704, 0, -1.5011905, -2.7807312, 0, 31.039597)
+
+[node name="EA04_Env_Plants_Cactus_01a13" type="Node3D" parent="Undergrowth" unique_id=168450009 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.9588446, 0, 0.18335126, 0, 0.9762175, 0, -0.18335126, 0, 0.9588446, 8.591682, 0, 24.70745)
+
+[node name="EA04_Env_Plants_Grass_01a20" type="Node3D" parent="Undergrowth" unique_id=358957427 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.8626555, 0, 1.0650094, 0, 1.3705544, 0, -1.0650094, 0, 0.8626555, 12.396217, 0, 11.750984)
+
+[node name="EA04_Env_Rocks_Gray_01d9" type="Node3D" parent="Undergrowth" unique_id=617396987 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.68645084, 0, 0.17591083, 0, 0.70863205, 0, -0.17591083, 0, -0.68645084, -25.60353, 0, 9.373573)
+
+[node name="EA04_Env_Plants_Grass_01a21" type="Node3D" parent="Undergrowth" unique_id=129486325 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-1.4164643, 0, -0.5862321, 0, 1.5329838, 0, 0.5862321, 0, -1.4164643, -20.515923, 0, 2.0644226)
+
+[node name="EA04_Env_Plants_Grass_01a22" type="Node3D" parent="Undergrowth" unique_id=1251079404 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-1.1489909, 0, 0.68455726, 0, 1.3374598, 0, -0.68455726, 0, -1.1489909, 17.464363, 0, -5.663971)
+
+[node name="EA04_Env_Tree_Trunk_01b11" type="Node3D" parent="Undergrowth" unique_id=213635904 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.75390124, 0, -0.5716376, 0, 0.94611657, 0, 0.5716376, 0, 0.75390124, -33.9028, 0, 12.34919)
+
+[node name="EA04_Env_Stone_Gray_01b11" type="Node3D" parent="Undergrowth" unique_id=1953606428 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-1.0920641, 0, 0.063018195, 0, 1.0938809, 0, -0.063018195, 0, -1.0920641, 20.568218, 0, 20.877655)
+
+[node name="EA04_Env_Stone_Gray_01b12" type="Node3D" parent="Undergrowth" unique_id=509615564 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.77794486, 0, 0.8974817, 0, 1.187717, 0, -0.8974817, 0, -0.77794486, -15.704605, 0, -30.575731)
+
+[node name="EA04_Env_Plants_Cactus_01a14" type="Node3D" parent="Undergrowth" unique_id=2013360786 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.98245627, 0, -0.24059784, 0, 1.0114878, 0, 0.24059784, 0, -0.98245627, -28.788958, 0, 35.488655)
+
+[node name="EA04_Env_Stone_Gray_01b13" type="Node3D" parent="Undergrowth" unique_id=908620944 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.05305673, 0, 0.9539075, 0, 0.9553819, 0, -0.9539075, 0, 0.05305673, 29.23671, 0, 33.51442)
+
+[node name="EA04_Env_Plants_Cactus_01a15" type="Node3D" parent="Undergrowth" unique_id=495854166 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.042347196, 0, -0.7606829, 0, 0.76186067, 0, 0.7606829, 0, 0.042347196, 18.482784, 0, -3.9586754)
+
+[node name="EA04_Env_Plants_Grass_01a23" type="Node3D" parent="Undergrowth" unique_id=1498583979 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.71216494, 0, 1.1769096, 0, 1.3756071, 0, -1.1769096, 0, 0.71216494, -11.358652, 0, 0.9784012)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c9" type="Node3D" parent="Undergrowth" unique_id=1822603112 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(1.4338146, 0, -0.15017563, 0, 1.4416578, 0, 0.15017563, 0, 1.4338146, 23.033592, 0, -15.594969)
+
+[node name="EA04_Env_Plants_Grass_01b17" type="Node3D" parent="Undergrowth" unique_id=561052647 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.7373618, 0, 1.0236715, 0, 1.2615886, 0, -1.0236715, 0, 0.7373618, 23.364418, 0, -26.931229)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c10" type="Node3D" parent="Undergrowth" unique_id=1027879377 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-1.1070832, 0, 0.0023390243, 0, 1.1070856, 0, -0.0023390243, 0, -1.1070832, -36.905575, 0, 15.860558)
+
+[node name="EA04_Env_Stone_Gray_01b14" type="Node3D" parent="Undergrowth" unique_id=1733724120 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.6255339, 0, 0.6480968, 0, 0.9007342, 0, -0.6480968, 0, -0.6255339, 24.070747, 0, 14.979256)
+
+[node name="EA04_Env_Rocks_Gray_01d10" type="Node3D" parent="Undergrowth" unique_id=1136434496 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.9387073, 0, -0.7095805, 0, 1.1767225, 0, 0.7095805, 0, -0.9387073, 22.18798, 0, -29.784695)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c11" type="Node3D" parent="Undergrowth" unique_id=1841980454 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.8515414, 0, -0.6574821, 0, 1.0758278, 0, 0.6574821, 0, -0.8515414, -19.5961, 0, 17.606033)
+
+[node name="EA04_Env_Stone_Gray_01b15" type="Node3D" parent="Undergrowth" unique_id=1545221404 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.28275183, 0, -1.1646972, 0, 1.1985275, 0, 1.1646972, 0, 0.28275183, -15.693977, 0, 17.483162)
+
+[node name="EA04_Env_Plants_Grass_01b18" type="Node3D" parent="Undergrowth" unique_id=2052946542 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(1.1384618, 0, -0.95714325, 0, 1.4873528, 0, 0.95714325, 0, 1.1384618, -15.478842, 0, 32.027695)
+
+[node name="EA04_Env_Plants_Cactus_01a16" type="Node3D" parent="Undergrowth" unique_id=1678800055 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.91254, 0, 0.20583016, 0, 0.9354653, 0, -0.20583016, 0, 0.91254, -27.408512, 0, -27.374893)
+
+[node name="EA04_Env_Tree_Trunk_01b12" type="Node3D" parent="Undergrowth" unique_id=1899404921 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.63765556, 0, -1.0127147, 0, 1.1967438, 0, 1.0127147, 0, 0.63765556, 23.483006, 0, -14.723711)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c12" type="Node3D" parent="Undergrowth" unique_id=1917557036 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(0.25773942, 0, 0.93312204, 0, 0.9680632, 0, -0.93312204, 0, 0.25773942, 38.91739, 0, 22.10035)
+
+[node name="EA04_Env_Tree_Trunk_01b13" type="Node3D" parent="Undergrowth" unique_id=1399611788 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.56972796, 0, -0.6037891, 0, 0.8301513, 0, 0.6037891, 0, -0.56972796, 22.70324, 0, 24.715065)
+
+[node name="EA04_Env_Tree_Root_01c10" type="Node3D" parent="Undergrowth" unique_id=2127460767 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.86062545, 0, 0.6713841, 0, 1.0915277, 0, -0.6713841, 0, 0.86062545, -28.170216, 0, 19.940117)
+
+[node name="EA04_Env_Plants_Cactus_01a17" type="Node3D" parent="Undergrowth" unique_id=1852785606 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.3433596, 0, 0.7274163, 0, 0.8043819, 0, -0.7274163, 0, 0.3433596, -39.150864, 0, -19.89856)
+
+[node name="EA04_Env_Tree_Trunk_01b14" type="Node3D" parent="Undergrowth" unique_id=1332990807 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.47485766, 0, -0.767728, 0, 0.9027159, 0, 0.767728, 0, -0.47485766, 13.533054, 0, -14.5676155)
+
+[node name="EA04_Env_Plants_Grass_01a24" type="Node3D" parent="Undergrowth" unique_id=567197566 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.86924446, 0, -0.7898221, 0, 1.1744807, 0, 0.7898221, 0, 0.86924446, -20.301605, 0, -6.167534)
+
+[node name="EA04_Env_Stone_Gray_01b16" type="Node3D" parent="Undergrowth" unique_id=77218990 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.6883666, 0, -0.25086895, 0, 0.7326553, 0, 0.25086895, 0, 0.6883666, -28.586636, 0, -7.41774)
+
+[node name="EA04_Env_Tree_Trunk_01b15" type="Node3D" parent="Undergrowth" unique_id=986058334 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.77415806, 0, -0.7271115, 0, 1.0620791, 0, 0.7271115, 0, 0.77415806, 31.72374, 0, 2.0984612)
+
+[node name="EA04_Env_Stone_Gray_01b17" type="Node3D" parent="Undergrowth" unique_id=620862653 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.4563318, 0, -0.5815891, 0, 0.73924595, 0, 0.5815891, 0, -0.4563318, 26.23906, 0, 33.12487)
+
+[node name="EA04_Env_Tree_Trunk_01b16" type="Node3D" parent="Undergrowth" unique_id=2044835518 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.2787562, 0, 0.6520496, 0, 0.7091359, 0, -0.6520496, 0, 0.2787562, -28.31933, 0, -23.064825)
+
+[node name="EA04_Env_Tree_Root_01c11" type="Node3D" parent="Undergrowth" unique_id=1111017769 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.9475833, 0, 0.3156465, 0, 0.9987727, 0, -0.3156465, 0, -0.9475833, -21.051287, 0, 14.750484)
+
+[node name="EA04_Env_Rocks_Gray_01d11" type="Node3D" parent="Undergrowth" unique_id=836479542 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.93273264, 0, -0.44387233, 0, 1.0329632, 0, 0.44387233, 0, -0.93273264, -34.466835, 0, -1.8937454)
+
+[node name="EA04_Env_Tree_Trunk_01b17" type="Node3D" parent="Undergrowth" unique_id=840151033 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.0737719, 0, -0.8939608, 0, 0.89699954, 0, 0.8939608, 0, 0.0737719, -8.580891, 0, 12.607555)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c13" type="Node3D" parent="Undergrowth" unique_id=2008537813 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.21684547, 0, 1.150518, 0, 1.1707747, 0, -1.150518, 0, -0.21684547, 15.2150345, 0, 1.6937828)
+
+[node name="EA04_Env_Tree_Trunk_01b18" type="Node3D" parent="Undergrowth" unique_id=659099224 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.072946034, 0, -0.96455026, 0, 0.96730465, 0, 0.96455026, 0, -0.072946034, 34.084038, 0, -9.814899)
+
+[node name="EA04_Env_Stone_Gray_01b18" type="Node3D" parent="Undergrowth" unique_id=599084049 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.34380645, 0, 0.8399109, 0, 0.90755343, 0, -0.8399109, 0, -0.34380645, -26.654633, 0, 14.736286)
+
+[node name="EA04_Env_Rocks_Gray_01d12" type="Node3D" parent="Undergrowth" unique_id=1631851471 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.8594112, 0, -0.5717428, 0, 1.0322196, 0, 0.5717428, 0, 0.8594112, -33.571926, 0, -15.418392)
+
+[node name="EA04_Env_Plants_Grass_01a25" type="Node3D" parent="Undergrowth" unique_id=1322410690 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.05831046, 0, 0.9784871, 0, 0.98022294, 0, -0.9784871, 0, -0.05831046, 34.3284, 0, 15.2818985)
+
+[node name="EA04_Env_Plants_Grass_01b19" type="Node3D" parent="Undergrowth" unique_id=1397082998 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.75790083, 0, -0.68988657, 0, 1.0248693, 0, 0.68988657, 0, 0.75790083, 22.51846, 0, 37.457283)
+
+[node name="EA04_Env_Rocks_Gray_01d13" type="Node3D" parent="Undergrowth" unique_id=1407824987 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.467906, 0, 0.54159707, 0, 0.7157258, 0, -0.54159707, 0, -0.467906, -29.857468, 0, 7.4396935)
+
+[node name="EA04_Env_Rocks_Gray_01d14" type="Node3D" parent="Undergrowth" unique_id=461297914 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.67406046, 0, -0.9181644, 0, 1.1390274, 0, 0.9181644, 0, 0.67406046, 14.099258, 0, -11.386824)
+
+[node name="EA04_Env_Plants_Grass_01b20" type="Node3D" parent="Undergrowth" unique_id=1412906579 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(1.0509825, 0, -0.2198664, 0, 1.0737343, 0, 0.2198664, 0, 1.0509825, -20.502964, 0, 35.804443)
+
+[node name="EA04_Env_Stone_Gray_01b19" type="Node3D" parent="Undergrowth" unique_id=1115748715 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.9467837, 0, 0.13343574, 0, 0.9561404, 0, -0.13343574, 0, 0.9467837, 25.675026, 0, 31.175186)
+
+[node name="EA04_Env_Plants_Grass_01a26" type="Node3D" parent="Undergrowth" unique_id=424170437 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.8733253, 0, 1.2889482, 0, 1.5569471, 0, -1.2889482, 0, 0.8733253, -3.5251389, 0, 12.681622)
+
+[node name="EA04_Env_Plants_Grass_01a27" type="Node3D" parent="Undergrowth" unique_id=1870316394 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.6828412, 0, 1.2983527, 0, 1.4669669, 0, -1.2983527, 0, -0.6828412, -18.027023, 0, -11.1078)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c14" type="Node3D" parent="Undergrowth" unique_id=1671825779 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.52272636, 0, 0.8729415, 0, 1.017482, 0, -0.8729415, 0, -0.52272636, -11.507263, 0, 21.512901)
+
+[node name="EA04_Env_Rocks_Gray_01d15" type="Node3D" parent="Undergrowth" unique_id=676911128 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.94311357, 0, 0.070106566, 0, 0.94571567, 0, -0.070106566, 0, 0.94311357, 23.977333, 0, 39.48884)
+
+[node name="EA04_Env_Plants_Grass_01b21" type="Node3D" parent="Undergrowth" unique_id=1224758231 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.12671188, 0, -1.3363767, 0, 1.3423705, 0, 1.3363767, 0, -0.12671188, -7.5102577, 0, -6.6131363)
+
+[node name="EA04_Env_Stone_Gray_01b20" type="Node3D" parent="Undergrowth" unique_id=1886442785 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.35847333, 0, 0.93496877, 0, 1.001334, 0, -0.93496877, 0, 0.35847333, 16.609802, 0, -27.796944)
+
+[node name="EA04_Env_Plants_Grass_01b22" type="Node3D" parent="Undergrowth" unique_id=489128985 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.85093373, 0, -0.09320591, 0, 0.85602313, 0, 0.09320591, 0, -0.85093373, -35.52745, 0, -11.854958)
+
+[node name="EA04_Env_Plants_Grass_01a28" type="Node3D" parent="Undergrowth" unique_id=1893827761 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.523642, 0, 0.3994565, 0, 1.575135, 0, -0.3994565, 0, 1.523642, 6.991825, 0, 0.7327423)
+
+[node name="EA04_Env_Plants_Grass_01a29" type="Node3D" parent="Undergrowth" unique_id=1770359847 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.7573398, 0, 0.8982481, 0, 1.1749098, 0, -0.8982481, 0, -0.7573398, 39.541695, 0, -12.490824)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c15" type="Node3D" parent="Undergrowth" unique_id=956958751 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-1.1095704, 0, 0.81169593, 0, 1.3747715, 0, -0.81169593, 0, -1.1095704, -32.685707, 0, 14.651802)
+
+[node name="EA04_Env_Plants_Grass_01a30" type="Node3D" parent="Undergrowth" unique_id=706211970 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.40363488, 0, 1.2268574, 0, 1.2915496, 0, -1.2268574, 0, 0.40363488, -25.049158, 0, 26.685371)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c16" type="Node3D" parent="Undergrowth" unique_id=1139707877 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(0.98427105, 0, 0.18411972, 0, 1.0013438, 0, -0.18411972, 0, 0.98427105, 29.591034, 0, 4.8495026)
+
+[node name="EA04_Env_Plants_Cactus_01a18" type="Node3D" parent="Undergrowth" unique_id=2102361409 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.69159734, 0, 0.6715079, 0, 0.96396565, 0, -0.6715079, 0, -0.69159734, 7.3647156, 0, -35.841972)
+
+[node name="EA04_Env_Rocks_Gray_01d16" type="Node3D" parent="Undergrowth" unique_id=857990333 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.39349782, 0, -0.60073876, 0, 0.7181418, 0, 0.60073876, 0, -0.39349782, 39.11606, 0, 16.945347)
+
+[node name="EA04_Env_Plants_Grass_01b23" type="Node3D" parent="Undergrowth" unique_id=1994794803 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.76760304, 0, -0.7406646, 0, 1.0666764, 0, 0.7406646, 0, -0.76760304, 32.43129, 0, 33.934624)
+
+[node name="EA04_Env_Tree_Root_01c12" type="Node3D" parent="Undergrowth" unique_id=1738427705 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.3009286, 0, -0.93288434, 0, 0.98021996, 0, 0.93288434, 0, 0.3009286, 32.66201, 0, 13.707947)
+
+[node name="EA04_Env_Plants_Cactus_01a19" type="Node3D" parent="Undergrowth" unique_id=1908700835 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.50896376, 0, -0.9553063, 0, 1.0824298, 0, 0.9553063, 0, -0.50896376, 30.977074, 0, -39.190903)
+
+[node name="EA04_Env_Stone_Gray_01b21" type="Node3D" parent="Undergrowth" unique_id=543745500 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.597769, 0, -0.8235258, 0, 1.0176063, 0, 0.8235258, 0, 0.597769, -9.489527, 0, -15.989151)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c17" type="Node3D" parent="Undergrowth" unique_id=1793416504 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(0.3225724, 0, 1.0547591, 0, 1.1029823, 0, -1.0547591, 0, 0.3225724, 35.31076, 0, 3.6826096)
+
+[node name="EA04_Env_Plants_Grass_01a31" type="Node3D" parent="Undergrowth" unique_id=987277872 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.66987014, 0, -0.6102051, 0, 0.9061326, 0, 0.6102051, 0, 0.66987014, 14.799347, 0, -21.710093)
+
+[node name="EA04_Env_Tree_Trunk_01b19" type="Node3D" parent="Undergrowth" unique_id=1570647500 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.5628181, 0, -0.5745166, 0, 0.8042596, 0, 0.5745166, 0, 0.5628181, 21.40055, 0, -14.575022)
+
+[node name="EA04_Env_Tree_Trunk_01b20" type="Node3D" parent="Undergrowth" unique_id=919680833 instance=ExtResource("13_et7gx")]
+transform = Transform3D(1.0569761, 0, 0.5534771, 0, 1.19312, 0, -0.5534771, 0, 1.0569761, -14.181835, 0, -33.03324)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c18" type="Node3D" parent="Undergrowth" unique_id=1855169383 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-1.1408439, 0, -0.60782254, 0, 1.2926612, 0, 0.60782254, 0, -1.1408439, 39.31041, 0, -15.355034)
+
+[node name="EA04_Env_Plants_Grass_01b24" type="Node3D" parent="Undergrowth" unique_id=1807945526 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.8061544, 0, -0.06833853, 0, 0.8090458, 0, 0.06833853, 0, -0.8061544, -28.805948, 0, -19.800413)
+
+[node name="EA04_Env_Tree_Root_01c13" type="Node3D" parent="Undergrowth" unique_id=2056863032 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.4124521, 0, -0.75490296, 0, 0.86022973, 0, 0.75490296, 0, 0.4124521, -22.869427, 0, -19.043781)
+
+[node name="EA04_Env_Plants_Grass_01b25" type="Node3D" parent="Undergrowth" unique_id=769980048 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(1.3316232, 0, 0.76172316, 0, 1.5340934, 0, -0.76172316, 0, 1.3316232, 32.91607, 0, -5.3193665)
+
+[node name="EA04_Env_Plants_Grass_01b26" type="Node3D" parent="Undergrowth" unique_id=50417834 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.047377773, 0, -1.0770041, 0, 1.0780457, 0, 1.0770041, 0, -0.047377773, 0.31806183, 0, -22.307281)
+
+[node name="EA04_Env_Plants_Grass_01b27" type="Node3D" parent="Undergrowth" unique_id=237910975 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.07744022, 0, -1.3223011, 0, 1.3245668, 0, 1.3223011, 0, 0.07744022, -13.709438, 0, -34.63679)
+
+[node name="EA04_Env_Plants_Grass_01a32" type="Node3D" parent="Undergrowth" unique_id=54342061 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.1412173, 0, 1.5672704, 0, 1.5736197, 0, -1.5672704, 0, -0.1412173, -5.5399513, 0, 14.527569)
+
+[node name="EA04_Env_Plants_Grass_01a33" type="Node3D" parent="Undergrowth" unique_id=9700167 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.78617024, 0, 1.3484023, 0, 1.5608499, 0, -1.3484023, 0, -0.78617024, -9.535191, 0, -26.958328)
+
+[node name="EA04_Env_Plants_Cactus_01a20" type="Node3D" parent="Undergrowth" unique_id=1527949838 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-1.0266963, 0, 0.22451542, 0, 1.0509579, 0, -0.22451542, 0, -1.0266963, -30.42752, 0, -28.246075)
+
+[node name="EA04_Env_Plants_Cactus_01a21" type="Node3D" parent="Undergrowth" unique_id=848412421 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.89902496, 0, -0.3394149, 0, 0.96096224, 0, 0.3394149, 0, 0.89902496, 30.825562, 0, 12.170235)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c19" type="Node3D" parent="Undergrowth" unique_id=1431319021 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.7726637, 0, -1.1234065, 0, 1.3634703, 0, 1.1234065, 0, -0.7726637, -39.776627, 0, 20.709007)
+
+[node name="EA04_Env_Plants_Grass_01b28" type="Node3D" parent="Undergrowth" unique_id=1957013670 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(1.0721471, 0, -1.1526382, 0, 1.57419, 0, 1.1526382, 0, 1.0721471, -16.094364, 0, -8.035898)
+
+[node name="EA04_Env_Tree_Root_01c14" type="Node3D" parent="Undergrowth" unique_id=1916803241 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.38723397, 0, 0.90181935, 0, 0.9814419, 0, -0.90181935, 0, 0.38723397, 34.4897, 0, -30.802885)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c20" type="Node3D" parent="Undergrowth" unique_id=277707657 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.5010166, 0, 0.8632002, 0, 0.9980643, 0, -0.8632002, 0, -0.5010166, 35.53508, 0, 14.319824)
+
+[node name="EA04_Env_Rocks_Gray_01d17" type="Node3D" parent="Undergrowth" unique_id=1693855295 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.18402034, 0, -1.0690707, 0, 1.0847929, 0, 1.0690707, 0, -0.18402034, 24.79155, 0, 35.975098)
+
+[node name="EA04_Env_Plants_Cactus_01a22" type="Node3D" parent="Undergrowth" unique_id=2056517758 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.4106078, 0, -0.9282985, 0, 1.0150551, 0, 0.9282985, 0, 0.4106078, -18.53617, 0, 15.065937)
+
+[node name="EA04_Env_Tree_Root_01c15" type="Node3D" parent="Undergrowth" unique_id=110976786 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.6720787, 0, -0.22226743, 0, 0.70787895, 0, 0.22226743, 0, 0.6720787, -37.14879, 0, -30.844395)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c21" type="Node3D" parent="Undergrowth" unique_id=1397860325 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-1.2978115, 0, -0.0894092, 0, 1.3008876, 0, 0.0894092, 0, -1.2978115, 20.129646, 0, -28.340027)
+
+[node name="EA04_Env_Plants_Grass_01b29" type="Node3D" parent="Undergrowth" unique_id=1465934885 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.6901275, 0, 0.8435923, 0, 1.0899192, 0, -0.8435923, 0, -0.6901275, -37.86147, 0, 23.861767)
+
+[node name="EA04_Env_Tree_Root_01c16" type="Node3D" parent="Undergrowth" unique_id=1073586501 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.91836596, 0, -0.15502974, 0, 0.93135935, 0, 0.15502974, 0, 0.91836596, 1.9776955, 0, 30.704666)
+
+[node name="EA04_Env_Stone_Gray_01b22" type="Node3D" parent="Undergrowth" unique_id=823470716 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.22910996, 0, 0.7773787, 0, 0.8104375, 0, -0.7773787, 0, -0.22910996, -25.500877, 0, -19.430525)
+
+[node name="EA04_Env_Stone_Gray_01b23" type="Node3D" parent="Undergrowth" unique_id=1792619359 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.7847827, 0, -0.66426307, 0, 1.028168, 0, 0.66426307, 0, -0.7847827, -6.8759804, 0, -28.918045)
+
+[node name="EA04_Env_Rocks_Gray_01d18" type="Node3D" parent="Undergrowth" unique_id=1578765917 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.23616065, 0, 0.71226794, 0, 0.7503982, 0, -0.71226794, 0, 0.23616065, -27.18731, 0, -33.02083)
+
+[node name="EA04_Env_Tree_Root_01c17" type="Node3D" parent="Undergrowth" unique_id=2131030857 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.3361178, 0, -0.83790404, 0, 0.9028058, 0, 0.83790404, 0, 0.3361178, -24.221916, 0, 37.53779)
+
+[node name="EA04_Env_Plants_Grass_01a34" type="Node3D" parent="Undergrowth" unique_id=1306862906 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.2017764, 0, 0.58435816, 0, 1.3363162, 0, -0.58435816, 0, 1.2017764, 30.840385, 0, -10.092812)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c22" type="Node3D" parent="Undergrowth" unique_id=311995748 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(1.5523794, 0, 0.34053043, 0, 1.58929, 0, -0.34053043, 0, 1.5523794, 2.540718, 0, 1.5663567)
+
+[node name="EA04_Env_Stone_Gray_01b24" type="Node3D" parent="Undergrowth" unique_id=1342452984 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.6972046, 0, -0.62067306, 0, 0.9334502, 0, 0.62067306, 0, 0.6972046, 21.997929, 0, 23.231842)
+
+[node name="EA04_Env_Tree_Trunk_01b21" type="Node3D" parent="Undergrowth" unique_id=579606937 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.6415191, 0, -0.8114037, 0, 1.0343707, 0, 0.8114037, 0, 0.6415191, 4.124344, 0, -4.0160866)
+
+[node name="EA04_Env_Plants_Grass_01a35" type="Node3D" parent="Undergrowth" unique_id=615219514 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.82287425, 0, 0.81765693, 0, 1.1600366, 0, -0.81765693, 0, -0.82287425, 23.00415, 0, 15.857105)
+
+[node name="EA04_Env_Tree_Root_01c18" type="Node3D" parent="Undergrowth" unique_id=1903752208 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.24554849, 0, 0.9991233, 0, 1.0288544, 0, -0.9991233, 0, 0.24554849, -9.41395, 0, -21.761602)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c23" type="Node3D" parent="Undergrowth" unique_id=754643915 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(0.75521696, 0, 0.46027315, 0, 0.88442296, 0, -0.46027315, 0, 0.75521696, 11.59317, 0, -3.8465347)
+
+[node name="EA04_Env_Plants_Grass_01b30" type="Node3D" parent="Undergrowth" unique_id=1616473294 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.9003335, 0, -1.234983, 0, 1.528327, 0, 1.234983, 0, -0.9003335, -4.8175545, 0, -32.951767)
+
+[node name="EA04_Env_Plants_Cactus_01a23" type="Node3D" parent="Undergrowth" unique_id=1228266642 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.8657602, 0, -2.4845285e-05, 0, 0.8657602, 0, 2.4845285e-05, 0, -0.8657602, -21.20952, 0, 34.46839)
+
+[node name="EA04_Env_Rocks_Gray_01d19" type="Node3D" parent="Undergrowth" unique_id=1485184591 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.3501788, 0, 1.0723482, 0, 1.1280762, 0, -1.0723482, 0, 0.3501788, 28.775528, 0, -27.112652)
+
+[node name="EA04_Env_Tree_Trunk_01b22" type="Node3D" parent="Undergrowth" unique_id=762986277 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.81650305, 0, 0.12495205, 0, 0.8260086, 0, -0.12495205, 0, 0.81650305, -33.506413, 0, -25.293385)
+
+[node name="EA04_Env_Stone_Gray_01b25" type="Node3D" parent="Undergrowth" unique_id=1878840895 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.6095788, 0, -0.7648479, 0, 0.9780483, 0, 0.7648479, 0, 0.6095788, 13.726059, 0, 13.94558)
+
+[node name="EA04_Env_Plants_Grass_01a36" type="Node3D" parent="Undergrowth" unique_id=1428669771 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.113236256, 0, 0.8623848, 0, 0.8697873, 0, -0.8623848, 0, 0.113236256, -38.645866, 0, 21.44944)
+
+[node name="EA04_Env_Stone_Gray_01b26" type="Node3D" parent="Undergrowth" unique_id=186512704 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.8703491, 0, 0.21269773, 0, 0.895962, 0, -0.21269773, 0, -0.8703491, 34.484077, 0, 21.906452)
+
+[node name="EA04_Env_Tree_Trunk_01b23" type="Node3D" parent="Undergrowth" unique_id=914800050 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.29742315, 0, -0.73343873, 0, 0.7914499, 0, 0.73343873, 0, -0.29742315, 11.1522255, 0, 34.61171)
+
+[node name="EA04_Env_Tree_Root_01c19" type="Node3D" parent="Undergrowth" unique_id=1687799813 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.8776849, 0, -0.092473276, 0, 0.88254297, 0, 0.092473276, 0, -0.8776849, 1.8835793, 0, 16.32412)
+
+[node name="EA04_Env_Plants_Cactus_01a24" type="Node3D" parent="Undergrowth" unique_id=1940732109 instance=ExtResource("14_8y25l")]
+transform = Transform3D(1.0588795, 0, -0.2734003, 0, 1.0936058, 0, 0.2734003, 0, 1.0588795, -24.837685, 0, -20.93074)
+
+[node name="EA04_Env_Tree_Trunk_01b24" type="Node3D" parent="Undergrowth" unique_id=1113119497 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.083224826, 0, 0.8278758, 0, 0.8320485, 0, -0.8278758, 0, 0.083224826, 2.9942741, 0, -26.060965)
+
+[node name="EA04_Env_Plants_Grass_01b31" type="Node3D" parent="Undergrowth" unique_id=653875781 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.072150454, 0, 1.4236832, 0, 1.4255102, 0, -1.4236832, 0, 0.072150454, 18.639427, 0, 32.595657)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c24" type="Node3D" parent="Undergrowth" unique_id=1537432367 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-1.5282844, 0, 0.337491, 0, 1.565105, 0, -0.337491, 0, -1.5282844, 36.544014, 0, -5.6559677)
+
+[node name="EA04_Env_Plants_Grass_01b32" type="Node3D" parent="Undergrowth" unique_id=1453027041 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.84874374, 0, 0.125628, 0, 0.85799086, 0, -0.125628, 0, -0.84874374, 0.030342102, 0, -18.229897)
+
+[node name="EA04_Env_Tree_Trunk_01b25" type="Node3D" parent="Undergrowth" unique_id=727526994 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.54924035, 0, -0.45182133, 0, 0.7112014, 0, 0.45182133, 0, -0.54924035, -0.19568634, 0, 24.653168)
+
+[node name="EA04_Env_Plants_Cactus_01a25" type="Node3D" parent="Undergrowth" unique_id=976130135 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.44300324, 0, -0.6446377, 0, 0.78218263, 0, 0.6446377, 0, 0.44300324, -4.6963654, 0, -21.48401)
+
+[node name="EA04_Env_Plants_Grass_01a37" type="Node3D" parent="Undergrowth" unique_id=1185602032 instance=ExtResource("7_55t4m")]
+transform = Transform3D(1.1476859, 0, -0.9628852, 0, 1.4981091, 0, 0.9628852, 0, 1.1476859, 24.54618, 0, -21.531475)
+
+[node name="EA04_Env_Rocks_Gray_01d20" type="Node3D" parent="Undergrowth" unique_id=172839890 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.46352962, 0, 0.71838576, 0, 0.854949, 0, -0.71838576, 0, -0.46352962, 26.627281, 0, -36.32319)
+
+[node name="EA04_Env_Stone_Gray_01b27" type="Node3D" parent="Undergrowth" unique_id=503842975 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.7355325, 0, 0.740367, 0, 1.0436242, 0, -0.740367, 0, -0.7355325, -9.278851, 0, -23.382685)
+
+[node name="EA04_Env_Stone_Gray_01b28" type="Node3D" parent="Undergrowth" unique_id=2128530677 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.9035978, 0, -0.2446348, 0, 0.9361277, 0, 0.2446348, 0, 0.9035978, 25.085037, 0, -28.331726)
+
+[node name="EA04_Env_Stone_Gray_01b29" type="Node3D" parent="Undergrowth" unique_id=367770776 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.5783439, 0, -0.78688645, 0, 0.9765613, 0, 0.78688645, 0, 0.5783439, 19.366165, 0, 6.5620003)
+
+[node name="EA04_Env_Stone_Gray_01b30" type="Node3D" parent="Undergrowth" unique_id=1195731828 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.5317925, 0, -1.0245281, 0, 1.1543229, 0, 1.0245281, 0, 0.5317925, 36.637215, 0, -38.772125)
+
+[node name="EA04_Env_Plants_Cactus_01a26" type="Node3D" parent="Undergrowth" unique_id=1455261413 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.34682065, 0, 0.89025307, 0, 0.955424, 0, -0.89025307, 0, 0.34682065, -13.1912155, 0, 6.5088043)
+
+[node name="EA04_Env_Plants_Grass_01a38" type="Node3D" parent="Undergrowth" unique_id=2111623628 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.9851169, 0, -1.1558828, 0, 1.5187234, 0, 1.1558828, 0, 0.9851169, -25.315176, 0, -33.922905)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c25" type="Node3D" parent="Undergrowth" unique_id=1614110806 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.75784373, 0, 1.2671767, 0, 1.476504, 0, -1.2671767, 0, -0.75784373, -16.466665, 0, -10.583614)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c26" type="Node3D" parent="Undergrowth" unique_id=845655681 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.77416784, 0, -0.39655322, 0, 0.86982197, 0, 0.39655322, 0, -0.77416784, 37.476303, 0, -16.18286)
+
+[node name="EA04_Env_Tree_Root_01c20" type="Node3D" parent="Undergrowth" unique_id=1899957000 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.609759, 0, -1.0333304, 0, 1.1998241, 0, 1.0333304, 0, -0.609759, 38.6688, 0, 30.736923)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c27" type="Node3D" parent="Undergrowth" unique_id=853280191 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(0.24606475, 0, 0.9819321, 0, 1.0122937, 0, -0.9819321, 0, 0.24606475, 0.98243713, 0, -13.294008)
+
+[node name="EA04_Env_Tree_Trunk_01b26" type="Node3D" parent="Undergrowth" unique_id=2009977312 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.79263115, 0, -0.42320308, 0, 0.8985349, 0, 0.42320308, 0, 0.79263115, 35.906227, 0, -31.165195)
+
+[node name="EA04_Env_Stone_Gray_01b31" type="Node3D" parent="Undergrowth" unique_id=231691994 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.7991537, 0, -0.42258283, 0, 0.9040038, 0, 0.42258283, 0, 0.7991537, 21.636444, 0, 32.999702)
+
+[node name="EA04_Env_Rocks_Gray_01d21" type="Node3D" parent="Undergrowth" unique_id=1630988778 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.90675235, 0, 0.75526994, 0, 1.1800985, 0, -0.75526994, 0, -0.90675235, 0.019107819, 0, 36.896317)
+
+[node name="EA04_Env_Plants_Cactus_01a27" type="Node3D" parent="Undergrowth" unique_id=924507140 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.26787883, 0, 1.0483158, 0, 1.0820005, 0, -1.0483158, 0, -0.26787883, 33.950226, 0, 21.57473)
+
+[node name="EA04_Env_Plants_Grass_01a39" type="Node3D" parent="Undergrowth" unique_id=1120744090 instance=ExtResource("7_55t4m")]
+transform = Transform3D(0.9799527, 0, -0.8454653, 0, 1.2942638, 0, 0.8454653, 0, 0.9799527, 11.461292, 0, -32.482994)
+
+[node name="EA04_Env_Rocks_Gray_01d22" type="Node3D" parent="Undergrowth" unique_id=1963275674 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(1.0400121, 0, 0.16282515, 0, 1.052681, 0, -0.16282515, 0, 1.0400121, -19.322989, 0, -14.530918)
+
+[node name="EA04_Env_Rocks_Gray_01d23" type="Node3D" parent="Undergrowth" unique_id=1303366082 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(0.77555686, 0, 0.66418654, 0, 1.0210936, 0, -0.66418654, 0, 0.77555686, -21.105974, 0, -14.1412735)
+
+[node name="EA04_Env_Tree_Root_01c21" type="Node3D" parent="Undergrowth" unique_id=1652409774 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.53297836, 0, 0.57811046, 0, 0.7863063, 0, -0.57811046, 0, 0.53297836, 27.806229, 0, 30.218185)
+
+[node name="EA04_Env_Tree_Trunk_01b27" type="Node3D" parent="Undergrowth" unique_id=91234109 instance=ExtResource("13_et7gx")]
+transform = Transform3D(0.3119199, 0, 0.6573206, 0, 0.72757435, 0, -0.6573206, 0, 0.3119199, 3.8663063, 0, 11.880554)
+
+[node name="EA04_Env_Plants_Grass_01b33" type="Node3D" parent="Undergrowth" unique_id=1351468665 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(1.0737958, 0, 0.22467077, 0, 1.097048, 0, -0.22467077, 0, 1.0737958, 21.82119, 0, 16.388596)
+
+[node name="EA04_Env_Tree_Root_01c22" type="Node3D" parent="Undergrowth" unique_id=692476530 instance=ExtResource("8_nme31")]
+transform = Transform3D(1.1059986, 0, 0.0508307, 0, 1.107166, 0, -0.0508307, 0, 1.1059986, 36.804802, 0, -5.8158836)
+
+[node name="EA04_Env_Plants_Grass_01b34" type="Node3D" parent="Undergrowth" unique_id=1788256966 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(-0.5869821, 0, 1.3017461, 0, 1.4279674, 0, -1.3017461, 0, -0.5869821, -38.059044, 0, 33.023163)
+
+[node name="EA04_Env_Plants_Cactus_01a28" type="Node3D" parent="Undergrowth" unique_id=1107308974 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.32994273, 0, 0.6878107, 0, 0.7628537, 0, -0.6878107, 0, -0.32994273, 14.868244, 0, 21.472755)
+
+[node name="EA04_Env_Tree_Trunk_01b28" type="Node3D" parent="Undergrowth" unique_id=1590289761 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.73438096, 0, -0.35284814, 0, 0.8147498, 0, 0.35284814, 0, -0.73438096, 35.10141, 0, 17.425114)
+
+[node name="EA04_Env_Plants_Cactus_01a29" type="Node3D" parent="Undergrowth" unique_id=254063178 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.95662546, 0, -0.36838865, 0, 1.0251061, 0, 0.36838865, 0, 0.95662546, 23.495491, 0, -4.2063713)
+
+[node name="EA04_Env_Plants_Cactus_01a30" type="Node3D" parent="Undergrowth" unique_id=25380104 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.6958082, 0, 0.12574662, 0, 0.70707935, 0, -0.12574662, 0, -0.6958082, -10.763781, 0, -30.653347)
+
+[node name="EA04_Env_Plants_Grass_01a40" type="Node3D" parent="Undergrowth" unique_id=2004519543 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-1.1612074, 0, 0.9153857, 0, 1.4786257, 0, -0.9153857, 0, -1.1612074, 14.936768, 0, 6.825035)
+
+[node name="EA04_Env_Plants_Grass_01a41" type="Node3D" parent="Undergrowth" unique_id=1984124654 instance=ExtResource("7_55t4m")]
+transform = Transform3D(-0.2555738, 0, 1.3731405, 0, 1.3967221, 0, -1.3731405, 0, -0.2555738, 5.7620277, 0, 34.924942)
+
+[node name="EA04_Env_Plants_Cactus_01a31" type="Node3D" parent="Undergrowth" unique_id=1154402094 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.86024505, 0, 0.5210048, 0, 1.0057174, 0, -0.5210048, 0, -0.86024505, 26.716415, 0, -4.4134293)
+
+[node name="EA04_Env_Tree_Root_01c23" type="Node3D" parent="Undergrowth" unique_id=1792589343 instance=ExtResource("8_nme31")]
+transform = Transform3D(-0.89135474, 0, -0.45926103, 0, 1.0027133, 0, 0.45926103, 0, -0.89135474, 1.9811783, 0, 21.512848)
+
+[node name="EA04_Env_Tree_Root_01c24" type="Node3D" parent="Undergrowth" unique_id=104160596 instance=ExtResource("8_nme31")]
+transform = Transform3D(0.5045846, 0, -0.970435, 0, 1.0937778, 0, 0.970435, 0, 0.5045846, 36.905205, 0, -16.305153)
+
+[node name="EA04_Env_Stone_Gray_01b32" type="Node3D" parent="Undergrowth" unique_id=957224570 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.35635188, 0, -0.96160465, 0, 1.0255097, 0, 0.96160465, 0, 0.35635188, -22.183865, 0, 12.978992)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c28" type="Node3D" parent="Undergrowth" unique_id=1970258857 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.049463086, 0, 1.1408229, 0, 1.1418947, 0, -1.1408229, 0, -0.049463086, 30.509445, 0, -4.362137)
+
+[node name="EA04_Env_Tree_Trunk_01b29" type="Node3D" parent="Undergrowth" unique_id=1276169346 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.75718975, 0, -0.3210394, 0, 0.822437, 0, 0.3210394, 0, -0.75718975, 23.334656, 0, 21.263538)
+
+[node name="EA04_Env_Rocks_Gray_01d24" type="Node3D" parent="Undergrowth" unique_id=1855151612 instance=ExtResource("12_rcjwo")]
+transform = Transform3D(-0.7199695, 0, 0.79167974, 0, 1.0700995, 0, -0.79167974, 0, -0.7199695, -11.892086, 0, -30.136694)
+
+[node name="EA04_Env_Plants_Cactus_01a32" type="Node3D" parent="Undergrowth" unique_id=2064165873 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.7777685, 0, -0.49822906, 0, 0.92366445, 0, 0.49822906, 0, -0.7777685, 23.585281, 0, -10.660727)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c29" type="Node3D" parent="Undergrowth" unique_id=691854026 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-0.100069605, 0, -0.9983609, 0, 1.0033635, 0, 0.9983609, 0, -0.100069605, 19.700722, 0, -19.439648)
+
+[node name="EA04_Env_Plants_Grass_Dry_01c30" type="Node3D" parent="Undergrowth" unique_id=294240200 instance=ExtResource("9_0vcn0")]
+transform = Transform3D(-1.2672836, 0, 0.48625517, 0, 1.3573694, 0, -0.48625517, 0, -1.2672836, -3.7507706, 0, -39.67933)
+
+[node name="EA04_Env_Plants_Cactus_01a33" type="Node3D" parent="Undergrowth" unique_id=1647526580 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-1.1255363, 0, -0.24460222, 0, 1.1518083, 0, 0.24460222, 0, -1.1255363, -36.24611, 0, -5.210575)
+
+[node name="EA04_Env_Plants_Grass_01b35" type="Node3D" parent="Undergrowth" unique_id=800084145 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.48799828, 0, -1.0564197, 0, 1.1636859, 0, 1.0564197, 0, 0.48799828, -38.47715, 0, 35.252205)
+
+[node name="EA04_Env_Plants_Grass_01b36" type="Node3D" parent="Undergrowth" unique_id=327676264 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.2929283, 0, -1.0073813, 0, 1.0491064, 0, 1.0073813, 0, 0.2929283, 17.74435, 0, -2.217373)
+
+[node name="EA04_Env_Stone_Gray_01b33" type="Node3D" parent="Undergrowth" unique_id=57821658 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(0.9340549, 0, 0.5452358, 0, 1.0815455, 0, -0.5452358, 0, 0.9340549, -3.9700432, 0, 31.676987)
+
+[node name="EA04_Env_Plants_Grass_01b37" type="Node3D" parent="Undergrowth" unique_id=185317383 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.2905824, 0, -1.4989394, 0, 1.5268456, 0, 1.4989394, 0, 0.2905824, -17.158377, 0, 29.139717)
+
+[node name="EA04_Env_Tree_Trunk_01b30" type="Node3D" parent="Undergrowth" unique_id=891053917 instance=ExtResource("13_et7gx")]
+transform = Transform3D(-0.79416674, 0, 0.0062292903, 0, 0.7941912, 0, -0.0062292903, 0, -0.79416674, 36.085037, 0, 13.640839)
+
+[node name="EA04_Env_Stone_Gray_01b34" type="Node3D" parent="Undergrowth" unique_id=1816709478 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-1.0225683, 0, 0.31798658, 0, 1.0708696, 0, -0.31798658, 0, -1.0225683, 39.682076, 0, 36.974655)
+
+[node name="EA04_Env_Stone_Gray_01b35" type="Node3D" parent="Undergrowth" unique_id=928879820 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(-0.0065281023, 0, -0.7445122, 0, 0.7445408, 0, 0.7445122, 0, -0.0065281023, -16.950096, 0, -37.067844)
+
+[node name="EA04_Env_Plants_Grass_01b38" type="Node3D" parent="Undergrowth" unique_id=2091819082 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.6442045, 0, 1.1025612, 0, 1.2769654, 0, -1.1025612, 0, 0.6442045, 21.097126, 0, -9.392216)
+
+[node name="EA04_Env_Plants_Cactus_01a34" type="Node3D" parent="Undergrowth" unique_id=1909354651 instance=ExtResource("14_8y25l")]
+transform = Transform3D(0.904326, 0, 0.7518078, 0, 1.176019, 0, -0.7518078, 0, 0.904326, 15.896835, 0, 24.965256)
+
+[node name="EA04_Env_Plants_Cactus_01a35" type="Node3D" parent="Undergrowth" unique_id=1177233599 instance=ExtResource("14_8y25l")]
+transform = Transform3D(1.1000162, 0, 0.3083449, 0, 1.1424152, 0, -0.3083449, 0, 1.1000162, -2.2708626, 0, 37.63787)
+
+[node name="EA04_Env_Stone_Gray_01b36" type="Node3D" parent="Undergrowth" unique_id=726721186 instance=ExtResource("10_8rjbf")]
+transform = Transform3D(1.063098, 0, 0.1057137, 0, 1.0683411, 0, -0.1057137, 0, 1.063098, 36.765236, 0, -9.244726)
+
+[node name="EA04_Env_Plants_Cactus_01a36" type="Node3D" parent="Undergrowth" unique_id=424435065 instance=ExtResource("14_8y25l")]
+transform = Transform3D(-0.7379934, 0, -0.86274844, 0, 1.1353278, 0, 0.86274844, 0, -0.7379934, 0.19815826, 0, -14.268356)
+
+[node name="EA04_Env_Plants_Grass_01b39" type="Node3D" parent="Undergrowth" unique_id=1851769790 instance=ExtResource("11_dh1bf")]
+transform = Transform3D(0.8342681, 0, 0.21938618, 0, 0.86263174, 0, -0.21938618, 0, 0.8342681, 1.7320099, 0, 12.782928)
+
+[node name="EA04_Prop_Fireplace_01a" type="Node3D" parent="Undergrowth" unique_id=1774199353 instance=ExtResource("15_nhth7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+
+[node name="EA04_Env_Tree_Trunk_01a" type="Node3D" parent="Undergrowth" unique_id=1381948896 instance=ExtResource("16_v4af6")]
+transform = Transform3D(0.17364822, 0, 0.9848077, 0, 1, 0, -0.9848077, 0, 0.17364822, 2.2, 0.25, 0.5)
+
+[node name="EA04_Prop_Barrel_01a" type="Node3D" parent="Undergrowth" unique_id=1279410270 instance=ExtResource("17_fc75i")]
+transform = Transform3D(0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254, -2.4, 0, 1.2)
+
+[node name="Shot_A_Clearing" type="Camera3D" parent="." unique_id=1060926490]
+transform = Transform3D(0.7808688, -0.04540802, 0.6230425, 0, 0.9973547, 0.0726883, -0.62469506, -0.056760024, 0.77880317, 5, 1.7, 6.5)
+fov = 60.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_B_Canopy" type="Camera3D" parent="." unique_id=1472605000]
+transform = Transform3D(0.78631836, 0.2479155, 0.5658987, 0, 0.9159582, -0.40127367, -0.6178215, 0.31552884, 0.72023475, -3, 1.2, -4)
+fov = 70.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_C_Aerial" type="Camera3D" parent="." unique_id=403912779]
+transform = Transform3D(0.7399401, -0.30299076, 0.6005708, 0, 0.8928127, 0.45042813, -0.6726728, -0.33328983, 0.6606279, 40, 30, 44)
+fov = 50.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_D_Edge" type="Camera3D" parent="." unique_id=1424548147]
+transform = Transform3D(0.15205719, 0.018782735, 0.9881932, 0, 0.9998194, -0.019003715, -0.98837173, 0.0028896516, 0.15202972, 52, 3, 8)
+fov = 45.0
+near = 0.1
+far = 1500.0
+
+[node name="BenchPath" type="Path3D" parent="." unique_id=911084092]
+curve = SubResource("Curve3D_8gycm")
+metadata/bench_seconds = 25.0
+
+[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=268774997]
+rotation_mode = 4
+loop = false
+
+[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=1807176770]
+fov = 60.0
+near = 0.1
+far = 1500.0

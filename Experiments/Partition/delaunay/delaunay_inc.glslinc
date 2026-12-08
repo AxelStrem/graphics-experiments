@@ -1,0 +1,305 @@
+// Shared by the Delaunay partition's shaders: the vertices' extra state, their fans (the
+// triangulation, as each vertex sees it), and point location in it.
+//
+// The vertices are voronoi_sites.glslinc's Site records (position, the descent's running
+// moments, age, state; the weight w stays 0), so the Voronoi partition's bucket grid
+// (voronoi_grid.glsl) and nearest-site search (voronoi_search.glslinc) serve unchanged.
+// Beside them, per vertex:
+//   - VertInfo: what kind of vertex it is (free, sliding along a side of the frame, or a
+//     fixed corner), and for a dying one the neighbour it collapses onto and the frames left;
+//   - a colour, q (partition_fit.glslinc's fitting space) in rgb, w < 0 while never set.
+//
+// The fan of vertex v is its Delaunay neighbours in order round it, each consecutive pair
+// with v a triangle: FSTRIDE ints, [0] the count, [1] FAN_CLOSED if the fan goes all the
+// way round (an inner vertex) and FAN_TRUNCATED if it had more than FMAX neighbours,
+// [2] the nearest neighbour (-1 if none), [4 + k] the k-th neighbour. "Round" is the turn of positive cross product: every triangle
+// (v, n_k, n_k+1) has cross(n_k - v, n_k+1 - v) > 0. A triangle (a, b, c) of that turn is
+// written "positive" below. Positions are in height units: x from 0 to the aspect, y 0 to 1.
+
+#define KIND_FREE 0
+#define KIND_LEFT 1
+#define KIND_RIGHT 2
+#define KIND_TOP 3
+#define KIND_BOTTOM 4
+#define KIND_CORNER 5
+
+// VertInfo, an ivec4: x the kind, y the neighbour a dying vertex collapses onto, z the
+// frames left until it is there, w unused.
+
+#define FMAX 16
+#define FSTRIDE 20
+#define FAN_FIRST 4
+#define FAN_CLOSED 1
+#define FAN_TRUNCATED 2
+
+// The per-vertex sums of the stats pass, ints in fixed point.
+//   0 sum lambda (the vertex's weight over its samples), 1-3 sum lambda * residual (q),
+//   4-5 the energy's gradient with respect to the position (colour and edge terms),
+//   6 the cost of removing the vertex, 7 its residual (the error of the samples it is the
+//   nearest corner of), 8 its worst such sample (packed: weight, index), 9 those samples'
+//   count.
+#define ASTRIDE 12
+#define A_W 0
+#define A_R 1
+#define A_GRAD 4
+#define A_REMOVAL 6
+#define A_RESIDUAL 7
+#define A_WORST 8
+#define A_N 9
+const float W_S = 4096.0;
+const float GRAD_S = 256.0;
+const float GRAD_CLAMP = 65535.0;
+const float R_S = 4096.0;
+// The fit grid has at most 2^SEED_BITS samples (DelaunayEffect._fit_grid).
+#define SEED_BITS 18u
+#define SEED_MASK 0x3ffffu
+
+// The control block: counters of the triangulation and the walks, and the live count.
+#define CTL_TRIANGLES 0
+#define CTL_FAN_MISMATCH 1
+#define CTL_TRUNCATED 2
+#define CTL_LIVE 3
+#define CTL_WALK_FAIL 4
+#define CTL_OPEN 5
+#define CTL_COUNT 8
+
+float cross2(vec2 a, vec2 b) {
+	return a.x * b.y - a.y * b.x;
+}
+
+vec2 rot90(vec2 u) {
+	return vec2(-u.y, u.x);
+}
+
+#ifdef HAS_BUCKETS
+// The nearest vertex to p, from the buckets: voronoi_search.glslinc's ring search, stopped
+// as soon as no vertex beyond the rings can be nearer than the nearest found (that search
+// goes on to the second nearest, which point location does not need).
+int nearest_vertex(vec2 p, Grid grid) {
+	int best = -1;
+	float best_d = 1.0e30;
+	int nb = grid.size.x * grid.size.y;
+	ivec2 b0 = clamp(ivec2(floor(p / grid.side)), ivec2(0), grid.size - 1);
+	int max_r = max(grid.size.x, grid.size.y);
+	for (int r = 0; r <= max_r; r++) {
+		for (int dy = -r; dy <= r; dy++) {
+			int dx_step = (dy == -r || dy == r) ? 1 : max(2 * r, 1);
+			for (int dx = -r; dx <= r; dx += dx_step) {
+				ivec2 b = b0 + ivec2(dx, dy);
+				if (any(lessThan(b, ivec2(0))) || any(greaterThanEqual(b, grid.size))) {
+					continue;
+				}
+				int bucket = b.y * grid.size.x + b.x;
+				uint first = buckets[nb + bucket];
+				uint last = buckets[nb + bucket + 1];
+				for (uint e = first; e < last; e++) {
+					int k = int(buckets[2 * nb + 1 + int(e)]);
+					vec2 d = p - sites[k].pos;
+					float dd = dot(d, d);
+					if (dd < best_d && sites[k].state != SITE_DEAD) {
+						best_d = dd;
+						best = k;
+					}
+				}
+			}
+		}
+		float reach = float(r) * grid.side;
+		if (reach * reach > best_d) {
+			break;
+		}
+	}
+	return best;
+}
+#endif
+
+#ifdef HAS_FANS
+// Include after declaring `Site sites[]` and `int fans[]`.
+
+int fan_count(int v) {
+	return fans[v * FSTRIDE];
+}
+
+int fan_nearest(int v) {
+	return fans[v * FSTRIDE + 2];
+}
+
+bool fan_closed(int v) {
+	return (fans[v * FSTRIDE + 1] & FAN_CLOSED) != 0;
+}
+
+int fan_at(int v, int k) {
+	return fans[v * FSTRIDE + FAN_FIRST + k];
+}
+
+// The number of triangles in v's fan: as many as neighbours if it is closed, one less if not.
+int fan_triangles(int v) {
+	int n = fan_count(v);
+	return fan_closed(v) ? (n >= 3 ? n : 0) : max(n - 1, 0);
+}
+
+// The neighbour after b round c, so that (c, b, x) is a positive triangle of c's fan; -1
+// if b is not in it, or is its open end.
+int fan_next(int c, int b) {
+	int n = fan_count(c);
+	bool closed = fan_closed(c);
+	for (int k = 0; k < n; k++) {
+		if (fan_at(c, k) == b) {
+			if (k + 1 < n) {
+				return fan_at(c, k + 1);
+			}
+			return closed ? fan_at(c, 0) : -1;
+		}
+	}
+	return -1;
+}
+
+// The neighbour before c round b, so that (b, x, c) is a positive triangle of b's fan; -1 if
+// c is not in it, or is its open start.
+int fan_prev(int b, int c) {
+	int n = fan_count(b);
+	bool closed = fan_closed(b);
+	for (int k = 0; k < n; k++) {
+		if (fan_at(b, k) == c) {
+			if (k > 0) {
+				return fan_at(b, k - 1);
+			}
+			return closed && n > 0 ? fan_at(b, n - 1) : -1;
+		}
+	}
+	return -1;
+}
+
+// The third corner x of the triangle across the edge b-c from a positive triangle that has
+// it as b then c, so that (c, b, x) is positive: from c's fan, or where c's fan does not
+// have it (the fans disagree there), from b's.
+int across(int b, int c) {
+	int x = fan_next(c, b);
+	return x >= 0 ? x : fan_prev(b, c);
+}
+
+// The barycentric coordinates of p in the triangle (a, b, c); the gradients of the three
+// coordinates come with tri_gradients.
+vec3 barycentric(vec2 p, vec2 a, vec2 b, vec2 c) {
+	float area2 = cross2(b - a, c - a);
+	if (abs(area2) < 1.0e-12) {
+		return vec3(-1.0);
+	}
+	float la = cross2(c - b, p - b) / area2;
+	float lb = cross2(a - c, p - c) / area2;
+	return vec3(la, lb, 1.0 - la - lb);
+}
+
+// d lambda_a / dp and so on, for the positive triangle (a, b, c).
+void tri_gradients(vec2 a, vec2 b, vec2 c, out vec2 ga, out vec2 gb, out vec2 gc) {
+	float area2 = max(cross2(b - a, c - a), 1.0e-12);
+	ga = rot90(c - b) / area2;
+	gb = rot90(a - c) / area2;
+	gc = rot90(b - a) / area2;
+}
+
+// Finds the triangle of p, starting from the vertex v nearest it: first the wedge of v's
+// fan that p lies in, then a walk across the edge p is beyond, from triangle to triangle,
+// until p is inside. Usually that is v's own triangle or the one across from it. Fans that
+// disagree (where the triangulation of one vertex's neighbours missed a Delaunay neighbour)
+// can make the walk fail: then the triangle it got closest in is returned, with p's
+// coordinates clamped into it, and the result is false.
+bool locate(vec2 p, int v, out ivec3 tri, out vec3 lam) {
+	tri = ivec3(-1);
+	lam = vec3(1.0, 0.0, 0.0);
+	if (v < 0) {
+		return false;
+	}
+	int n = fan_count(v);
+	int nt = fan_triangles(v);
+	if (nt == 0) {
+		tri = ivec3(v);
+		return false;
+	}
+	vec2 pv = sites[v].pos;
+	vec2 d = p - pv;
+	// The wedge: the triangle (v, n_k, n_k+1) with p between its two edges from v. Where p
+	// is outside every wedge (beyond an open fan's ends), the one whose edges it is least
+	// outside.
+	int best_k = -1;
+	vec2 e0 = sites[fan_at(v, 0)].pos - pv;
+	for (int k = 0; k < nt && best_k < 0; k++) {
+		vec2 e1 = sites[fan_at(v, (k + 1) % n)].pos - pv;
+		if (cross2(e0, d) >= 0.0 && cross2(d, e1) >= 0.0) {
+			best_k = k;
+		}
+		e0 = e1;
+	}
+	if (best_k < 0) {
+		best_k = 0;
+		float best_out = -1.0e30;
+		for (int k = 0; k < nt; k++) {
+			vec2 a0 = sites[fan_at(v, k)].pos - pv;
+			vec2 a1 = sites[fan_at(v, (k + 1) % n)].pos - pv;
+			float s = min(cross2(a0, d) / max(length(a0), 1.0e-9), cross2(d, a1) / max(length(a1), 1.0e-9));
+			if (s > best_out) {
+				best_out = s;
+				best_k = k;
+			}
+		}
+	}
+	ivec3 t = ivec3(v, fan_at(v, best_k), fan_at(v, (best_k + 1) % n));
+	ivec3 best_tri = t;
+	vec3 best_lam = vec3(1.0, 0.0, 0.0);
+	float best_min = -1.0e30;
+	for (int step = 0; step < 12; step++) {
+		vec3 l = barycentric(p, sites[t.x].pos, sites[t.y].pos, sites[t.z].pos);
+		float lmin = min(l.x, min(l.y, l.z));
+		if (lmin > best_min) {
+			best_min = lmin;
+			best_tri = t;
+			best_lam = l;
+		}
+		if (lmin >= -1.0e-5) {
+			break;
+		}
+		// Across the edge opposite the most negative coordinate: for the positive triangle
+		// (a, b, c), the triangle across b-c is (c, b, x), x after b round c.
+		ivec3 next;
+		if (l.x <= l.y && l.x <= l.z) {
+			next = ivec3(t.z, t.y, across(t.y, t.z));
+		} else if (l.y <= l.z) {
+			next = ivec3(t.x, t.z, across(t.z, t.x));
+		} else {
+			next = ivec3(t.y, t.x, across(t.x, t.y));
+		}
+		if (next.z < 0) {
+			break;
+		}
+		t = next;
+	}
+	bool found = best_min >= -1.0e-5;
+	// Where the walk got stuck (a hole between fans that disagree), every triangle of the
+	// fans round v: slow, but only for the few points that need it.
+	for (int m = 0; m < n && !found; m++) {
+		int u = fan_at(v, m);
+		int nu = fan_count(u);
+		int ntu = fan_triangles(u);
+		for (int k = 0; k < ntu; k++) {
+			ivec3 tt = ivec3(u, fan_at(u, k), fan_at(u, (k + 1) % nu));
+			vec3 l = barycentric(p, sites[tt.x].pos, sites[tt.y].pos, sites[tt.z].pos);
+			float lmin = min(l.x, min(l.y, l.z));
+			if (lmin > best_min) {
+				best_min = lmin;
+				best_tri = tt;
+				best_lam = l;
+				if (lmin >= -1.0e-5) {
+					found = true;
+					break;
+				}
+			}
+		}
+	}
+	tri = best_tri;
+	if (!found) {
+		vec3 l = max(best_lam, vec3(0.0));
+		best_lam = l / max(l.x + l.y + l.z, 1.0e-9);
+	}
+	lam = best_lam;
+	return found;
+}
+#endif

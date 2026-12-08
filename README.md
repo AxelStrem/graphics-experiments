@@ -189,6 +189,7 @@ the capture runs the new one.
 | Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
 | Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
 | BSP partition | `Experiments/Partition/bsp/bsp_effect.gd` | `Scenes/Experiments/PartitionBSP/` | `Screenshots/partition_bsp/` (and `_crossfade`, `_s512`, `_regions`) |
+| Delaunay partition | `Experiments/Partition/delaunay/delaunay_effect.gd` | `Scenes/Experiments/PartitionDelaunay/`, `PartitionDelaunayFlat/` | `Screenshots/partition_delaunay/` (and `_flat`, `_wire`) |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/`, `NeuralImpostorVnet/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/`, `neural_impostor_vnet/` |
 
 ### Tetromino mosaic
@@ -1314,6 +1315,225 @@ its centroid. That is three new statistics in all three stats passes, a new solv
 choice of whether a region is linear or radial. That is a new fit, beyond what this item
 set out to do, which was to restyle the fit already there. Large regions rarely look
 radial anyway: the sky and the sand run one way, and the objects' cells are small.
+
+### Delaunay partition
+
+`DelaunayEffect` (`Experiments/Partition/delaunay/`) cuts the screen into the Delaunay
+triangles of a few hundred moving vertices (256 free ones by default). Each triangle is
+filled with the linear interpolation of its three vertex colours, or with their mean, for
+a low-poly look. Every frame:
+
+- the vertices take a step down the gradient of the fill's error;
+- their colours take a step of the least-squares fit;
+- vertices are born where the error is worst and retired where they cost least, a few at a
+  time.
+
+All of it runs on the GPU, with no readback. It reuses the prep pass and the fitting space
+(`partition_prep.glsl`, `partition_fit.glslinc`). It also reuses the Voronoi partition's
+bucket grid (`voronoi_grid.glsl`, unchanged), because the vertices are its `Site` records.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/delaunay/delaunay_effect.gd res://Scenes/Experiments/PartitionDelaunay
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/delaunay/delaunay_effect.gd res://Scenes/Experiments/PartitionDelaunayFlat --set fill_mode=1
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/PartitionDelaunay --out res://Screenshots/partition_delaunay --settle 240
+PARTITION_SET="line_px=1.0" godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/PartitionDelaunayFlat --out res://Screenshots/partition_delaunay_wire --only Blockout,DesertCamp,RuinsVista --settle 240
+```
+
+**Why the vertices have their own fit.** The Voronoi partition's sites are not triangulated
+as they are. Those sites are fitted so that the cell *boundaries* lie on the edges of
+objects, which puts the sites inside the objects. Their Delaunay edges would cross the
+object edges. For triangles, the *vertices* belong on the edges and corners, so they get
+their own energy and motion.
+
+**The vertices.** There are four kinds:
+
+- the free ones, `vertices` of them;
+- a fixed vertex on each corner of the frame;
+- vertices on each side of the frame, at half the spacing of a triangulation with the
+  typical edge length. They slide along their side and never leave it.
+
+The corners and sides make the triangles cover the whole frame. Each vertex has a position
+and a colour in q, the partition fit's space.
+
+**The triangulation, every frame** (`delaunay_tri.glsl`). It is kept as one *fan* per
+vertex: its Delaunay neighbours in order round it. There is no triangle list, and nothing is
+carried over from the last frame. For each vertex:
+
+- **Candidates.** The 6 nearest vertices in each of 8 directions (sectors) round it, from
+  the buckets. The rings of buckets are searched until every sector has its 6 within the
+  rings searched, or the frame ends in that direction.
+  - Taking candidates by sector, not the K nearest overall, is what makes this work. The
+    fitted vertices crowd onto edges. The 24 nearest of a vertex on an object's outline all
+    lie along the outline, so its Delaunay neighbour across an empty sky would be missed.
+- **Gift-wrapping.** The nearest candidate is always a Delaunay neighbour. From the edge to
+  it, the next neighbour round is the candidate on the edge's left whose circumcircle with
+  the edge bulges least to the left. That circle is empty of the other candidates. Wrapping
+  goes round until the first neighbour comes back. On the frame's sides, where nothing is
+  left on that side, it goes the other way round as well, which gives an open fan.
+
+A second dispatch counts the triangles, each once from its lowest-numbered vertex. It also
+checks that the fans agree: every triangle of a vertex's fan must be in its other two
+corners' fans.
+
+- With 3 candidates per sector, about 25 of the 1700 fan triangles disagreed each frame at
+  256 vertices, and they left holes.
+- With 4, about 5 disagreed.
+- With 6, 0 to 8 disagree at 256 vertices and at most about 30 of 25 000 at 4096.
+
+**Point location** (`delaunay_inc.glslinc`'s `locate`). Each pixel and fit sample does this:
+
+1. It finds its nearest vertex from the buckets.
+2. It finds the wedge of that vertex's fan it lies in.
+3. While it is outside that triangle, it walks across the edge it is beyond. The triangle
+   across an edge comes from either end's fan.
+
+Usually the walk ends in the nearest vertex's own triangle or the next one. Where the fans
+disagree and the walk gets stuck, every triangle of the fans round the nearest vertex is
+tried. The remaining failures are counted. With 6 candidates per sector, 0 to 2 of the
+roughly 130 000 fit samples a frame fail.
+
+**The colours** (`delaunay_stats.glsl`, `delaunay_update.glsl`). The least-squares
+piecewise-linear fit has a sparse normal matrix, M_uv = Σ λ_u λ_v over the fit samples.
+Rather than solving it, each frame takes one damped Jacobi step:
+
+c_v += `color_rate` · Σ λ_v (q − f) / Σ λ_v
+
+The sums are added with atomics in the stats pass. The divisor is the row sum of M, not its
+diagonal Σ λ_v², which the plan had. With the row sum the step never overshoots. With the
+diagonal it doubles a uniform error.
+
+A weak pull towards the mean of the neighbours' colours, worth one sample, is added. It
+gives a vertex whose triangles hold no samples its neighbours' colour, and a vertex with
+samples hardly feels it. Without it, tight clusters of vertices left where an object had
+been kept their old colour. They showed as dark needles in the sky.
+
+**The motion.**
+
+- **Colour term.** For a sample in triangle (a, b, c), moving corner a changes the sample's
+  coordinates by dλ_i/da = −λ_a ∇λ_i. So ∂f/∂a = −λ_a J, where J is the fill's gradient in
+  the triangle, and ∂|q − f|²/∂a = 2 λ_a Jᵀ(q − f). The fill is continuous across the
+  edges, so the energy has no boundary term, unlike the Voronoi partition's.
+- **Edge term.** A sample within `band` of an edge of its triangle pulls that edge towards
+  itself, in proportion to its edge strength. The pull is shared between the edge's two
+  ends by where along the edge the sample lies.
+- **Sliver penalty.** Every angle of a vertex's triangles under `min_angle_degrees` (15°)
+  costs (θ₀ − θ)². Its gradient with respect to the vertex comes from the triangles of the
+  vertex's fan.
+- **Step.** The step is the Voronoi partition's normalised descent, with momentum. `speed`
+  scales with the vertex's mean edge length, within 4x either way.
+
+**Births and deaths** (`delaunay_spawn.glsl`). These keep the free count at `vertices`.
+Every `swap_interval` frames, a birth and a death are paired, up to `max_changes` pairs a
+round, while the birth's residual is over `swap_ratio` times the death's cost.
+
+- **A birth** is a new vertex at the worst fit sample of the vertex with the most residual.
+  - The residual is counted per vertex, over the samples it is the nearest corner of. The
+    plan had it per triangle, which would need triangle indices.
+  - The new vertex takes the colour the fill already has there. Inserting a vertex into a
+    linear interpolant with its own value leaves the triangle it splits unchanged. Only
+    the Delaunay flips round it change the fill, a little.
+  - A vertex is not a source of births while it or a neighbour is younger than 15 frames,
+    so births do not pile up before the last one has settled.
+- **A death** retires the free vertex whose removal costs least. The cost is the change in
+  error if its colour were its nearest neighbour's: Σ (|r − λ_v (c_u − c_v)|² − |r|²).
+  - The dying vertex moves onto that neighbour over `fade_frames`, colour included, and is
+    freed when it gets there.
+  - Neither the neighbour nor any vertex something is dying onto may die meanwhile.
+- **Camera cuts.** On a cut (`reset_on_cut`, the BSP partition's test), the vertices start
+  again from an even spread. Otherwise the last shot's vertices linger in the new one,
+  clustered where its objects were.
+
+**Look.**
+
+- `fill_mode` `LINEAR` (the default) is the fitted fill, continuous across the edges, so it
+  needs no anti-aliasing.
+- `FLAT` fills each triangle with the mean of its vertex colours. That gives the faceted
+  low-poly look, anti-aliased over a pixel against the triangle across the nearest edge.
+  The scene copies of `PartitionDelaunayFlat` use it.
+- `line_px` draws a dark wire along the triangle edges.
+- The fill styles of "Fill styles" above work too. They take each triangle as a region,
+  with its centroid, its mean, and its three channels' slopes.
+- Debug views:
+  - `TRIANGLES`: a random colour per triangle, wired;
+  - `VERTICES`: born green, dying red, the sides' grey;
+  - `EDGES`: the edge strength;
+  - `RESIDUAL`: each pixel's error against the fill.
+
+**Measuring.** These are the same environment variables as the other partitions use.
+`PARTITION_PASS_TIMES` writes:
+
+```
+<frame> <vertices> <size> <live> <triangles> <mismatched> <truncated> <open> <walk_fail> <prep> <stats> <update> <grid> <tri> <check> <draw> <total>
+```
+
+The counters are read back every 15 frames, and only in this mode. `update` includes the
+spawn pass. `tri` is the fans and `check` the consistency count.
+
+```
+PARTITION_PASS_TIMES=times.txt PARTITION_SET="vertices=1024" godot --path . res://Experiments/Tetromino/tools/step_flythrough.tscn -- --scenes res://Scenes/Experiments/PartitionDelaunay --out <dir> --only RuinsVista --video --no-stills --seconds 6 --size 3840x2160
+```
+
+**What it costs.** These are GPU times on an RTX 3090, in ms. Each is the median over the
+120 frames after a 60-frame settle of the RuinsVista flythrough (stepped), and the lower of
+two runs. Whole runs land in a mode about twice as slow, as with the other partitions. Each
+entry is draw / total. "Triangulation" is the grid, fan and check passes together. The
+Voronoi partition's `GRID` figures are from its own table above.
+
+| Free vertices (triangles) | 1080p | 1080p triangulation | 4K | 4K triangulation | Voronoi `GRID` 1080p | Voronoi `GRID` 4K |
+| --- | --- | --- | --- | --- | --- | --- |
+| 64 (175) | 0.51 / 1.55 | 0.75 | 1.83 / 2.91 | 0.69 | 0.56 / 0.85 | 1.98 / 2.57 |
+| 256 (580) | 0.48 / 1.85 | 1.08 | 1.43 / 2.27 | 0.61 | 0.52 / 1.51 | 1.90 / 2.64 |
+| 1024 (2140) | 0.27 / 1.40 | 0.87 | 1.73 / 3.44 | 1.33 | 0.49 / 1.36 | 1.37 / 1.75 |
+| 4096 (8350) | 0.55 / 2.64 | 1.65 | 1.74 / 3.87 | 1.57 | 0.63 / 1.51 | 4.00 / 5.66 |
+
+- **The draw costs about what Voronoi `GRID`'s does,** 0.3 to 0.55 ms at 1080p and 1.4 to
+  1.8 ms at 4K. At 4096 vertices it is less than half. A pixel searches its single nearest
+  vertex (the first version searched two, as the Voronoi search does, and cost 35 % more at
+  4K), then usually tests one or two triangles.
+- **The triangulation is what costs:** 0.6 to 1.7 ms, whatever the count.
+  - Its time is set by the slowest vertex, not by the count. A vertex in an empty stretch
+    of sky searches far rings of buckets before every sector has 6 candidates, and that is
+    one long chain of dependent loads.
+  - So the effect's total is 1.4 to 2.6 ms at 1080p and 2.3 to 3.9 ms at 4K. That is up to
+    1.7 ms more than the Voronoi partition, and less at 4K with 256 or 4096 vertices.
+  - Moving the candidate lists from local arrays to shared memory helped little.
+  - A search shared among several threads per vertex, or the plan's kinetic triangulation
+    (keep the fans from frame to frame and only flip what moved), would remove most of
+    this cost. Neither was built.
+- **The fit costs little:** prep, stats and update together are 0.25 to 0.45 ms. The spawn
+  pass (in `update`) grows to 0.2 ms at 4096.
+
+**What it looks like** (`Screenshots/partition_delaunay/`, `_flat/`, `_wire/`; settled 240
+frames):
+
+- **The vertices go where they should.** The wire stills show them lined up along the
+  horizon, the fort's outline and Blockout's columns and tree. The sand and the sky are
+  spanned by a few long triangles fanning from the frame's sides.
+- **`FLAT`** is the classic low-poly picture. The facets follow the objects' outlines, and
+  their colours are the fitted ones, so the shading across a rock or the tree's cone reads
+  as faceted light.
+- **`LINEAR`** is soft. A continuous piecewise-linear fill cannot hold a step: a sharp
+  silhouette needs a strip of thin triangles along it, which the sliver penalty works
+  against. So objects look smeared across their outlines, more like Gouraud shading than
+  facets.
+  - Where a vertex's fitted colour overshoots to fit a thin dark line, star-shaped dark
+    spikes fan out from it along its edges.
+  - `FLAT` averages these away.
+
+**In motion** (`bench.mp4` of RuinsVista and DesertCamp in `Screenshots/partition_delaunay/`
+and `_flat/`):
+
+- Vertices slide and the triangulation flips without visible pops.
+- The plan's crossfade of the two diagonals across a flip was not needed. With `LINEAR` a
+  flip changes the fill over a quad, but only by the difference between the two diagonals'
+  interpolants, which is small where the four colours are near a plane.
+- The frame-to-frame change of RuinsVista's clip is a median of 0.46 grey levels, against
+  0.50 for the Voronoi partition's clip and 0.89 for the BSP partition's, measured the
+  same way here.
+- Its 95th percentile is higher (5.0 against 3.3): on the fast turn near the end, `FLAT`'s
+  hard facets change more per frame than smooth gradients do.
+- As with the other partitions, the triangles live in screen space and chase the picture
+  at `speed`.
 
 ## Neural impostors
 

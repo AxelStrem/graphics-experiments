@@ -80,6 +80,22 @@
 							"title": "BSP shards",
 							"description": "128 convex shards cut by a tree of splits, each line cutting only its own region, fitted by gradient descent; each shard a 1D gradient, new splits run in like cracks.",
 							"folder": "res://Scenes/Experiments/PartitionBSP"
+						},
+						{
+							"title": "Delaunay triangles",
+							"description": "The Delaunay triangles of 256 moving vertices fitted onto edges and corners; vertices born where the error is worst and collapsed where they cost least.",
+							"children": [
+								{
+									"title": "Linear fill",
+									"description": "Each triangle the linear interpolation of its three fitted vertex colours (fill_mode LINEAR).",
+									"folder": "res://Scenes/Experiments/PartitionDelaunay"
+								},
+								{
+									"title": "Flat facets",
+									"description": "Each triangle the mean of its three vertex colours, for a faceted low-poly look (fill_mode FLAT).",
+									"folder": "res://Scenes/Experiments/PartitionDelaunayFlat"
+								}
+							]
 						}
 					]
 				}

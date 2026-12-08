@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cwcyvembko8il"
+path="res://.godot/imported/delaunay_spawn.glsl-8ac203e0af03c41443b279582ed964fd.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/delaunay/delaunay_spawn.glsl"
+dest_files=["res://.godot/imported/delaunay_spawn.glsl-8ac203e0af03c41443b279582ed964fd.res"]
+
+[params]
+

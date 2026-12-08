@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cgsamvrwqj7ow"
+path="res://.godot/imported/delaunay_tri.glsl-0434b59b5c3df7bd23b432527048f6d8.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/delaunay/delaunay_tri.glsl"
+dest_files=["res://.godot/imported/delaunay_tri.glsl-0434b59b5c3df7bd23b432527048f6d8.res"]
+
+[params]
+
