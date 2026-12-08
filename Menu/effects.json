@@ -54,6 +54,11 @@
 							"title": "Straight lines",
 							"description": "32 straight lines across the frame, fitted to edges by gradient descent, each polygon a 1D gradient; new lines run in like cracks and old ones close.",
 							"folder": "res://Scenes/Experiments/PartitionLines"
+						},
+						{
+							"title": "BSP shards",
+							"description": "128 convex shards cut by a tree of splits, each line cutting only its own region, fitted by gradient descent; each shard a 1D gradient, new splits run in like cracks.",
+							"folder": "res://Scenes/Experiments/PartitionBSP"
 						}
 					]
 				}

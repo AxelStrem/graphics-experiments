@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://d3q2vgdnqt1q2"
+path="res://.godot/imported/bsp_grad.glsl-03b3da89afa6a90bab8e884139a8a161.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/bsp/bsp_grad.glsl"
+dest_files=["res://.godot/imported/bsp_grad.glsl-03b3da89afa6a90bab8e884139a8a161.res"]
+
+[params]
+

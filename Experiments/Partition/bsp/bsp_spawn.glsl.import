@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bns6i5epxw3qr"
+path="res://.godot/imported/bsp_spawn.glsl-f5c07191f6bf4a828370143f87206a83.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/bsp/bsp_spawn.glsl"
+dest_files=["res://.godot/imported/bsp_spawn.glsl-f5c07191f6bf4a828370143f87206a83.res"]
+
+[params]
+

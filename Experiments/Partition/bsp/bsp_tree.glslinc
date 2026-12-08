@@ -1,0 +1,15 @@
+// The BSP partition's descent, for the shaders that declare the packed tree: included
+// after bsp_inc.glslinc and the `tree` buffer (TNode).
+
+// Descends from node `i` to the leaf that holds p.
+uint bsp_descend(uint i, vec2 p) {
+	for (int k = 0; k <= MAXDEPTH; k++) {
+		uvec4 c = tree[i].k;
+		if (c.x == NONE) {
+			break;
+		}
+		vec4 g = tree[i].g;
+		i = dot(p, g.xy) > g.z ? c.y : c.x;
+	}
+	return i;
+}

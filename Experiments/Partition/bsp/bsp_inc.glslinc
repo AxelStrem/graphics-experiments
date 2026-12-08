@@ -1,0 +1,118 @@
+// Shared by the BSP partition's shaders (Experiments/Partition/bsp/): the tree of splits,
+// its packed form the per-sample and per-pixel passes descend, and the control block.
+//
+// The tree lives in a buffer of node slots. Node 0 is the root and always lives. A node is
+// either a leaf (a region of the partition, filled from its own statistics) or a split: a
+// line { p : dot(p - c, n) = rho }, n = (cos theta, sin theta), c the centre of the frame,
+// positions in height units (x from 0 to the aspect ratio, y from 0 to 1), as the line
+// partition's lines are. Child 1 holds the points on the line's positive side, child 0 the
+// rest. A split cuts only its own region, the frame clipped by the lines of its ancestors,
+// so every region is a convex polygon, and a pixel finds its leaf in O(depth) tests.
+//
+// Every node's fill lives in the slot of the same index. A leaf's is its region's fill. A
+// "twig", a split whose two children are both leaves, is fitted too, to the union of its
+// children: that is the region it would be if the split died. It gives the cost of
+// removing the split, and while the split is born or dies the draw blends between the two.
+// So no transition needs a fit of its own, and a node's fill stays in its slot while it
+// lives, which is what each frame's fill is blended with.
+//
+// Only a leaf whose parent is a settled split may be split, and only a twig may die, so a
+// pixel's path holds at most one node being born or dying: the last split on it.
+
+#define NODE_DEAD 0u
+#define NODE_LEAF 1u
+#define NODE_SPLIT 2u
+#define NODE_BORN 3u
+#define NODE_DYING 4u
+
+#define NONE 0xffffffffu
+
+// The most node slots (BspEffect sizes them from the leaf count), and the deepest a leaf
+// may be. A region is the frame clipped by at most MAXDEPTH lines, so its polygon has at
+// most MAXDEPTH + 4 corners.
+#define MAXN 4096
+#define MAXDEPTH 32
+#define MAXV (MAXDEPTH + 6)
+
+// Per node, GSTRIDE ints summed by the gradient pass (bsp_grad.glsl):
+//   0-1 the energy gradient of a split's line (offset, turn), 2 the samples in its band,
+//   3 a twig's removal cost, 4 a leaf's residual, 5 a leaf's best seed for a split (the
+//   sample's weight in the high bits, its index in the low SEED_BITS), 6 a leaf's samples.
+#define GSTRIDE 8
+#define G_RHO 0
+#define G_PHI 1
+#define G_BAND 2
+#define G_REMOVAL 3
+#define G_RESIDUAL 4
+#define G_SEED 5
+#define G_COUNT 6
+// The fit grid has at most 2^SEED_BITS samples (BspEffect._fit_grid).
+#define SEED_BITS 18u
+#define SEED_MASK 0x3ffffu
+// Fixed-point scale of the residual and removal sums, which run over whole regions.
+const float R_S = 1024.0;
+
+// The statistics of a region, partition_fit.glslinc's first 15 fields, positions taken
+// relative to the region's anchor (its polygon's centroid), LSTRIDE ints a slot.
+#define LSTRIDE 16
+
+// The control block.
+#define CTL_LEAVES 0
+#define CTL_SINCE 1
+#define CTL_WARM 2
+#define CTL_FRAMES 3
+#define CTL_DEPTH 4
+#define CTL_TRANSITIONS 5
+#define CTL_NODES 6
+
+struct Node {
+	// theta, rho, alpha (how far a crossfading split has faded in), age (frames)
+	vec4 a;
+	// The running means of the line's gradients (rho, turn) and of their squares.
+	vec4 b;
+	// seed u (where a growing split starts), extent (the half-length of its segment round
+	// the seed while it grows or retracts, < 0 for the whole chord), -, -
+	vec4 c;
+	// state, frames since it died, depth, side (1: the positive child of its parent)
+	vec4 d;
+	// child 0, child 1 (NONE for a leaf), parent (NONE for the root), -
+	uvec4 k;
+};
+
+// A node as the descending passes read it, refreshed every frame by bsp_geometry.glsl:
+//   g: n.x, n.y, c0 = dot(c, n) + rho, u0 = dot(c, n_perp), so that the signed distance is
+//      dot(p, n) - c0 and the position along the line dot(p, n_perp) - u0 (0 for a leaf);
+//   k: child 0 (NONE for a leaf, and for a dead slot), child 1, parent, state | twig << 4.
+struct TNode {
+	vec4 g;
+	uvec4 k;
+};
+
+// More of a node, for the passes that need it beside the tree:
+//   e: the segment a growing split has grown to, lowest and highest u (+-1e6 when whole),
+//      alpha (crossfade, else 1), depth;
+//   f: its region's centroid (the anchor of its statistics), area, -.
+struct NInfo {
+	vec4 e;
+	vec4 f;
+};
+
+const float PI = 3.14159265358979;
+
+uint tnode_state(uvec4 k) {
+	return k.w & 15u;
+}
+
+bool tnode_twig(uvec4 k) {
+	return (k.w & 16u) != 0u;
+}
+
+bool tnode_transition(uvec4 k) {
+	uint s = k.w & 15u;
+	return s == NODE_BORN || s == NODE_DYING;
+}
+
+// The signed distance from a split's line, and the position along it.
+vec2 line_du(vec4 g, vec2 p) {
+	return vec2(dot(p, g.xy) - g.z, dot(p, vec2(-g.y, g.x)) - g.w);
+}

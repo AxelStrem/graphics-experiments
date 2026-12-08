@@ -188,6 +188,7 @@ the capture runs the new one.
 | Tetromino mosaic, fixed colours | `Experiments/Tetromino/fixed/tetromino_fixed_effect.gd` | `Scenes/Experiments/TetrominoFixed/` | `Screenshots/tetromino_fixed/` (and `_flat`, `_grey`, `_scenefill`, `_hue`, `_changes`, `_fillers`) |
 | Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
 | Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
+| BSP partition | `Experiments/Partition/bsp/bsp_effect.gd` | `Scenes/Experiments/PartitionBSP/` | `Screenshots/partition_bsp/` (and `_crossfade`, `_s512`, `_regions`) |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/` |
 
 ### Tetromino mosaic
@@ -1008,6 +1009,196 @@ expressionist, cubist way:
 - Like the Voronoi cells, the lines live in screen space and chase the edges at `speed`.
   On the fast flythroughs (a 25 s path in 10 s) the lines lag the picture, and the scenes
   turn into moving abstractions of sky and sand bands more than recognisable places.
+
+### BSP partition
+
+`BspEffect` (`Experiments/Partition/bsp/`) cuts the screen into convex shards (128 by
+default) with a binary space partition. Each split is a straight line that cuts only its
+own region, and each leaf of the tree is filled with one colour or a 1D gradient. It fixes
+two weaknesses of the line partition:
+
+- a line partition's line crosses the whole frame, so it also cuts the sky and the ground;
+- every pixel loops over all the lines there.
+
+Here a pixel descends the tree, one test per level, so the cost grows with the depth and
+not with the count. There are as many shards as splits plus one, not about L². The lines
+move by the line partition's gradient descent. The leaves with the most error left are
+split along the colour edge there, and the cheapest splits are merged again, a few at a
+time. All of it runs on the GPU, with no readback. It reuses the prep pass and the region
+fit (`partition_prep.glsl`, `partition_fit.glslinc`).
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/bsp/bsp_effect.gd res://Scenes/Experiments/PartitionBSP
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/PartitionBSP --out res://Screenshots/partition_bsp --settle 240
+```
+
+**The tree** (`bsp_inc.glslinc`). Nodes live in a buffer of slots, and node 0 is the root.
+
+- A split holds a line in the line partition's form (θ and ρ about the frame's centre).
+  Its positive side goes to child 1.
+- Every node's fill lives in the slot of the same index.
+- A *twig* is a split whose two children are both leaves. It is fitted too, to the union of
+  its children, which is the region it would be if the split died. That fit gives the cost
+  of removing the split, and it is what a split being born or dying blends with.
+- A node keeps its slot while it lives, so each frame's fill blends with its own last fill
+  with no lookup. There is no hash table, unlike the line partition.
+
+Each frame, `bsp_geometry.glsl` clips the frame by every node's ancestors' lines (a
+convex polygon of at most 4 + depth corners). From the polygon it takes:
+
+- the region's centroid, which anchors its statistics;
+- the line's chord inside the region, which is the pivot of its turn and what a growing
+  split must span;
+- the range of ρ over the region.
+
+It writes the packed tree that the later passes descend. That packed tree is the frame's
+snapshot: the draw reads it, not the nodes the update and spawn passes change.
+
+**The fit and the motion** (`bsp_stats.glsl`, `bsp_solve.glsl`, `bsp_grad.glsl`,
+`bsp_update.glsl`). Each fit sample descends to its leaf and adds its statistics there. If
+the leaf's parent is a twig, it adds them to the twig as well.
+
+The energy and its gradient are the line partition's, with one change. A sample counts
+towards a split's gradient only if its path passes the split and it lies within the band.
+The region across the line is the leaf reached by taking the split's other branch from
+there. The step is the line partition's normalised descent, with the turn's pivot and
+speed limit taken from the chord inside the region.
+
+ρ is then kept inside the region's range, less a margin, so that both children keep some
+area. A line pushed out by a moving ancestor is brought back at `speed` at most, so it
+never jumps. θ is not wrapped, since a half turn would swap the children.
+
+**Splits and merges** (`bsp_spawn.glsl`). Every `change_interval` (10) frames, up to
+`max_changes` (2) changes start:
+
+- **Below the target**, the leaves with the most residual are split. A leaf's residual is
+  the sum of its samples' errors times a sample's area.
+- **Above the target**, the twigs with the least removal cost start to die. A twig's
+  removal cost is the sum over its samples of the error under the twig's fit, less their
+  own error.
+- **At the target**, the best leaf is split and the cheapest twig dies, pair by pair,
+  while the leaf's residual is over `swap_ratio` (2) times the twig's cost. The two scores
+  are in the same units.
+
+A new split's line runs through the leaf's *seed*, along the edge there. The seed is the
+sample with the greatest error times edge clarity, away from existing lines. Edge clarity
+is how clearly the sample is on a colour edge, the structure tensor of the line
+partition's Hough pass. The edge direction is the tensor's main direction over the 5 × 5
+samples round the seed.
+
+Both new leaves take the leaf's fill, and the old leaf, now a twig, keeps it as its own
+fit, so nothing changes on the frame of the split. With `GROW` (the default) the line
+then runs out from the seed across its region like a crack. With `CROSSFADE` the split
+fades in over `fade_frames`. A twig that dies runs the same backwards, and becomes a leaf
+again with the twig fit it has had all along.
+
+Three rules keep this simple:
+
+- Only a leaf whose parent is a settled split may be split, and only a twig may die. So a
+  pixel's path holds at most one split being born or dying, and several changes can run
+  at once. The line partition allows one at a time.
+- After a camera cut, the effect starts again from a single shard. Up to `warm_births`
+  (16) leaves are then split a frame, whole, until the count is met.
+- A twig whose line has left its region, which leaves one shard empty, is merged at once.
+
+**Look.** These are as in the line partition:
+
+- an ink line along every split, `ink_px` (1 px) wide, scaled by alpha, and only inside
+  the split's region;
+- anti-aliasing across the nearest line on the pixel's path, over `aa_px`;
+- debug views: `REGIONS`, `LINES` (born green, dying red), `EDGES` and `RESIDUAL`.
+
+**Measuring.** These are the same environment variables as the other two partitions use.
+`PARTITION_PASS_TIMES` writes:
+
+```
+<frame> <target> <birth> <size> <leaves> <depth> <prep> <geometry> <stats> <solve> <grad> <update> <draw> <total>
+```
+
+The leaf count and the tree's depth are read back from the GPU every 15 frames, and only
+in this mode.
+
+```
+PARTITION_PASS_TIMES=times.txt PARTITION_SET="leaves=256,spawn_min=0.0" godot --path . res://Experiments/Tetromino/tools/step_flythrough.tscn -- --scenes res://Scenes/Experiments/PartitionBSP --out <dir> --only RuinsVista --video --no-stills --seconds 6 --size 3840x2160
+```
+
+**How many shards are feasible.** These are GPU times on an RTX 3090, in ms, measured as
+for the other two partitions: each is the median over the 120 frames after a 60-frame
+settle of the RuinsVista flythrough (stepped), with `spawn_min=0`. Each entry is draw /
+total. The depth is the deepest leaf.
+
+| Leaves (reached) | Depth | 1080p | 4K |
+| --- | --- | --- | --- |
+| 16 | 6–8 | 0.26 / 0.61 | 0.73 / 1.09 |
+| 64 | 9–12 | 0.31 / 0.69 | 0.60 / 0.91 |
+| 256 (225–250) | 15–20 | 0.35 / 0.87 | 0.67 / 0.99 |
+| 1024 (660–1020) | 21–26 | 0.43 / 1.02 | 0.78 / 1.56 |
+
+- **Up to 256 shards cost under 1 ms at 4K, and 1024 cost 1.6 ms.** Compared at 4K:
+  - The line partition's 32 lines cut about 250 to 300 regions for 1.85 ms, so the BSP
+    gives as many shards for about half the cost.
+  - The Voronoi partition with `GRID` costs 1.75 ms for 1024 cells and 2.6 ms for 256,
+    against 1.56 ms and 0.99 ms here.
+  - At 1080p, the effect stays at 0.6 to 1.0 ms from 16 to 1024 shards.
+- **The draw hardly grows with the count.** It costs 0.26 to 0.43 ms at 1080p and 0.6 to
+  0.8 ms at 4K from 16 to 1024 leaves, because the tree's depth grows only from 7 to 25.
+  The greedy splits make the tree two to three times deeper than a balanced one
+  (log2 1024 = 10), but a level is one dot product and one test.
+  - What does not grow is the fill, the anti-aliasing (a second, partial descent for
+    pixels near a line) and the blending with a changing split.
+- **The fit costs little at any resolution:** geometry, stats, solve, grad and update
+  together cost 0.2 to 0.4 ms. The geometry pass clips up to 2300 polygons and costs 0.03
+  to 0.09 ms.
+- **At 1024 the count is not held on a fast flythrough.** The warm-up reaches 1018
+  leaves. Then lines pushed out of their shrinking regions merge their twigs, faster than
+  2 changes per 10 frames refill them, and a leaf of fewer than 16 fit samples is never
+  split. So the count falls to about 770 by the end of the run. At 256 it stays within
+  10 %.
+- **The draw times are bimodal,** either about 0.67 or about 1.2 ms at 4K from one frame
+  to the next, with no other program on the GPU. The medians are the lower mode. Take
+  ±0.3 ms on any one total.
+
+**What it looks like.** The stills settle for 240 frames (`Screenshots/partition_bsp/`):
+
+- The big flat areas stay whole, which the line partition could not do. RuinsVista's sand
+  in front of the gate is one shard, and Blockout's ground is a few. The splits crowd onto
+  the objects: the columns, the tree and the boulder in Blockout, the fort's walls, and the
+  raft's planks.
+- At 128 shards the look is cubist, close to the line partition's, but the shards are
+  local. A split ends where its region ends, so the cuts form T-junctions rather than
+  crossing the frame.
+- At 512 shards (`Screenshots/partition_bsp_s512/`) the objects are nearly recovered as
+  faceted low-poly versions of themselves, with the sky and the ground still in a few
+  shards.
+- `Screenshots/partition_bsp_regions/` shows the shards themselves.
+- Some splits still cut the sky into long thin wedges. The sky's gradient is fitted well
+  by a few big shards, but a wedge between two lines whose error is low costs little to
+  keep, and the swaps only replace it when a leaf elsewhere has twice its value.
+- As in the other partitions, a few thin shards take on a stray hue, such as a red sliver
+  on DesertCamp's left.
+
+**In motion** (`bench.mp4` of RuinsVista and DesertCamp in `Screenshots/partition_bsp/`,
+and `CROSSFADE` for RuinsVista in `Screenshots/partition_bsp_crossfade/`):
+
+- Lines slide, turn, and grow in from their seeds without jumps. The frame-to-frame change
+  of the clips is about the line partition's: a median of 0.46 against 0.64 grey levels on
+  RuinsVista.
+- As with the other two partitions, the shards live in screen space and chase the
+  picture. On the fast flythroughs, splits made for an object stay on after it has moved
+  on, and they fan out across the sand. Merges come at the same slow rate as splits, so
+  the ground of a moving shot is cut more than a still's.
+
+**Anisotropic cells, not tried.** The plan for the partitions also listed Voronoi cells
+with a per-site metric stretched along the local edge, for a brush-stroke look. They were
+dropped:
+
+- Most of the Voronoi draw's cost is the per-pixel bucket search, and a stretched metric
+  breaks its exact stopping bound: the search radius would grow with the largest stretch
+  of any site.
+- Under a per-site metric, cells can become non-convex, or split in two.
+- The boundary gradient of the Voronoi energy would need deriving again for moving metrics.
+- The brush-stroke look is cheaper as a hatch fill along each region's slope, which
+  a later item adds to all three partitions.
 
 ## Neural impostors
 
