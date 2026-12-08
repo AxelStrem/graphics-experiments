@@ -27,6 +27,12 @@ extends MeshInstance3D
 ## normal-roughness buffers, so SSAO, SSIL and SSR do not see it: it receives no SSAO
 ## and casts none onto the ground. On PropShowcase that costs little to the eye and saves
 ## 20-43% of the impostors' GPU time (README, "Impostors outside the depth prepass").
+##
+## Network variants (README, "Network variants"; train/variants.py) each have their own
+## shader, variants/<name>/neural_impostor.gdshader. A net.json naming a "variant" (train.py
+## --variant, weights_variants/<name>/) is drawn with its variant's shader; `variant`
+## overrides that, for the render-only variants (warp, rquant) that draw the base nets of
+## weights/ another way.
 
 ## Shader and the network evaluation it includes, by net width. Each net_eval's NET_ARCH
 ## line names the architecture it was generated for.
@@ -40,11 +46,22 @@ const WEIGHTS_ROOT := "res://Experiments/NeuralImpostor/weights"
 ## The 32-wide nets of the same meshes, to compare against WEIGHTS_ROOT's.
 const WEIGHTS_ROOT_W32 := "res://Experiments/NeuralImpostor/weights_w32"
 const TEX_WIDTH := 256
+const VARIANTS_ROOT := "res://Experiments/NeuralImpostor/variants"
+## The trained variants' networks, weights_variants/<variant>/<mesh>/.
+const WEIGHTS_ROOT_VARIANTS := "res://Experiments/NeuralImpostor/weights_variants"
 
 ## The mesh's weights folder.
 @export_dir var weights_dir := "":
 	set(value):
 		weights_dir = value
+		if is_inside_tree():
+			rebuild()
+
+## The network variant whose shader draws the folder, variants/<variant>/; empty: the one
+## net.json names, if any, else the base shader of its width.
+@export var variant := "":
+	set(value):
+		variant = value
 		if is_inside_tree():
 			rebuild()
 
@@ -71,12 +88,12 @@ const TEX_WIDTH := 256
 		if is_inside_tree():
 			rebuild()
 
-# Materials by "<folder>|<unshaded>|<conservative_depth>|<depth_prepass>", shared by every
-# impostor of one mesh.
+# Materials by "<folder>|<unshaded>|<conservative_depth>|<depth_prepass>|<variant>", shared
+# by every impostor of one mesh.
 static var _materials := {}
 static var _quad: QuadMesh
-# Shaders by "<width>|<unshaded>|<conservative_depth>|<depth_prepass>", architectures by
-# net_eval path.
+# Shaders by "<width>|<unshaded>|<conservative_depth>|<depth_prepass>|<variant>",
+# architectures by net_eval path.
 static var _shaders := {}
 static var _arch := {}
 
@@ -92,9 +109,9 @@ func _ready() -> void:
 func rebuild() -> bool:
 	if weights_dir == "":
 		return false
-	var key := "%s|%s|%s|%s" % [weights_dir, unshaded, conservative_depth, depth_prepass]
+	var key := "%s|%s|%s|%s|%s" % [weights_dir, unshaded, conservative_depth, depth_prepass, variant]
 	var mat: ShaderMaterial = _materials.get(key)
-	net = load_net(weights_dir)
+	net = load_net(weights_dir, variant)
 	if net.is_empty():
 		return false
 	if mat == null:
@@ -102,7 +119,7 @@ func rebuild() -> bool:
 		if tex == null:
 			return false
 		mat = ShaderMaterial.new()
-		mat.shader = _shader(int(net.width), unshaded, conservative_depth, depth_prepass)
+		mat.shader = _shader(int(net.width), unshaded, conservative_depth, depth_prepass, net.shader_variant)
 		mat.set_shader_parameter("weights", tex)
 		mat.set_shader_parameter("center", _vec3(net.center))
 		mat.set_shader_parameter("radius", float(net.radius))
@@ -126,8 +143,9 @@ func rebuild() -> bool:
 
 
 ## net.json of a weights folder, checked against the architecture of the shader its width
-## selects; empty if it is missing, has a width no shader evaluates, or differs.
-static func load_net(dir: String) -> Dictionary:
+## (or its variant, or the given variant) selects; empty if it is missing, has a width no
+## shader evaluates, or differs. The variant drawing it is returned as "shader_variant".
+static func load_net(dir: String, variant_override := "") -> Dictionary:
 	var path := dir.path_join("net.json")
 	var text := FileAccess.get_file_as_string(path)
 	if text == "":
@@ -138,14 +156,29 @@ static func load_net(dir: String) -> Dictionary:
 		push_error("NeuralImpostor: %s does not parse" % path)
 		return {}
 	var width := int(data.get("width", 0))
-	if not SHADERS.has(width):
+	var v: String = variant_override if variant_override != "" else str(data.get("variant", ""))
+	if v == "" and not SHADERS.has(width):
 		push_error("NeuralImpostor: %s has width %s, and only widths %s have a shader" % [path, data.get("width"), SHADERS.keys()])
 		return {}
-	var arch := shader_arch(width)
-	for k in ["width", "layers", "freqs", "dir_freqs", "activation", "input_size"]:
+	if v != "" and not FileAccess.file_exists(shader_paths(width, v)[1]):
+		push_error("NeuralImpostor: no shader for variant %s (tools/gen_net_shader.py --variant %s)" % [v, v])
+		return {}
+	var arch := shader_arch(width, v)
+	# What net.json says of the encoding and the extra input, as NET_ARCH writes them; a
+	# base net's say nothing. A render-only variant draws base nets, whatever it feeds them.
+	var have: Dictionary = data.duplicate()
+	have["encoding"] = data.get("encoding_kind", "ray")
+	have["extra"] = data.get("extra", 0)
+	var keys := ["width", "layers", "freqs", "dir_freqs", "activation", "input_size"]
+	if arch.has("variant"):
+		keys += ["encoding"] if arch.has("render") else ["encoding", "extra"]
+	if arch.has("render") and data.has("variant"):
+		push_error("NeuralImpostor: %s is the %s variant's net; %s draws only base nets" % [path, data.variant, v])
+		return {}
+	for k in keys:
 		# JSON numbers come back as floats; the NET_ARCH line's values are strings.
-		if str(data.get(k)).trim_suffix(".0") != arch.get(k, ""):
-			push_error("NeuralImpostor: %s has %s = %s, the shader evaluates %s (tools/gen_net_shader.py)" % [path, k, data.get(k), arch.get(k)])
+		if str(have.get(k)).trim_suffix(".0") != arch.get(k, ""):
+			push_error("NeuralImpostor: %s has %s = %s, the shader evaluates %s (tools/gen_net_shader.py)" % [path, k, have.get(k), arch.get(k)])
 			return {}
 	# The shader reads each weight at a texel fixed when it was generated; check the
 	# export put them there.
@@ -157,13 +190,23 @@ static func load_net(dir: String) -> Dictionary:
 	if not ok:
 		push_error("NeuralImpostor: %s has a weight layout the shader does not read" % path)
 		return {}
+	data["shader_variant"] = v
 	return data
 
 
-## The architecture the net_eval of a width was generated for, from its NET_ARCH line:
-## width, layers, freqs, dir_freqs, activation, input_size, as strings.
-static func shader_arch(width := 64) -> Dictionary:
-	var path: String = SHADERS[width][1]
+## [shader, net_eval] of a width's base shader, or of a variant's.
+static func shader_paths(width: int, v := "") -> Array:
+	if v == "":
+		return SHADERS[width]
+	return [VARIANTS_ROOT.path_join(v).path_join("neural_impostor.gdshader"),
+		VARIANTS_ROOT.path_join(v).path_join("net_eval.gdshaderinc")]
+
+
+## The architecture the net_eval of a width (or of a variant) was generated for, from its
+## NET_ARCH line: width, layers, freqs, dir_freqs, activation, input_size, and a variant's
+## variant, encoding, extra and render, as strings.
+static func shader_arch(width := 64, v := "") -> Dictionary:
+	var path: String = shader_paths(width, v)[1]
 	if not _arch.has(path):
 		var arch := {}
 		for line in FileAccess.get_file_as_string(path).split("\n"):
@@ -231,10 +274,10 @@ static func weights_dir_for(m: Mesh, root := WEIGHTS_ROOT) -> String:
 	return dir if FileAccess.file_exists(dir.path_join("net.json")) else ""
 
 
-static func _shader(width: int, plain: bool, conservative: bool, prepass: bool) -> Shader:
-	var key := "%d|%s|%s|%s" % [width, plain, conservative, prepass]
+static func _shader(width: int, plain: bool, conservative: bool, prepass: bool, v := "") -> Shader:
+	var key := "%d|%s|%s|%s|%s" % [width, plain, conservative, prepass, v]
 	if not _shaders.has(key):
-		var base := load(SHADERS[width][0]) as Shader
+		var base := load(shader_paths(width, v)[0]) as Shader
 		var modes := ("unshaded, " if plain else "") + ("depth_behind, " if conservative else "")
 		if not prepass:
 			modes += "depth_prepass_disabled, "

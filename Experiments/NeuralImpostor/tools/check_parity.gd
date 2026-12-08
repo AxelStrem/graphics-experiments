@@ -12,7 +12,9 @@ extends SceneTree
 ## per mesh, the reference beside the render and their difference (x8) as a PNG.
 ## --no-conservative draws the impostors without render_mode depth_behind, and --no-prepass
 ## out of the depth prepass (render_mode depth_prepass_disabled, the node's default; this
-## tool draws them in it unless given the flag).
+## tool draws them in it unless given the flag). A --root of network variants
+## (weights_variants/<variant>) is drawn with each net's variant shader; one with an extra
+## input is checked with it at 0, as train.py rendered its references.
 
 const NeuralImpostorScript := preload("res://Experiments/NeuralImpostor/neural_impostor.gd")
 # Levels in 255 a covered pixel may differ by: float noise and the 8-bit round trip.
@@ -20,6 +22,11 @@ const MAX_LEVELS := 4
 # Share of pixels whose coverage may differ: those whose alpha logit is within float
 # noise of 0 fall either way.
 const MAX_COVERAGE_MISMATCH := 0.002
+# A net whose activation rounds (the quant variant) jumps a step wherever a pre-activation
+# is within float noise of one, so a few pixels may differ by a whole step: for it, the
+# share of covered pixels beyond MAX_LEVELS is what may not exceed this: 1%, as train.py's
+# export check allows of the rays it tries.
+const MAX_STEP_PIXELS := 0.01
 
 var _root_dir := NeuralImpostorScript.WEIGHTS_ROOT
 var _only: PackedStringArray = []
@@ -88,6 +95,9 @@ func _check_mesh(name: String, dir: String, transforms: Array) -> void:
 	imp.depth_prepass = _prepass
 	imp.weights_dir = dir
 	vp.add_child(imp)
+	if int(net.get("extra", 0)) != 0:
+		# ref_NNNN.png is the network with its extra input at 0 (train/variants.py).
+		(imp.material_override as ShaderMaterial).set_shader_parameter("extra_gain", 0.0)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	vp.add_child(cam)
@@ -117,12 +127,16 @@ func _check_mesh(name: String, dir: String, transforms: Array) -> void:
 			var got := vp.get_texture().get_image()
 			got.convert(Image.FORMAT_RGBA8)
 			var stats := _compare(ref, got)
-			var ok: bool = stats.max <= MAX_LEVELS and stats.mismatch <= MAX_COVERAGE_MISMATCH
+			var levels_ok: bool = stats.max <= MAX_LEVELS
+			if net.get("activation", "") == "quant":
+				levels_ok = stats.over <= MAX_STEP_PIXELS
+			var ok: bool = levels_ok and stats.mismatch <= MAX_COVERAGE_MISMATCH
 			if not ok:
 				_failures += 1
-			print("  %s %s %s: %d / %.3f levels, %.4f%% coverage%s" % [
+			print("  %s %s %s: %d / %.3f levels, %.4f%% coverage, %.3f%% beyond %d levels%s" % [
 				name, view.file.get_basename(), "identity" if k == 0 else "moved",
-				stats.max, stats.mean, stats.mismatch * 100.0, "" if ok else "  <- DIFFERS"])
+				stats.max, stats.mean, stats.mismatch * 100.0, stats.over * 100.0, MAX_LEVELS,
+				"" if ok else "  <- DIFFERS"])
 			if k == 0 and _sheet_dir != "":
 				sheet_rows.append(_sheet_row(ref, got))
 	vp.queue_free()
@@ -142,6 +156,7 @@ func _compare(ref: Image, got: Image) -> Dictionary:
 	var total := 0.0
 	var covered := 0
 	var mismatch := 0
+	var over := 0
 	var w := ref.get_width()
 	var h := ref.get_height()
 	for y in h:
@@ -164,10 +179,13 @@ func _compare(ref: Image, got: Image) -> Dictionary:
 				continue
 			var m := maxi(maxi(absi(a.r8 - b.r8), absi(a.g8 - b.g8)), absi(a.b8 - b.b8))
 			max_levels = maxi(max_levels, m)
+			if m > MAX_LEVELS:
+				over += 1
 			total += m
 			covered += 1
 	return {
 		"max": max_levels,
+		"over": over / float(maxi(covered, 1)),
 		"mean": total / maxi(covered, 1),
 		"mismatch": float(mismatch) / (ref.get_width() * ref.get_height()),
 	}

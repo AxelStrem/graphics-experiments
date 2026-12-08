@@ -189,7 +189,7 @@ the capture runs the new one.
 | Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
 | Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
 | BSP partition | `Experiments/Partition/bsp/bsp_effect.gd` | `Scenes/Experiments/PartitionBSP/` | `Screenshots/partition_bsp/` (and `_crossfade`, `_s512`, `_regions`) |
-| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/` |
+| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/` |
 
 ### Tetromino mosaic
 
@@ -1572,6 +1572,102 @@ godot --headless --path . -s res://Experiments/NeuralImpostor/tools/import_weigh
 godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- --only PropShowcase --force
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostor --out res://Screenshots/neural_impostor --bench
 ```
+
+### Network variants
+
+This is a sweep for looks, not fidelity. Each variant changes how the network reads its
+ray, what it computes with, or what else it is given, to see which distortions look
+interesting. Three props are trained per variant: the barrel, the skull and the bird. Each
+is drawn in PropShowcase's light from the same six shots, one row per variant, in
+`Screenshots/neural_impostor_variants/`.
+
+`train/variants.py` defines the variants. It is one table, which `train.py` and
+`gen_net_shader.py` both read:
+
+| variant | what changes |
+|---|---|
+| `silu`, `abs` | the hidden activation |
+| `tri` | a triangle wave of period 2 as the activation: every neuron folds its input |
+| `quant` | relu rounded down to steps of 1/4, trained through the rounding (straight-through gradient) |
+| `sine` | SIREN: `sin` activations, `sin(30 x)` on the first layer, on the raw ray with no Fourier features |
+| `hifreq`, `lofreq`, `viewfreq` | 10 position octaves; 1 position octave and none of `d`; 6 direction octaves |
+| `twoplane` | the ray as its hits on the planes z = -1 and z = +1 (a light-field parametrisation), clamped to [-3, 3], and `d.z` |
+| `spherical` | `d` as (theta, phi), `p` in a frame turned with `d` about y; phi jumps behind the object, a seam |
+| `tiny` | 16 wide, 6 hidden layers deep |
+| `extra` | one more input `e`: in training the ray is turned by `e * 0.5` rad about y, so the net learns the mesh turned by `e` |
+
+Two more are drawn from the base nets in `weights/` with only the shader changed:
+`warp` scales every Fourier frequency by `1 + 0.3 sin(0.7 t)`, and `rquant` rounds the
+hidden activations down to steps of 0.5 (`quant_step`) at render time only.
+
+The extra input `e` comes from `extra_source`, a uniform of the variant's net_eval: 0 is
+time (`sin(extra_speed * TIME)`), 1 is the instance's `extra_seed` (an instance uniform), and
+2 is the world position, in bands (`sin(extra_freq * dot(world, ...) + extra_speed * TIME)`).
+In each case `e` is multiplied by `extra_gain`, 2 by default. Past 1 the net extrapolates
+beyond any turn it learned. A first try gave `e` no meaning in training, so the extra input
+was pure noise there. The net learned to zero its weights: even `e = 100` changed 1-2% of the
+output.
+
+```
+python Experiments/NeuralImpostor/train/train.py Experiments/NeuralImpostor/data --variant <name> --only <mesh,...>
+python Experiments/NeuralImpostor/tools/gen_net_shader.py --all-variants
+godot --path . -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- --root res://Experiments/NeuralImpostor/weights_variants/<name>
+godot --path . -s res://Experiments/NeuralImpostor/tools/variant_gallery.gd -- [--props a,b] [--looks a,b]
+python Experiments/NeuralImpostor/tools/variant_sheet.py
+```
+
+- `train.py --variant` writes to `weights_variants/<name>/<mesh>/`, and its previews to
+  `data/_preview_variants/`. `net.json` records `variant`, `encoding_kind` and `extra`.
+  The export check runs every variant's packed weights against the model. For `quant`,
+  at most 1% of rays may differ, because a pre-activation on a step boundary rounds either
+  way.
+- `gen_net_shader.py --variant <name>` (or `--all-variants`) writes
+  `variants/<name>/net_eval.gdshaderinc` and a shader that includes it and the shared body.
+  Its NET_ARCH line adds `variant`, `encoding`, `extra` and, for the render-only variants,
+  `render`. Without `--variant` the generator's output is byte for byte what it was.
+- `NeuralImpostor` draws a `net.json` that names a variant with that variant's shader,
+  and checks it against the shader's NET_ARCH line. Its `variant` property overrides the
+  shader, for `warp` and `rquant` on the base nets.
+- `variant_gallery` renders each look of each prop: the prop itself (`mesh`), `base`, the
+  trained variants, `extra_time`, `extra_world`, `warp` and `rquant`. The output goes to
+  `data/_gallery/`. Looks that move with time also get 6 frames 1.5 s apart. The
+  occupancy test is off for every look, so a variant may draw where the mesh has nothing.
+- `variant_sheet` writes `gallery_<prop>.jpg` (a labelled row per look),
+  `time_<prop>.jpg` (the moving looks over time), `overview.jpg` (the close shot of every
+  look for the three props) and `metrics.md` (IoU, PSNR and the rest from `net.json`, as a
+  side note).
+
+What they look like (`overview.jpg`, close shots):
+
+- **The trained variants mostly look like the base net.** Each is fitted to the same views
+  of the same mesh, so a different activation or encoding mostly lands on the same smooth,
+  rounded fit. The differences are small:
+  - `silu` is a little cleaner;
+  - `abs` and `tri` are lumpier;
+  - `sine` and `lofreq` are softer, like soap;
+  - `hifreq` and `viewfreq` streak the barrel's bands;
+  - `quant` frays every edge into grain.
+- **Some trained variants do lose the shape.**
+  - `tiny` (2.4k parameters) turns each prop into a clay blob: the barrel is a plain pot.
+  - `twoplane` smears the skull into a ghost of its own back, because a two-plane ray
+    barely tells front from back (IoU 0.44-0.64).
+  - `spherical`'s seam shows as a jump in the orbit (x14-x91), not in these shots.
+- **The strong distortions come from driving a trained net outside what it was trained on,
+  at render time.**
+  - `rquant` shatters every prop into flakes, like foliage or a broken mosaic: the barrel
+    becomes a bush.
+  - `extra_world` gives the parts of a prop different turns: the barrel opens up, the
+    skull melts sideways, the bird becomes a lopsided blob.
+  - `extra_time` sways the whole prop back and forth, deforming it at the ends of its swing.
+  - `warp` makes the prop swell and shrink as the frequencies drift (`time_*.jpg`).
+
+The trained activations and encodings give less than expected. Changing the shader is
+cheap and gives far more, as does an input the net learned a meaning for and is then fed
+past it. The validation metrics are in `metrics.md`. All variants but `twoplane` and
+`tiny` stay within about 0.05 IoU and 2 dB of the base net.
+
+Every trained variant passes `check_parity`. For `quant` the check counts the pixels that
+jump a whole step, at most 0.24% of a view, instead of the largest difference.
 
 ## Gaussian splats
 

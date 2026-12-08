@@ -1,0 +1,141 @@
+{
+	"mesh_name": "EA04_Animal_Bird_01a_EA04_Animal_Bird_01a",
+	"mesh": "res://Meshes/EA04_Animal_Bird_01a.glb::ArrayMesh_ox2mv",
+	"materials": [
+		"res://Materials/Material_standard.tres"
+	],
+	"center": [
+		0.0226898193359375,
+		0.266437768936157,
+		-0.0845584869384766
+	],
+	"radius": 0.353824033141136,
+	"width": 64,
+	"layers": 3,
+	"freqs": 6,
+	"dir_freqs": 6,
+	"activation": "relu",
+	"input_size": 80,
+	"encoding": "variant viewfreq: see train/variants.py",
+	"outputs": "0 alpha logit (covered if > 0), 1-3 albedo (sigmoid, sRGB), 4-6 object-space normal (normalise), 7 depth (tanh; surface = center + radius * (p + depth * d))",
+	"tex_width": 256,
+	"tex_height": 14,
+	"layout": [
+		{
+			"in": 80,
+			"out": 64,
+			"w_offset": 0,
+			"b_offset": 1280
+		},
+		{
+			"in": 64,
+			"out": 64,
+			"w_offset": 1296,
+			"b_offset": 2320
+		},
+		{
+			"in": 64,
+			"out": 64,
+			"w_offset": 2336,
+			"b_offset": 3360
+		},
+		{
+			"in": 64,
+			"out": 8,
+			"w_offset": 3376,
+			"b_offset": 3504
+		}
+	],
+	"params": 14024,
+	"macs_per_pixel": 13824,
+	"steps": 15000,
+	"train_seconds": 333.2,
+	"val": {
+		"alpha_iou": 0.9035,
+		"albedo_psnr": 17.5648,
+		"normal_deg": 10.7173,
+		"depth_mae": 0.0269,
+		"orbit_jump": 1.7745
+	},
+	"ref_views": [
+		{
+			"file": "ref_0512.png",
+			"d": [
+				-0.5901983976364136,
+				-0.7857593297958374,
+				0.1850624978542328
+			],
+			"right": [
+				0.29919615387916565,
+				0.0,
+				0.9541916251182556
+			],
+			"up": [
+				-0.7497649788856506,
+				0.6185323596000671,
+				0.23509617149829865
+			],
+			"size": 256
+		},
+		{
+			"file": "ref_0513.png",
+			"d": [
+				-0.16034559905529022,
+				-0.9583967328071594,
+				-0.23614612221717834
+			],
+			"right": [
+				-0.8273071050643921,
+				0.0,
+				0.5617498159408569
+			],
+			"up": [
+				-0.5383791327476501,
+				0.28543946146965027,
+				-0.7928884029388428
+			],
+			"size": 256
+		},
+		{
+			"file": "ref_0514.png",
+			"d": [
+				0.9020692110061646,
+				0.15707862377166748,
+				-0.4019918739795685
+			],
+			"right": [
+				-0.4070448875427246,
+				0.0,
+				-0.9134081602096558
+			],
+			"up": [
+				-0.14347688853740692,
+				0.9875860214233398,
+				0.06393804401159286
+			],
+			"size": 256
+		},
+		{
+			"file": "ref_0515.png",
+			"d": [
+				-0.10638261586427689,
+				0.9306635856628418,
+				-0.350068598985672
+			],
+			"right": [
+				-0.9567956328392029,
+				0.0,
+				0.2907613515853882
+			],
+			"up": [
+				0.2706010043621063,
+				0.36587604880332947,
+				0.8904548287391663
+			],
+			"size": 256
+		}
+	],
+	"variant": "viewfreq",
+	"encoding_kind": "ray",
+	"extra": 0
+}

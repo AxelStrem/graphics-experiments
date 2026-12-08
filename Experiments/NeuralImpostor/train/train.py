@@ -2,7 +2,7 @@
 
     python train.py <dataset dir | mesh dir> [--out weights dir] [--preview dir]
                     [--width 64] [--layers 3] [--freqs 6] [--dir-freqs 2] [--act relu]
-                    [--steps 15000] [--batch 65536] [--only a,b]
+                    [--steps 15000] [--batch 65536] [--only a,b] [--variant name]
 
 The dataset is the one tools/render_dataset.gd writes (its header gives the format). A
 dataset dir holds one folder per mesh; each is trained in turn. Defaults write to
@@ -33,6 +33,11 @@ Exported per mesh:
     ref_NNNN.png the network's albedo (sRGB) and sigmoid(alpha) for 4 held-out views,
                  whose d/right/up net.json gives: what the Godot shader must reproduce.
 
+--variant trains one of variants.py's network variants (other activations, encodings,
+an extra input; README, "Network variants") in place of the options above, by default
+into Experiments/NeuralImpostor/weights_variants/<variant>/<mesh>/, and net.json records
+it as "variant" with its settings. Without it nothing changes.
+
 Reading the EXRs needs OpenCV with OPENCV_IO_ENABLE_OPENEXR, set below before import.
 """
 import argparse
@@ -49,6 +54,8 @@ import numpy as np  # noqa: E402
 import torch  # noqa: E402
 import torch.nn as nn  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
+
+import variants  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPERIMENT = os.path.dirname(HERE)
@@ -137,35 +144,113 @@ def input_size(freqs, dir_freqs):
     return (n + 3) // 4 * 4
 
 
+def _sincos(x, n):
+    feats = []
+    for k in range(n):
+        w = (2.0 ** k) * math.pi
+        feats += [torch.sin(w * x), torch.cos(w * x)]
+    return feats
+
+
 def encode(d, p, freqs, dir_freqs):
-    feats = [d, p]
-    for k in range(freqs):
-        w = (2.0 ** k) * math.pi
-        feats += [torch.sin(w * p), torch.cos(w * p)]
-    for k in range(dir_freqs):
-        w = (2.0 ** k) * math.pi
-        feats += [torch.sin(w * d), torch.cos(w * d)]
-    x = torch.cat(feats, 1)
+    x = torch.cat([d, p] + _sincos(p, freqs) + _sincos(d, dir_freqs), 1)
     pad = input_size(freqs, dir_freqs) - x.shape[1]
     return F.pad(x, (0, pad)) if pad else x
 
 
+def encode_variant(d, p, c, extra=None):
+    """The inputs of a variant's network (variants.py gives each encoding); the base
+    settings give exactly encode()'s."""
+    if c["encoding"] == "ray":
+        feats = [d, p] + _sincos(p, c["freqs"]) + _sincos(d, c["dir_freqs"])
+    elif c["encoding"] == "twoplane":
+        dz = d[:, 2:3]
+        # Rays nearly parallel to the planes would hit them at infinity.
+        dzs = torch.where(dz >= 0, dz.clamp(min=0.05), dz.clamp(max=-0.05))
+        hits = []
+        for k in (-1.0, 1.0):
+            t = (k - p[:, 2:3]) / dzs
+            hits.append((p[:, :2] + t * d[:, :2]).clamp(-variants.TWOPLANE_CLAMP, variants.TWOPLANE_CLAMP))
+        h = torch.cat(hits, 1)
+        feats = [h, dz] + _sincos(h, c["freqs"])
+    elif c["encoding"] == "spherical":
+        theta = torch.acos(d[:, 1:2].clamp(-1.0, 1.0)) * (2.0 / math.pi) - 1.0
+        phi = torch.atan2(d[:, 2:3], d[:, 0:1]) * (1.0 / math.pi)
+        # right = cross(y, d), up = cross(d, right): the frame turns with d about y.
+        right = torch.cat([d[:, 2:3], torch.zeros_like(theta), -d[:, 0:1]], 1)
+        right = right / right.norm(dim=1, keepdim=True).clamp(min=1e-4)
+        up = torch.linalg.cross(d, right)
+        ab = torch.cat([(p * right).sum(1, keepdim=True), (p * up).sum(1, keepdim=True)], 1)
+        tp = torch.cat([theta, phi], 1)
+        feats = [tp, ab] + _sincos(ab, c["freqs"]) + _sincos(tp, c["dir_freqs"])
+    else:
+        raise ValueError("unknown encoding " + c["encoding"])
+    if c["extra"]:
+        feats.append(extra if extra is not None else torch.zeros_like(d[:, :1]))
+    x = torch.cat(feats, 1)
+    pad = variants.input_size(c) - x.shape[1]
+    return F.pad(x, (0, pad)) if pad else x
+
+
+def turn_y(v, angle):
+    """v turned by angle (radians, [N, 1]) about the y axis."""
+    c, s = torch.cos(angle), torch.sin(angle)
+    return torch.cat([c * v[:, 0:1] + s * v[:, 2:3], v[:, 1:2], c * v[:, 2:3] - s * v[:, 0:1]], 1)
+
+
+def _tri(x):
+    # A triangle wave of period 2: 0 at even x, 1 at odd x.
+    return 2.0 * torch.abs(0.5 * x - torch.floor(0.5 * x + 0.5))
+
+
+def _quant(x):
+    # relu rounded down to steps; the gradient passes straight through the rounding.
+    r = F.relu(x)
+    q = torch.floor(r / variants.QUANT_STEP) * variants.QUANT_STEP
+    return r + (q - r).detach()
+
+
+ACTS = {"relu": F.relu, "silu": F.silu, "abs": torch.abs, "tri": _tri, "quant": _quant, "sine": torch.sin}
+
+
 class ImpostorNet(nn.Module):
-    def __init__(self, width, layers, freqs, dir_freqs, act):
+    def __init__(self, width, layers, freqs, dir_freqs, act, variant=None):
         super().__init__()
         assert width % 4 == 0
+        if variant is None:
+            variant = dict(variants.DEFAULTS, width=width, layers=layers, freqs=freqs, dir_freqs=dir_freqs, act=act)
+        self.cfg = variant
         self.freqs, self.dir_freqs = freqs, dir_freqs
-        sizes = [input_size(freqs, dir_freqs)] + [width] * layers + [8]
+        self.extra = variant["extra"]
+        sizes = [variants.input_size(variant)] + [width] * layers + [8]
         self.linears = nn.ModuleList(nn.Linear(a, b) for a, b in zip(sizes[:-1], sizes[1:]))
-        self.act = {"relu": F.relu, "silu": F.silu}[act]
+        self.act = ACTS[act]
+        # SIREN: sin(w0 x) on the first layer, its weights scaled so that every layer's
+        # pre-activations start spread over a few periods.
+        self.w0 = variants.SINE_W0 if act == "sine" else 1.0
+        if act == "sine":
+            with torch.no_grad():
+                for k, lin in enumerate(self.linears[:-1]):
+                    bound = 1.0 / lin.in_features if k == 0 else math.sqrt(6.0 / lin.in_features)
+                    lin.weight.uniform_(-bound, bound)
 
-    def forward(self, d, p):
-        x = encode(d, p, self.freqs, self.dir_freqs)
+    def forward(self, d, p, extra=None):
+        x = encode_variant(d, p, self.cfg, extra)
         for k, lin in enumerate(self.linears):
             x = lin(x)
+            if k == 0 and self.w0 != 1.0:
+                x = x * self.w0
             if k < len(self.linears) - 1:
                 x = self.act(x)
         return x
+
+    def export_layers(self):
+        """(weight, bias) per layer as the shader reads them: w0 folded into the first."""
+        out = []
+        for k, lin in enumerate(self.linears):
+            s = self.w0 if k == 0 else 1.0
+            out.append((lin.weight.detach() * s, lin.bias.detach() * s))
+        return out
 
 
 def decode(raw):
@@ -291,9 +376,11 @@ def pack(net):
         flat.extend([0.0] * ((-len(flat)) % 4))
         return start
 
-    for lin in net.linears:
-        w = lin.weight.detach().cpu().numpy().astype(np.float32)
-        b = lin.bias.detach().cpu().numpy().astype(np.float32)
+    layers = net.export_layers() if hasattr(net, "export_layers") else \
+        [(lin.weight.detach(), lin.bias.detach()) for lin in net.linears]
+    for wt, bt in layers:
+        w = wt.cpu().numpy().astype(np.float32)
+        b = bt.cpu().numpy().astype(np.float32)
         out_n, in_n = w.shape
         assert in_n % 4 == 0
         layout.append({"in": in_n, "out": out_n, "w_offset": put(w.reshape(-1).tolist()),
@@ -313,8 +400,24 @@ def mlp_from_texels(tex, layout, act, x):
         b = flat[l["b_offset"] * 4:l["b_offset"] * 4 + l["out"]]
         x = x @ w.T + b
         if k < len(layout) - 1:
-            x = np.maximum(x, 0) if act == "relu" else x * 0.5 * (1 + np.tanh(0.5 * x))
+            x = _np_act(act, x)
     return x
+
+
+def _np_act(act, x):
+    if act == "relu":
+        return np.maximum(x, 0)
+    if act == "silu":
+        return x * 0.5 * (1 + np.tanh(0.5 * x))
+    if act == "abs":
+        return np.abs(x)
+    if act == "tri":
+        return 2.0 * np.abs(0.5 * x - np.floor(0.5 * x + 0.5))
+    if act == "quant":
+        return np.floor(np.maximum(x, 0) / variants.QUANT_STEP) * variants.QUANT_STEP
+    if act == "sine":
+        return np.sin(x)
+    raise ValueError("unknown activation " + act)
 
 
 @torch.no_grad()
@@ -326,10 +429,14 @@ def export(net, ds, args, metrics, out_dir, train_seconds):
 
     # The packing must give back exactly what PyTorch computes.
     d, p, _ = ds.sample(4096)
-    x = encode(d, p, net.freqs, net.dir_freqs).cpu().numpy()
+    x = encode_variant(d, p, net.cfg).cpu().numpy()
     ref = net(d, p).cpu().numpy()
-    err = float(np.abs(mlp_from_texels(tex, layout, args.act, x) - ref).max())
-    assert err < 1e-3, "packed weights disagree with the model by %g" % err
+    err = np.abs(mlp_from_texels(tex, layout, args.act, x) - ref).max(1)
+    if args.act == "quant":
+        # A pre-activation within float noise of a step may round either way.
+        assert np.mean(err > 1e-3) < 0.01, "packed weights disagree with the model on %.1f%% of rays" % (100 * np.mean(err > 1e-3))
+    else:
+        assert err.max() < 1e-3, "packed weights disagree with the model by %g" % err.max()
 
     refs = []
     for k in ds.val_ids[:REF_VIEWS]:
@@ -352,7 +459,7 @@ def export(net, ds, args, metrics, out_dir, train_seconds):
         "freqs": args.freqs,
         "dir_freqs": args.dir_freqs,
         "activation": args.act,
-        "input_size": input_size(args.freqs, args.dir_freqs),
+        "input_size": variants.input_size(net.cfg),
         "encoding": "d.xyz, p.xyz, then for k < freqs: sin(2^k pi p.xyz), cos(2^k pi p.xyz), "
                     "then for k < dir_freqs: sin(2^k pi d.xyz), cos(2^k pi d.xyz), zero-padded to input_size; "
                     "d = unit vector from the object to the eye, p = ray point closest to center, "
@@ -369,6 +476,12 @@ def export(net, ds, args, metrics, out_dir, train_seconds):
         "val": {k: round(v, 4) for k, v in metrics.items()},
         "ref_views": refs,
     }
+    if args.variant:
+        # The encoding text above is the base net's; variants.py describes the rest.
+        net_json["variant"] = args.variant
+        net_json["encoding_kind"] = net.cfg["encoding"]
+        net_json["extra"] = net.cfg["extra"]
+        net_json["encoding"] = "variant %s: see train/variants.py" % args.variant
     with open(os.path.join(out_dir, "net.json"), "w") as f:
         json.dump(net_json, f, indent="\t")
     return net_json
@@ -383,13 +496,18 @@ def train_mesh(folder, args, device):
     load_s = time.time() - t0
 
     torch.manual_seed(0)
-    net = ImpostorNet(args.width, args.layers, args.freqs, args.dir_freqs, args.act).to(device)
+    net = ImpostorNet(args.width, args.layers, args.freqs, args.dir_freqs, args.act, args.cfg).to(device)
     opt = torch.optim.Adam(net.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps, eta_min=args.lr * 0.02)
     t0 = time.time()
     for step in range(args.steps):
         d, p, tgt = ds.sample(args.batch)
-        loss = loss_fn(net(d, p), tgt)
+        extra = None
+        if net.extra:
+            # The extra input e turns the ray by e * EXTRA_TWIST about y (variants.py).
+            extra = torch.rand_like(d[:, :1]) * 2.0 - 1.0
+            d, p = turn_y(d, extra * variants.EXTRA_TWIST), turn_y(p, extra * variants.EXTRA_TWIST)
+        loss = loss_fn(net(d, p, extra), tgt)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
@@ -418,19 +536,36 @@ def train_mesh(folder, args, device):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("dataset")
-    ap.add_argument("--out", default=os.path.join(EXPERIMENT, "weights"))
-    ap.add_argument("--preview", default=os.path.join(EXPERIMENT, "data", "_preview"))
+    ap.add_argument("--out", default="")
+    ap.add_argument("--preview", default="")
     ap.add_argument("--width", type=int, default=64)
     ap.add_argument("--layers", type=int, default=3)
     ap.add_argument("--freqs", type=int, default=6)
     ap.add_argument("--dir-freqs", type=int, default=2)
-    ap.add_argument("--act", choices=["relu", "silu"], default="relu")
+    ap.add_argument("--act", choices=sorted(ACTS), default="relu")
     ap.add_argument("--steps", type=int, default=15000)
     ap.add_argument("--batch", type=int, default=65536)
-    ap.add_argument("--lr", type=float, default=3e-3)
+    ap.add_argument("--lr", type=float, default=None)
     ap.add_argument("--only", default="")
+    ap.add_argument("--variant", default="", help="a network variant of variants.py, in place of the architecture options")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
+    if args.variant:
+        # The variant decides the architecture; the options it does not set keep theirs.
+        args.cfg = variants.config(args.variant)
+        for k in ["width", "layers", "freqs", "dir_freqs", "act"]:
+            setattr(args, k, args.cfg[k])
+        out_root = os.path.join(EXPERIMENT, "weights_variants", args.variant)
+        preview_root = os.path.join(EXPERIMENT, "data", "_preview_variants", args.variant)
+    else:
+        args.cfg = dict(variants.DEFAULTS, width=args.width, layers=args.layers, freqs=args.freqs,
+                        dir_freqs=args.dir_freqs, act=args.act)
+        out_root = os.path.join(EXPERIMENT, "weights")
+        preview_root = os.path.join(EXPERIMENT, "data", "_preview")
+    args.out = args.out or out_root
+    args.preview = args.preview or preview_root
+    if args.lr is None:
+        args.lr = args.cfg["lr"]
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if os.path.isfile(os.path.join(args.dataset, "views.json")):
@@ -444,9 +579,9 @@ def main():
     if not folders:
         print("train: no mesh folders found")
         return 1
-    print("train: %d meshes, width %d x %d layers, freqs %d/%d, %s, %d steps of %d, on %s" % (
+    print("train: %d meshes, width %d x %d layers, freqs %d/%d, %s, %d steps of %d, on %s%s" % (
         len(folders), args.width, args.layers, args.freqs, args.dir_freqs, args.act, args.steps,
-        args.batch, device))
+        args.batch, device, (", variant " + args.variant) if args.variant else ""))
     for folder in folders:
         train_mesh(folder, args, device)
     return 0

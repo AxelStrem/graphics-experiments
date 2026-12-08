@@ -2,7 +2,9 @@
 // occupancy test and the outputs. A shader of one architecture (neural_impostor.gdshader,
 // neural_impostor_w32.gdshader) sets shader_type and render_mode, includes the net_eval it
 // was generated for, which declares `weights` and `eval_net`, and then this file. Keeping
-// the body here keeps the variants from drifting apart.
+// the body here keeps the variants from drifting apart. The network variants of
+// variants/<name>/ include it the same way; one whose net_eval defines NET_EXTRA gets an
+// eval_net with one more input, which the fragment computes below.
 
 
 // The object frame, in the mesh's local space (net.json's center and radius).
@@ -147,7 +149,24 @@ void fragment() {
 
 	vec4 out0;
 	vec4 out1;
+#ifdef NET_EXTRA
+	// A network variant with an extra input (train/variants.py): its net_eval declares
+	// these uniforms. The net was trained with the input in [-1, 1] meaning nothing, and
+	// extra_gain takes it past that, so the distortion is the net extrapolating.
+	float extra;
+	if (extra_source == 0) {
+		extra = sin(extra_speed * TIME);
+	} else if (extra_source == 1) {
+		extra = extra_seed;
+	} else {
+		// Bands across the world, through the ray's point nearest the centre, drifting.
+		vec3 wp = (MODEL_MATRIX * vec4(center + radius * p, 1.0)).xyz;
+		extra = sin(extra_freq * dot(wp, vec3(0.8, 0.5, 0.33)) + extra_speed * TIME);
+	}
+	eval_net(d, p, extra_gain * extra, out0, out1);
+#else
 	eval_net(d, p, out0, out1);
+#endif
 
 	// Outputs: alpha logit, albedo (sigmoid, sRGB), object-space normal, depth (tanh).
 	if (out0.x <= 0.0) {
