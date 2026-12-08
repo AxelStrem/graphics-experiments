@@ -1,0 +1,25 @@
+// The line partition's packed lines in shared memory, for the passes that loop over them
+// per sample or per pixel. Included after lines_inc.glslinc and the `packed` buffer.
+
+// The packed lines, copied into shared memory by the workgroup (from `packed`, declared by
+// the includer) before its threads loop over them.
+shared vec4 s_g[MAXL];
+shared uvec4 s_k[MAXL];
+shared vec4 s_e[MAXL];
+
+void load_lines(uint count, uint t, uint threads) {
+	for (uint i = t; i < count; i += threads) {
+		s_g[i] = packed[i].g;
+		s_k[i] = packed[i].k;
+		s_e[i] = packed[i].e;
+	}
+	barrier();
+}
+
+// Whether line i is on at p, given its distance and position along it. Every line cuts
+// the frame from edge to edge; a line growing or retracting as a segment (Birth.GROW) is
+// whole here too, and only the draw blends its regions into the merged ones beyond the
+// segment's ends.
+bool line_on(uint i, vec2 du) {
+	return du.x > 0.0;
+}

@@ -86,9 +86,14 @@ Fill fill_solve(int s[STATS_STRIDE], vec2 site, float gradient_mode, float stren
 		return f;
 	}
 	// Covariance of the positions, and of colour with position, per channel.
-	float cxx = float(s[ST_DD]) / (POS2_S * n) - m.x * m.x;
-	float cxy = float(s[ST_DD + 1]) / (POS2_S * n) - m.x * m.y;
-	float cyy = float(s[ST_DD + 2]) / (POS2_S * n) - m.y * m.y;
+	// In fixed point a sample's d^2 near its region's anchor rounds to nothing, so for a
+	// thin region these can come out a little negative, or the covariance a little larger
+	// than the variances allow, and a square root of them NaN. A NaN fill would then live
+	// on in every later frame's blend, so they are clamped to a valid covariance.
+	float cxx = max(float(s[ST_DD]) / (POS2_S * n) - m.x * m.x, 0.0);
+	float cyy = max(float(s[ST_DD + 2]) / (POS2_S * n) - m.y * m.y, 0.0);
+	float cxy_max = sqrt(cxx * cyy);
+	float cxy = clamp(float(s[ST_DD + 1]) / (POS2_S * n) - m.x * m.y, -cxy_max, cxy_max);
 	vec3 gx = vec3(s[ST_QX], s[ST_QX + 1], s[ST_QX + 2]) / (QP_S * n) - mu * m.x;
 	vec3 gy = vec3(s[ST_QY], s[ST_QY + 1], s[ST_QY + 2]) / (QP_S * n) - mu * m.y;
 	// The 2D least-squares slopes, beta_c = C^-1 g_c, regularised so that a thin region does
@@ -110,7 +115,7 @@ Fill fill_solve(int s[STATS_STRIDE], vec2 site, float gradient_mode, float stren
 		return f;
 	}
 	// The exact least-squares slope along that direction.
-	float var = dot(dir, mat2(cxx, cxy, cxy, cyy) * dir) + eps;
+	float var = max(dot(dir, mat2(cxx, cxy, cxy, cyy) * dir), 0.0) + eps;
 	// Shrunk towards flat by n / (n + 24): the slope of a region of few samples is mostly
 	// noise, and each channel's noise differs, so its far end would take on a stray hue.
 	vec3 slope = (gx * dir.x + gy * dir.y) / var * strength * (n / (n + 24.0));

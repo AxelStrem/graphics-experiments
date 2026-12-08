@@ -187,6 +187,7 @@ the capture runs the new one.
 | Tetromino mosaic, small palette | `Experiments/Tetromino/palette/tetromino_palette_effect.gd` | `Scenes/Experiments/TetrominoPalette/` | `Screenshots/tetromino_palette/` (and `_nearest`, `_hash`, `_split`, `_cube8`, `_cells`) |
 | Tetromino mosaic, fixed colours | `Experiments/Tetromino/fixed/tetromino_fixed_effect.gd` | `Scenes/Experiments/TetrominoFixed/` | `Screenshots/tetromino_fixed/` (and `_flat`, `_grey`, `_scenefill`, `_hue`, `_changes`, `_fillers`) |
 | Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
+| Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/` (PropShowcase) | `Screenshots/neural_impostor/` |
 
 ### Tetromino mosaic
@@ -646,8 +647,7 @@ boundaries flow onto the edges of objects and onto colour boundaries. Cells are 
 the picture needs more of them and retired where it needs fewer, a few at a time. All of it
 runs on the GPU, with no readback. The colour space and the per-region fit
 (`Experiments/Partition/partition_fit.glslinc`) and the first pass
-(`partition_prep.glsl`) are shared with the line partition still to come
-(`lines-screen-partition`).
+(`partition_prep.glsl`) are shared with the line partition (see "Line partition" below).
 
 ```
 godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/voronoi/voronoi_effect.gd res://Scenes/Experiments/PartitionVoronoi
@@ -810,6 +810,204 @@ a few huge cells all added to the same few addresses, and those atomics serialis
 the samples in the cell of each workgroup's first sample sum their share in shared memory,
 and one atomic per field adds the group's total. That made the pass 0.07 ms, and the
 gradient pass does the same for residuals.
+
+### Line partition
+
+`LinesEffect` (`Experiments/Partition/lines/`) cuts the screen with straight lines that
+cross it from edge to edge (32 by default), and fills each polygon of the cut with one
+colour or a 1D gradient. Like the Voronoi partition, it fits itself to the frame by gradient
+descent every frame. Lines are born where a straight edge has no line, and the least useful
+ones retire, one change at a time. All of it runs on the GPU, with no readback. It reuses
+the Voronoi partition's prep pass and region fit (`partition_prep.glsl`,
+`partition_fit.glslinc`).
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Partition/lines/lines_effect.gd res://Scenes/Experiments/PartitionLines
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/PartitionLines --out res://Screenshots/partition_lines --settle 240
+```
+
+**Regions.** A line is θ and ρ, the set of points with dot(p - c, n) = ρ, with c the centre
+of the frame. A pixel's region is the set of lines it is on the positive side of. Its
+signature is the XOR of a random 64-bit key per line (Zobrist hashing), so for any number
+of lines:
+
+- the signature costs one dot product, one test and one XOR per line;
+- a region keeps its signature from frame to frame while the lines move;
+- the region across line k is the signature XOR k's key.
+
+Region statistics live in a hash table keyed by signature: open addressing, 4 uints a slot,
+sized for every region L lines can cut (1 + L + L(L-1)/2, at most one per fit sample) at a
+load of a third. It is rebuilt every frame (`lines_insert.glsl`). A 64-bit key cannot be
+claimed with one compare-and-swap, so its two words are claimed one after the other, and a
+thread whose two words do not both match moves on. The last frame's table is kept beside
+it, so each region's fill is blended with its own fill of the last frame, found by its
+signature (`lines_solve.glsl`). The fill is the Voronoi partition's, flat or a 1D gradient,
+except that a region of fewer than 64 fit samples is filled flat. These are the thin
+slivers between nearly parallel lines, and the slopes fitted to them took on stray hues.
+
+**Motion** (`lines_grad.glsl`, `lines_update.glsl`). The energy is the Voronoi partition's:
+the fit's squared error, minus `edge_weight` times the edge strength the lines pass
+through. Take a fit sample within `band` of line k, at distance t on side σ. If the line came
+t nearer, the sample would go to the region across, whose fill errs by e_across where its
+own errs by e_own. So:
+
+- dE/dρ is the band's sum of -σ dE/dt;
+- the gradient of a turn about the middle of the line's chord across the frame is the sum
+  of σ (u - u_mid) dE/dt, with u the position along the line;
+- dE/dt = -(e_across - e_own)(1 - t/h)/h + edge_weight · edge / h², as in the Voronoi
+  partition.
+
+The step is the Voronoi partition's normalised descent, made separately for the offset and
+the turn. The offset moves at most `speed` (3 px of a 1080-high frame) a frame. The turn
+is at most `speed` over half the chord, so neither the middle nor the ends of a line ever
+jump. Turning about the chord's middle, rather than about the foot of the normal from the
+centre, keeps the offset and the turn from fighting for lines far from the centre. ρ is
+kept within the frame, so every line crosses it.
+
+**Births and retirements** (`lines_hough.glsl`, `lines_spawn.glsl`):
+
+- **The Hough pass.** Every fit sample votes for the lines that run along the colour edge
+  through it. The edge's normal is the main direction of the structure tensor of the three
+  channels, and the sample votes in the `hough_spread` (3) θ bins either side of it. The
+  vote is the sample's error under its region's fill, times how clearly it is on an edge,
+  and it fades to nothing near a live line. The accumulator is 180 θ bins by 256 ρ bins,
+  and also sums the votes times u, which gives a new line its seed.
+- **The spawn pass.** Below the target count it gives the best peak a line. It skips
+  peaks within `separation_degrees` and `separation_px` of a live line, and needs the peak
+  to stand for more error than `spawn_min`. Above the target it retires the line of least
+  removal cost: the band's sum of e_across - e_own, what merging the two sides would cost
+  near the line.
+- **Swaps.** At the target, every `change_interval` (15) frames, the cheapest line is
+  retired if the best peak is over `swap_ratio` (2) times its removal cost. The new line
+  comes once the old one has gone.
+- **One change at a time.** Only one line is ever being born or dying.
+- **Warm-up.** After the buffers are made, or when the camera cuts (it turns more than
+  `cut_degrees` or moves more than `cut_metres` in a frame), the effect starts again with
+  no lines. It then gives the frame up to `warm_births` (4) whole lines a frame until the
+  count is met. At one change at a time, refitting 32 lines that are all in the wrong place
+  would take a minute.
+
+**Two ways to be born and to die** (`birth`). Both blend the regions with the changing line
+and the regions merged across it, without the line. For those, while a line is born or dies,
+every fit sample also adds its statistics to its merged region. That region's key is the
+signature without the line's key, XOR a merge key of the line's own, so it is not taken for
+the region on the line's negative side.
+
+- `CROSSFADE` blends the two by the line's alpha, rising from 0 to 1 over `fade_frames`
+  (20), or falling from 1 to 0.
+- `GROW` (the default) blends them by place. Within a segment round the line's seed (where
+  its Hough votes were), the line is there; past the segment's ends it fades into the
+  merged regions over `grow_soft_px`. The segment grows at `grow_px` (30) a frame at each
+  end until it spans the frame. A dying line closes towards the middle of its chord the
+  same way. The line reads as a crack running across the picture.
+
+Both are continuous:
+
+- At birth, the merged regions are the regions the line cuts, and their first fill is
+  those regions' last fill. The two halves the line cuts take theirs from the same place.
+- When a line has died, every region is last frame's merged region, and takes that fill.
+
+The first version of `GROW` had a segment's line simply not exist past its ends. That
+splits a region with a half-strip, bounded across the whole half-plane by the
+perpendiculars through the segment's ends: a straight cut where no line is drawn.
+
+**Look.** A dark ink line along every line, `ink_px` (1 px) wide and scaled by the line's
+alpha (with `GROW`, along the segment it has grown to). Regions are blended across a line
+over `aa_px` (1.5 px) as anti-aliasing. Debug views:
+
+- `REGIONS` colours each region at random;
+- `LINES` marks the lines: born green, dying red;
+- `HOUGH` shows the accumulator, θ across and ρ down, with a dot for each live line;
+- `EDGES` shows the edge strength;
+- `RESIDUAL` shows each fit sample's error.
+
+**Measuring.** These are the same environment variables as the Voronoi partition's.
+`PARTITION_PASS_TIMES` writes `<frame> <lines> <birth> <size> <prep> <pack> <insert> <stats> <solve> <grad> <hough> <update> <draw> <total>`.
+`update` includes the spawn pass, and `draw` is the main pass.
+
+```
+PARTITION_PASS_TIMES=times.txt PARTITION_SET="lines=128" godot --path . res://Experiments/Tetromino/tools/step_flythrough.tscn -- --scenes res://Scenes/Experiments/PartitionLines --out <dir> --only RuinsVista --video --no-stills --seconds 4 --size 3840x2160
+```
+
+**How many lines are feasible.** These are GPU times on an RTX 3090, in ms, measured as for
+the Voronoi partition: each is the median over the 120 frames of the RuinsVista flythrough
+(4 s, stepped) after a 60-frame settle, with `spawn_min=0` so that the warm-up gives the
+frame its full count. At 256 it reached 200 to 256 lines; even then some frames ran out of
+peaks away from the live lines. Each entry is draw / total.
+
+| Lines | 1080p | 4K |
+| --- | --- | --- |
+| 8 | 0.26 / 0.53 | 0.76 / 1.10 |
+| 16 | 0.20 / 0.42 | 0.89 / 1.40 |
+| 32 | 0.55 / 0.95 | 1.53 / 1.85 |
+| 64 | 0.84 / 1.30 | 1.90 / 2.21 |
+| 128 | 1.38 / 1.96 | 3.31 / 3.70 |
+| 256 | 2.02 / 2.77 | 3.91 / 4.39 |
+
+- **Nothing stays under 1 ms at 4K.** Even 8 lines cost 1.1 ms, 0.76 ms of it the draw.
+  Under 2 ms at 4K, the limit is **32 lines** (1.85 ms); 64 lines cost 2.2 ms. At 1080p,
+  32 lines stay under 1 ms and 128 under 2 ms.
+- **The cost is the draw: the per-pixel signature and the table lookups.** The loop over
+  the lines grows with the count. A pixel also makes one to three lookups, for its region,
+  the region across the nearest line and, while a line changes, the merged region. That
+  part does not grow with the count, and is about 0.2 ms at 1080p and 0.7 ms at 4K.
+  The loop's first version also worked out the ink and the position along every line.
+  Keeping only the side and the nearest two lines in the loop halved the draw (128 lines
+  at 4K: 7.2 to 3.3 ms).
+- **The fit costs little, and the same at any resolution.** It runs on the 270-row fit
+  grid. Insert, stats and solve together cost 0.1 ms at 8 lines and 0.3 ms at 256. The
+  gradient pass, which also loops over the lines per sample, costs 0.03 to 0.3 ms.
+- **The Hough pass is never the problem:** 0.01 to 0.06 ms. It costs less with more lines,
+  since samples near a line do not vote.
+- **The table's insert first cost 0.3 ms at 8 lines.** Every sample made its
+  compare-and-swap, its anchor `atomicMax` and its write on the same few slots, and those
+  serialised. Now a workgroup's samples that share its first sample's region take that
+  sample's slot. Other samples find an existing slot by plain reads first, and only the
+  thread that creates a slot writes its keys. The pass is down to 0.03 ms.
+- **The prep pass sometimes measured 0.4 to 0.75 ms** in place of its usual 0.05 to 0.1 ms,
+  as in the Voronoi sweep, in no pattern. Take ±0.3 ms on any one total.
+- **At the default `spawn_min`, a scene gives itself fewer lines than asked.** On
+  RuinsVista the warm-up and births stop at about 30 to 45 lines, because no peak left
+  stands for enough error. So `lines` above about 48 only takes effect with a lower
+  `spawn_min`. Compared with the Voronoi partition, 32 lines cut about 250 to 300
+  regions, and cost about what 1024 Voronoi cells do at 4K.
+
+**A fix in the shared fit.** `fill_solve` took a square root of the region's variance along
+its slope. In fixed point a thin region's variances can come out slightly negative, and
+the root was then NaN. That NaN then lived on through every later frame's blend. In the
+line partition, whose many thin slivers hit it every frame, the NaN regions showed the
+unprocessed frame through them. The variances are now clamped to a valid covariance. This
+also applies to the Voronoi partition. As noted under the dynamic tetromino, Godot does not
+reimport a `.glsl` when only an include changed. After editing `partition_fit.glslinc`,
+delete the partition shaders' files in `.godot/imported/`.
+
+**What it looks like.** The stills settle for 240 frames
+(`Screenshots/partition_lines/`). With 32 lines a scene becomes a few dozen shards in an
+expressionist, cubist way:
+
+- The lines run along the strongest straight edges: Blockout's columns and boxes, the
+  raft's planks in PropShowcase, the fort's walls and towers in RuinsVista's gate shot.
+- Every line crosses the whole frame, so each one also cuts the sky and the ground. The
+  gradient fill keeps those cuts faint.
+- A distant subject, as in RuinsVista's wide shot, gets few lines of its own, and reads
+  only as a few warm shards.
+- 96 lines (`Screenshots/partition_lines_l96/`) carve the gate in detail, with the sky
+  hatched by thin slivers.
+- `Screenshots/partition_lines_regions/` shows the regions.
+- A few thin slivers between nearly parallel lines still take on a stray hue (thin
+  purple or green bands), even filled flat.
+
+**In motion** (`bench.mp4` of RuinsVista and DesertCamp, for `GROW` in
+`Screenshots/partition_lines/` and `CROSSFADE` in `Screenshots/partition_lines_crossfade/`):
+
+- The lines slide and turn without jumps.
+- With `GROW` a new line runs out from its seed like a crack, across the frame in about a second at 30 fps.
+- With `CROSSFADE` new regions surface gradually. It is the quieter of the two, and the
+  harder to notice.
+- `GROW` is the default, because it reads as the expressionist gesture.
+- Like the Voronoi cells, the lines live in screen space and chase the edges at `speed`.
+  On the fast flythroughs (a 25 s path in 10 s) the lines lag the picture, and the scenes
+  turn into moving abstractions of sky and sand bands more than recognisable places.
 
 ## Neural impostors
 

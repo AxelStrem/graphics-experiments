@@ -1,0 +1,175 @@
+// Shared by the line partition's shaders (Experiments/Partition/lines/): the lines, the
+// packed list of live lines the per-sample and per-pixel passes loop over, and the hash
+// table of regions.
+//
+// A line is { p : dot(p - c, n) = rho }, n = (cos theta, sin theta), c the centre of the
+// frame, positions in height units (x from 0 to the aspect ratio, y from 0 to 1). Along the
+// line, u = dot(p - c, n_perp), n_perp = (-sin theta, cos theta), measures the position.
+// A line is "on" for a point when the point is on its positive side.
+//
+// A region is the set of points with the same lines on: its signature is the XOR of a
+// random 64-bit key of every line that is on (Zobrist hashing), so a region's signature is
+// the same from frame to frame as the lines move, whatever their count, and the region on
+// the other side of line k is the signature XOR line k's key. Region statistics and fills
+// live in an open-addressing hash table keyed by signature, rebuilt every frame; the last
+// frame's table is kept beside it so that fills can be blended over time.
+
+#define LINE_DEAD 0u
+#define LINE_ALIVE 1u
+#define LINE_BORN 2u
+#define LINE_DYING 3u
+
+// The most line slots (256 lines and room for the dying), as sized in LinesEffect.
+#define MAXL 288
+#define NONE 0xffffffffu
+
+// The Hough accumulator: theta in [0, pi) by HOUGH_T bins, rho in [-R, R] by HOUGH_R bins,
+// R half the frame's diagonal; two ints a bin, the vote and the vote times u.
+#define HOUGH_T 180
+#define HOUGH_R 256
+const float H_S = 65536.0;
+
+// The statistics of a region, partition_fit.glslinc's first 15 fields (positions taken
+// relative to the region's anchor), LSTRIDE ints a slot.
+#define LSTRIDE 16
+#define PROBES 64
+
+// The control block, a few uints shared by the passes.
+#define CTL_COUNT 0
+#define CTL_TRANSITION 1
+#define CTL_YOUNGEST 2
+#define CTL_DIED 3
+#define CTL_DIED_MKEY 4
+#define CTL_SINCE 6
+#define CTL_WARM 7
+#define CTL_FRAMES 8
+#define CTL_DIED_SLOT 9
+#define CTL_LIVE 10
+
+struct Line {
+	// theta, rho, alpha (how far it has faded in, crossfade), age (frames)
+	vec4 a;
+	// The running means of the gradients (rho, rotation) and of their squares.
+	vec4 b;
+	// u_mid and half_len (the line's chord across the frame), seed u, extent: the half-length
+	// of the segment round the seed while it grows or retracts, < 0 for the whole line.
+	vec4 c;
+	// state, frames since it died, -, -
+	vec4 d;
+	// key, merge key (the signature offset of the region merged across it, crossfade)
+	uvec4 k;
+};
+
+// A live line as the per-sample and per-pixel passes read it:
+//   g: n.x, n.y, c0 = dot(c, n) + rho, u0 = dot(c, n_perp), so d = dot(p, n) - c0 and
+//      u = dot(p, n_perp) - u0;
+//   k: key, merge key;
+//   e: the segment it has grown to, lowest and highest u (Birth.GROW, else +-1e6), alpha
+//      (Birth.CROSSFADE, else 1), slot;
+//   h: u_mid, -, -, -.
+struct PLine {
+	vec4 g;
+	uvec4 k;
+	vec4 e;
+	vec4 h;
+};
+
+const float PI = 3.14159265358979;
+
+const uvec2 SIG_BASE = uvec2(0x6a09e667u, 0xbb67ae85u);
+
+uint hash_u(uint x) {
+	x ^= x >> 16;
+	x *= 0x7feb352du;
+	x ^= x >> 15;
+	x *= 0x846ca68bu;
+	x ^= x >> 16;
+	return x;
+}
+
+uint key_hash(uvec2 k) {
+	return hash_u(k.x ^ hash_u(k.y + 0x9e3779b9u));
+}
+
+// The line's signed distance and position along it.
+vec2 line_du(vec4 g, vec2 p) {
+	return vec2(dot(p, g.xy) - g.z, dot(p, vec2(-g.y, g.x)) - g.w);
+}
+
+// The table `keys` is four uints a slot: the key's two words, the anchor, unused. It holds
+// keys with their lowest bits set, so that a word of 0 means empty.
+// The chord of the line across the frame [0, aspect] x [0, 1], as (u_mid, half length);
+// a line that misses the frame gets half length 0.
+vec2 chord(float theta, float rho, float aspect) {
+	vec2 n = vec2(cos(theta), sin(theta));
+	vec2 t = vec2(-n.y, n.x);
+	vec2 o = vec2(0.5 * aspect, 0.5) + rho * n;
+	float lo = -1.0e6, hi = 1.0e6;
+	vec2 box = vec2(aspect, 1.0);
+	for (int a = 0; a < 2; a++) {
+		if (abs(t[a]) < 1.0e-6) {
+			if (o[a] < 0.0 || o[a] > box[a]) {
+				return vec2(0.0);
+			}
+			continue;
+		}
+		float u0 = (0.0 - o[a]) / t[a];
+		float u1 = (box[a] - o[a]) / t[a];
+		lo = max(lo, min(u0, u1));
+		hi = min(hi, max(u0, u1));
+	}
+	return hi > lo ? vec2(0.5 * (lo + hi), 0.5 * (hi - lo)) : vec2(0.0);
+}
+
+#ifdef TABLE_KEYS
+// The slot of a region in the table `keys` (declared by the includer), or NONE.
+uint table_find(uvec2 k, uint mask) {
+	k |= uvec2(1u);
+	uint s = key_hash(k) & mask;
+	for (int i = 0; i < PROBES; i++) {
+		uint x = keys[4u * s];
+		if (x == 0u) {
+			return NONE;
+		}
+		if (x == k.x && keys[4u * s + 1u] == k.y) {
+			return s;
+		}
+		s = (s + 1u) & mask;
+	}
+	return NONE;
+}
+#endif
+
+#ifdef TABLE_INSERT
+// Finds or claims the slot of a region. A key is two words and there is no 64-bit
+// compare-and-swap, so the words are claimed one after the other: a slot's first word is
+// taken by the first thread to reach it empty, its second by the first thread with that
+// first word, and a thread whose two words do not both match goes on probing. No thread
+// waits on another. A slot already holding the key is found by plain reads first, since
+// thousands of compare-and-swaps on one address serialise. `created` is set for the one
+// thread that wrote the slot's second word.
+uint table_insert(uvec2 k, uint mask, out bool created) {
+	k |= uvec2(1u);
+	created = false;
+	uint s = key_hash(k) & mask;
+	for (int i = 0; i < PROBES; i++) {
+		uint x = keys[4u * s];
+		if (x == k.x && keys[4u * s + 1u] == k.y) {
+			return s;
+		}
+		if (x == 0u || x == k.x) {
+			x = atomicCompSwap(keys[4u * s], 0u, k.x);
+			if (x == 0u || x == k.x) {
+				uint y = atomicCompSwap(keys[4u * s + 1u], 0u, k.y);
+				if (y == 0u || y == k.y) {
+					created = y == 0u;
+					return s;
+				}
+			}
+		}
+		s = (s + 1u) & mask;
+	}
+	return NONE;
+}
+#endif
+

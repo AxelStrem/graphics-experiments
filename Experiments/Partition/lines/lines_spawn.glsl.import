@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dl28fbl0y17rh"
+path="res://.godot/imported/lines_spawn.glsl-a714d03c8783471477b63c1d4981c621.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/lines/lines_spawn.glsl"
+dest_files=["res://.godot/imported/lines_spawn.glsl-a714d03c8783471477b63c1d4981c621.res"]
+
+[params]
+

@@ -49,6 +49,11 @@
 							"title": "Voronoi cells",
 							"description": "128 Voronoi cells fitted to the frame by gradient descent, each a 1D gradient; cells split and retire as the picture needs.",
 							"folder": "res://Scenes/Experiments/PartitionVoronoi"
+						},
+						{
+							"title": "Straight lines",
+							"description": "32 straight lines across the frame, fitted to edges by gradient descent, each polygon a 1D gradient; new lines run in like cracks and old ones close.",
+							"folder": "res://Scenes/Experiments/PartitionLines"
 						}
 					]
 				}

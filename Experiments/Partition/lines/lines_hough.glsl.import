@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cctb6xshjryxn"
+path="res://.godot/imported/lines_hough.glsl-7d2e17242a3df7c0fa81575a0b66754e.res"
+
+[deps]
+
+source_file="res://Experiments/Partition/lines/lines_hough.glsl"
+dest_files=["res://.godot/imported/lines_hough.glsl-7d2e17242a3df7c0fa81575a0b66754e.res"]
+
+[params]
+
