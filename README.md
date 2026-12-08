@@ -189,7 +189,7 @@ the capture runs the new one.
 | Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
 | Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
 | BSP partition | `Experiments/Partition/bsp/bsp_effect.gd` | `Scenes/Experiments/PartitionBSP/` | `Screenshots/partition_bsp/` (and `_crossfade`, `_s512`, `_regions`) |
-| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/` |
+| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/`, `NeuralImpostorVnet/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/`, `neural_impostor_vnet/` |
 
 ### Tetromino mosaic
 
@@ -1668,6 +1668,141 @@ past it. The validation metrics are in `metrics.md`. All variants but `twoplane`
 
 Every trained variant passes `check_parity`. For `quant` the check counts the pixels that
 jump a whole step, at most 0.24% of a view, instead of the largest difference.
+
+### Vertex/pixel split
+
+The network is split in two. The quad is drawn as a grid of n x n cells. A **vertex net**
+runs once per grid vertex, on that vertex's ray, and gives K values. The GPU interpolates
+them across each triangle of the grid, and a much smaller **pixel net** turns them, with
+the pixel's own ray, into the usual 8 outputs. The vertex net has train.py's encoding and
+2 hidden layers of 64. The pixel net sees the K values, `d`, `p` and one octave of sin/cos
+of `p`, and has 2 hidden layers of 16: 704 multiply-adds a pixel for n16_k8, against 4096
+for the 32-wide nets and 12288 for the 64-wide ones. This is a look first, not a cut: what
+matters is the distortion the interpolation gives.
+
+The two nets are trained together, through the interpolation. For each pixel's ray,
+`train_vnet.py` finds the grid cell and the triangle of it the pixel lies in, runs the
+vertex net on the triangle's three corner rays, blends the outputs barycentrically, as the
+GPU does, and runs the pixel net on the result. The grid has to sit where training put it,
+so the shader lays the quad along the object frame's axes for the direction to the eye,
+the axes of `render_dataset.gd`'s cameras: right = cross(up0, d), up0 = +y, or +z near
+the poles. So the grid turns with the object, not with the camera's roll. Each cell is
+split along the diagonal from its (-x, -y) corner to its (+x, +y) corner, the order of
+Godot's `PlaneMesh` indices (`primitive_meshes.cpp`). The dataset's views are orthographic,
+so the parity check matches training exactly. The game's camera is perspective: near it,
+a vertex's ray is no longer on the training grid, and what the pixel net gets drifts from
+what it learned.
+
+`train/vnet.py` names a configuration by its tokens: `n` cells a side, `k` values handed
+over (4, 8 or 12: up to three vec4 varyings), `p` and `l` the pixel net's width and
+layers, `f` its octaves of `p`. `n16_k8` is the default.
+
+```
+python Experiments/NeuralImpostor/train/train_vnet.py Experiments/NeuralImpostor/data --config n16_k8[,n8_k4,...] [--only <mesh,...>]
+python Experiments/NeuralImpostor/tools/gen_net_shader.py --vnet n16_k8[,n8_k4,...]
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/import_weights.gd -- res://Experiments/NeuralImpostor/weights_vnet/n16_k8
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- --root res://Experiments/NeuralImpostor/weights_vnet/n16_k8
+```
+
+- `train_vnet.py` writes `weights_vnet/<config>/<mesh>/`: one `weights.bin` with both
+  nets (the pixel net from the row after the vertex net's), `net.json` with `vnet`,
+  `vertex_layout`, `pixel_layout` and `pixel_base`, the reference views through the grid,
+  and the mesh's `occupancy.png`, copied from `weights/<mesh>/` (it depends on the
+  dataset, not on the net). Previews go to `data/_preview_vnet/<config>/`.
+- `gen_net_shader.py --vnet` writes `vnet/<shader>/`, one folder per configuration but
+  `n`, which does not change the code (`vnet/k8_p16_l2_f1/` serves n8_k8, n16_k8 and
+  n32_k8). It defines `NET_VNET`; the shared body then lays the quad along the object
+  frame, runs `eval_vnet` in `vertex()` into three vec4 varyings, and `eval_pnet` in
+  `fragment()`. Without `--vnet` the generator's output is byte for byte what it was.
+- `NeuralImpostor` draws a `net.json` with `vnet` by its shader, on a `QuadMesh`
+  subdivided n - 1 times each way, after checking it against the shader's NET_ARCH line.
+  `grid_cells` draws it on another grid than it was trained on.
+- `variant_gallery.gd` takes looks `vnet_<config>`, `vnet_<config>@<n>` (drawn on n
+  cells) and `w32`; `variant_sheet.py --looks ... --out ...` puts them together.
+
+What was trained and captured:
+
+- **The sweep, on the barrel**: nine configurations at 6000 steps, in
+  `weights_vnet_sweep/<config>/`. Their row of six shots each, beside the base and
+  32-wide nets, is in `Screenshots/neural_impostor_vnet/sweep_barrel/`, with `metrics.md`.
+- **n16_k8 on all 13 meshes** (15000 steps, as the other nets) in `weights_vnet/n16_k8/`,
+  drawn in the PropShowcase copy `Scenes/Experiments/NeuralImpostorVnet/`. Its captures
+  are in `Screenshots/neural_impostor_vnet/PropShowcase/`, and
+  `PropShowcase_64_32_vnet.jpg` puts each shot beside the 64- and 32-wide ones. The
+  barrel's orbit is in `orbit/`.
+- **n8_k4 on the barrel, skull and bird**, in `weights_vnet/n8_k4/`, for the gallery:
+  `gallery_<prop>.jpg` and `overview.jpg` hold `base`, `w32`, the two configs, and each
+  drawn on other grids (`@2`, `@4`, `@8`, `@64` for n16_k8, `@2` and `@32` for n8_k4).
+
+```
+python Experiments/NeuralImpostor/train/train_vnet.py Experiments/NeuralImpostor/data --only EA04_Prop_Barrel_01a_EA04_Prop_Barrel_01a --steps 6000 --out Experiments/NeuralImpostor/weights_vnet_sweep --config n16_k8,n16_k4,n16_k12,n8_k4,n8_k8,n32_k8,n32_k12,n16_k8_p32,n16_k8_f0
+godot --path . -s res://Experiments/NeuralImpostor/tools/variant_gallery.gd -- --props EA04_Prop_Barrel_01a --vnet-root res://Experiments/NeuralImpostor/weights_vnet_sweep --out res://Experiments/NeuralImpostor/data/_gallery_vnet_sweep --looks base,w32,vnet_n8_k4,...
+python Experiments/NeuralImpostor/tools/variant_sheet.py --frames Experiments/NeuralImpostor/data/_gallery_vnet_sweep --vnet-root Experiments/NeuralImpostor/weights_vnet_sweep --props EA04_Prop_Barrel_01a --out Screenshots/neural_impostor_vnet/sweep_barrel --looks base,w32,vnet_n8_k4,...
+python Experiments/NeuralImpostor/train/train_vnet.py Experiments/NeuralImpostor/data --config n16_k8
+godot --headless --path . -s res://Experiments/NeuralImpostor/tools/apply_impostors.gd -- --only PropShowcase --weights res://Experiments/NeuralImpostor/weights_vnet/n16_k8 --out res://Scenes/Experiments/NeuralImpostorVnet --force
+godot --path . --rendering-driver vulkan res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralImpostorVnet --out res://Screenshots/neural_impostor_vnet
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench --weights res://Experiments/NeuralImpostor/weights_vnet/n16_k8 --out <dir>
+```
+
+**What it looks like.** Every configuration trades the base net's detail for a soft,
+clay-like body. What sets it apart from the 32-wide nets is the outline and the patches:
+- **Edges run straight.** Silhouettes and colour boundaries are runs of straight edges
+  with sharp corners, and dark patches come out as triangles and wedges. Where the 32-wide
+  net melts the washing station's arch into a horn, n16_k8 keeps a squared-off frame
+  (`PropShowcase_64_32_vnet.jpg`, shot B).
+- **Close up, boundaries are hatched.** Along the bus's windows and patches runs a fine
+  sawtooth (shot C), where the small pixel net switches between what neighbouring cells
+  handed it.
+- **The grid's size sets how faceted it is.** n8 grids give lumpy, faceted props: the
+  barrel's hole turns into a pentagon in n8_k4's preview. n32 grids come close to the base
+  net. K (4 to 12 values) and a wider pixel net change the fidelity a little and the look
+  hardly at all.
+- **The strongest looks come from a grid other than the one trained on**, as with the
+  network variants: driving the net outside what it learned.
+  - **Fewer cells** cut a prop into a few flat facets. On 2 cells (8 triangles) every
+    prop becomes a flat-shaded, low-poly gem: the bird is a dark crystal, the skull a pale
+    shard. On 4 cells it is chunky origami, and the barrel breaks into curved shards like a
+    broken pot.
+  - **More cells** than trained on (n8_k4 drawn on 32) shred the outline into ragged,
+    torn-paper edges and crumbly texture.
+  - Drawn on 64 cells, n16_k8 looks like itself: past the trained size the grid only
+    samples the same smooth vertex output more finely.
+- **Perspective drifts it.** Close to the camera the vertex rays leave the training grid;
+  the bus in shot C is lumpier than in its orthographic previews. The grid turns with the
+  direction to the eye, so moving around a prop may shift its facets from frame to frame.
+  train_vnet's orbit jump (the largest change between neighbouring frames of an orbit,
+  against the median) is x1.3-2.1 for n16_k8, no worse than the base nets' x1.2-2.3; a
+  sheet of still frames cannot show it either way. Within 8 degrees of straight up or down
+  the grid's frame switches from +y to +z, as the dataset's cameras do, so the facets
+  jump there (by construction; not captured).
+
+**Fidelity**, `val` over the 13 meshes (IoU / albedo dB / normal degrees / depth): 64-wide
+0.884 / 30.1 / 13.6 / 0.038, 32-wide 0.838 / 29.0 / 16.6 / 0.054, n16_k8 0.866 / 28.9 /
+16.6 / 0.049. On the barrel the sweep spans IoU 0.81 (n8_k4) to 0.86 (n32_k8): the grid
+matters more than K or the pixel net's width.
+
+**Cost.** GPU ms of PropShowcase's 13 impostors on an RTX 3090 at 1920x1080, Vulkan, with
+the impostors in the prepass / out of it (`impostor_test bench`), 32-wide and n16_k8 run
+back to back, twice. Other jobs were using the GPU, so the runs differ by up to 30%; the
+JSONs are in `Screenshots/neural_impostor_vnet/bench/run{1,2}/`. The full-screen column is
+one barrel filling the screen, minus the empty frame:
+
+| net | run | full screen | A | B | C | D |
+|---|---|---|---|---|---|---|
+| 32 wide | 1 | 2.1 / 2.1 | 6.8 / 6.6 | 13.5 / 16.5 | 42.6 / 21.8 | 27.5 / 15.5 |
+| n16_k8 | 1 | 0.6 / 0.1 | 4.2 / 4.0 | 5.4 / 3.9 | 10.0 / 6.6 | 6.5 / 5.9 |
+| 32 wide | 2 | 3.5 / 1.5 | 10.1 / 7.8 | 15.7 / 12.2 | 38.1 / 26.2 | 23.7 / 19.3 |
+| n16_k8 | 2 | 0.6 / 0.6 | 4.3 / 4.0 | 4.7 / 4.2 | 9.3 / 7.3 | 7.0 / 5.3 |
+
+The split is 2.5-4 times as fast as the 32-wide nets on shots B-D, and close to the
+meshes themselves (2-3.4 ms in the same runs). The vertex net is 8192 multiply-adds, two
+thirds of the 64-wide net, but only for 289 vertices an impostor; the pixel net is 704. The
+32-wide row of the noprepass section above (7.8 / 11.1 / 29.2 / 19.7 ms in the prepass)
+was taken on a quieter GPU, so compare within these runs.
+
+Every trained net, all 13 of n16_k8, the three of n8_k4 and the sweep's, passes
+`check_parity` at 1 level in 255. The check does see the grid: drawn with each cell split
+along the other diagonal, 15-18% of the bus's covered pixels differ by more than 4 levels.
 
 ## Gaussian splats
 

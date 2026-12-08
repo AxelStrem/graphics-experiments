@@ -10,16 +10,25 @@ And for all props:
     metrics.md           the trained variants' validation metrics from net.json, a side
                          note to the pictures (README, "Network variants").
 JPEG, quality 90: the gallery is for looking at, and as PNG it would be tens of MB.
+
+--looks and --props choose other rows and props: the vertex/pixel split's gallery is
+    python variant_sheet.py --looks base,w32,vnet_n16_k8,... --out Screenshots/neural_impostor_vnet
+where a vnet_<config> row is labelled from its configuration, and metrics.md then lists
+the looks given, from their weights roots.
 """
 import argparse
 import json
 import os
+
+import sys
 
 import cv2
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPERIMENT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(EXPERIMENT, "train"))
+import vnet  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(EXPERIMENT))
 # variant_gallery.gd's looks, in its order, with what each one is.
 LOOKS = [
@@ -42,12 +51,45 @@ LOOKS = [
     ("rquant", "base, relu in steps of 1/2"),
 ]
 PROPS = ["EA04_Prop_Barrel_01a", "EA04_Prop_Skull_01a", "EA04_Animal_Bird_01a"]
+# Looks variant_gallery.gd knows beside LOOKS, with their weights roots.
+EXTRA_NOTES = {"w32": "relu, 32 x 3"}
+
+
+def note_of(name):
+    """A look's label: LOOKS's, or one made from a vnet_<config> name."""
+    notes = dict(LOOKS)
+    if name in notes:
+        return notes[name]
+    if name in EXTRA_NOTES:
+        return EXTRA_NOTES[name]
+    if name.startswith("vnet_"):
+        cfg, _, drawn = name[len("vnet_"):].partition("@")
+        c = vnet.config(cfg)
+        if drawn:
+            return "trained on grid %d, drawn on %s" % (c["n"], drawn)
+        return "grid %d, %d varyings, pixel %d x %d%s" % (c["n"], c["k"], c["p"], c["l"],
+                                                          ", no sin/cos" if c["f"] == 0 else "")
+    return ""
+
+
+VNET_ROOT = os.path.join(EXPERIMENT, "weights_vnet")
+
+
+def weights_root(name):
+    if name == "base":
+        return os.path.join(EXPERIMENT, "weights")
+    if name == "w32":
+        return os.path.join(EXPERIMENT, "weights_w32")
+    if name.startswith("vnet_"):
+        return os.path.join(VNET_ROOT, name[len("vnet_"):].partition("@")[0])
+    return os.path.join(EXPERIMENT, "weights_variants", name)
 LABEL_W = 220
 
 
 def label(h, name, note):
     img = np.full((h, LABEL_W, 3), 32, np.uint8)
-    cv2.putText(img, name, (10, h // 2 - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2, cv2.LINE_AA)
+    # OpenCV's Hershey font has no "@".
+    cv2.putText(img, name.replace("@", " on "), (10, h // 2 - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.75, (255, 255, 255), 2, cv2.LINE_AA)
     cv2.putText(img, note, (10, h // 2 + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (200, 200, 200), 1, cv2.LINE_AA)
     return img
 
@@ -68,12 +110,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--frames", default=os.path.join(EXPERIMENT, "data", "_gallery"))
     ap.add_argument("--out", default=os.path.join(ROOT, "Screenshots", "neural_impostor_variants"))
+    ap.add_argument("--looks", default="", help="rows after mesh, comma-separated; default the variants'")
+    ap.add_argument("--props", default=",".join(PROPS))
+    ap.add_argument("--vnet-root", default="", help="the vnet_<config> looks' weights root, for metrics.md")
     a = ap.parse_args()
+    if a.vnet_root:
+        global VNET_ROOT
+        VNET_ROOT = a.vnet_root
     os.makedirs(a.out, exist_ok=True)
+    looks = [(n, note_of(n)) for n in ["mesh"] + a.looks.split(",")] if a.looks else LOOKS
+    props = a.props.split(",")
     overview_cols = []
-    for prop in PROPS:
+    for prop in props:
         rows, trows, closes = [], [], []
-        for name, note in LOOKS:
+        for name, note in looks:
             path = os.path.join(a.frames, prop, name + ".png")
             if not os.path.isfile(path):
                 print("missing %s" % os.path.relpath(path, ROOT))
@@ -92,27 +142,33 @@ def main():
             save(os.path.join(a.out, "time_%s.jpg" % prop), np.vstack(trows))
         overview_cols.append(closes)
     # The overview: a row per look, the close shot of each prop.
-    names = [n for n, _ in LOOKS if all(any(c[0] == n for c in col) for col in overview_cols)]
+    names = [n for n, _ in looks if all(any(c[0] == n for c in col) for col in overview_cols)]
     if overview_cols and names:
         rows = []
         for name in names:
-            note = dict(LOOKS)[name]
+            note = dict(looks)[name]
             cells = [next(c[2] for c in col if c[0] == name) for col in overview_cols]
             rows.append(np.hstack([label(cells[0].shape[0], name, note)] + cells))
         save(os.path.join(a.out, "overview.jpg"), np.vstack(rows))
-    write_metrics(os.path.join(a.out, "metrics.md"))
+    # A look drawn on another grid ("@") is its net's metrics again: left out.
+    names = [n for n, _ in looks if n != "mesh" and "@" not in n] if a.looks else None
+    write_metrics(os.path.join(a.out, "metrics.md"), props, names)
 
 
-def write_metrics(path):
-    """The validation metrics of each trained variant and the base net, per mesh."""
+def write_metrics(path, props=PROPS, names=None):
+    """The validation metrics of each trained variant and the base net, per mesh; or of
+    the looks `names`, from their weights roots."""
     lines = ["| variant | mesh | params | IoU | albedo dB | normal deg | depth | orbit jump |",
              "|---|---|---|---|---|---|---|---|"]
-    roots = [("base", os.path.join(EXPERIMENT, "weights"))]
-    vroot = os.path.join(EXPERIMENT, "weights_variants")
-    if os.path.isdir(vroot):
-        roots += [(v, os.path.join(vroot, v)) for v in sorted(os.listdir(vroot))]
+    if names:
+        roots = [(n, weights_root(n)) for n in names]
+    else:
+        roots = [("base", os.path.join(EXPERIMENT, "weights"))]
+        vroot = os.path.join(EXPERIMENT, "weights_variants")
+        if os.path.isdir(vroot):
+            roots += [(v, os.path.join(vroot, v)) for v in sorted(os.listdir(vroot))]
     for name, root in roots:
-        for prop in PROPS:
+        for prop in props:
             folder = os.path.join(root, prop + "_" + prop)
             nj_path = os.path.join(folder, "net.json")
             if not os.path.isfile(nj_path):

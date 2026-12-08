@@ -1,0 +1,168 @@
+{
+	"mesh_name": "EA04_Env_Rocks_Gray_01b_EA04_Env_Rocks_Gray_01b",
+	"mesh": "res://Meshes/EA04_Env_Rocks_Gray_01b.glb::ArrayMesh_ro1rs",
+	"materials": [
+		"res://Materials/Material_standard.tres"
+	],
+	"center": [
+		-0.0362434387207031,
+		1.59033107757568,
+		-0.735262036323547
+	],
+	"radius": 2.51491785049438,
+	"vnet": {
+		"config": "n16_k8",
+		"shader": "k8_p16_l2_f1",
+		"n": 16,
+		"k": 8,
+		"p": 16,
+		"l": 2,
+		"f": 1,
+		"margin": 1.02,
+		"vertex_width": 64,
+		"vertex_layers": 2,
+		"freqs": 6,
+		"dir_freqs": 2
+	},
+	"encoding": "vertex net: train.py's encoding of the grid vertex's ray; pixel net: the K interpolated vertex outputs, d.xyz, p.xyz, then for j < f: sin(2^j pi p.xyz), cos(2^j pi p.xyz), zero-padded (train/train_vnet.py)",
+	"outputs": "0 alpha logit (covered if > 0), 1-3 albedo (sigmoid, sRGB), 4-6 object-space normal (normalise), 7 depth (tanh; surface = center + radius * (p + depth * d))",
+	"tex_width": 256,
+	"tex_height": 10,
+	"vertex_layout": [
+		{
+			"in": 56,
+			"out": 64,
+			"w_offset": 0,
+			"b_offset": 896
+		},
+		{
+			"in": 64,
+			"out": 64,
+			"w_offset": 912,
+			"b_offset": 1936
+		},
+		{
+			"in": 64,
+			"out": 8,
+			"w_offset": 1952,
+			"b_offset": 2080
+		}
+	],
+	"pixel_layout": [
+		{
+			"in": 20,
+			"out": 16,
+			"w_offset": 2304,
+			"b_offset": 2384
+		},
+		{
+			"in": 16,
+			"out": 16,
+			"w_offset": 2388,
+			"b_offset": 2452
+		},
+		{
+			"in": 16,
+			"out": 8,
+			"w_offset": 2456,
+			"b_offset": 2488
+		}
+	],
+	"pixel_base": 2304,
+	"params": 9072,
+	"macs_per_pixel": 704,
+	"macs_per_vertex": 8192,
+	"steps": 15000,
+	"train_seconds": 663.9,
+	"val": {
+		"alpha_iou": 0.9371,
+		"albedo_psnr": 29.0222,
+		"normal_deg": 6.1423,
+		"depth_mae": 0.0425,
+		"orbit_jump": 2.1161
+	},
+	"ref_views": [
+		{
+			"file": "ref_0512.png",
+			"d": [
+				-0.5901983976364136,
+				-0.7857593297958374,
+				0.1850624978542328
+			],
+			"right": [
+				0.29919615387916565,
+				0.0,
+				0.9541916251182556
+			],
+			"up": [
+				-0.7497649788856506,
+				0.6185323596000671,
+				0.23509617149829865
+			],
+			"size": 256
+		},
+		{
+			"file": "ref_0513.png",
+			"d": [
+				-0.16034559905529022,
+				-0.9583967328071594,
+				-0.23614612221717834
+			],
+			"right": [
+				-0.8273071050643921,
+				0.0,
+				0.5617498755455017
+			],
+			"up": [
+				-0.5383792519569397,
+				0.28543949127197266,
+				-0.7928884029388428
+			],
+			"size": 256
+		},
+		{
+			"file": "ref_0514.png",
+			"d": [
+				0.9020692110061646,
+				0.15707862377166748,
+				-0.4019918739795685
+			],
+			"right": [
+				-0.4070448875427246,
+				0.0,
+				-0.9134081602096558
+			],
+			"up": [
+				-0.14347687363624573,
+				0.9875860214233398,
+				0.06393803656101227
+			],
+			"size": 256
+		},
+		{
+			"file": "ref_0515.png",
+			"d": [
+				-0.10638261586427689,
+				0.9306635856628418,
+				-0.350068598985672
+			],
+			"right": [
+				-0.9567956328392029,
+				0.0,
+				0.29076141119003296
+			],
+			"up": [
+				0.2706010639667511,
+				0.3658760190010071,
+				0.890454888343811
+			],
+			"size": 256
+		}
+	],
+	"occupancy": {
+		"dirs": 16,
+		"disc": 32,
+		"empty_rays": 0.3194,
+		"from": "weights/EA04_Env_Rocks_Gray_01b_EA04_Env_Rocks_Gray_01b"
+	}
+}

@@ -33,6 +33,12 @@ extends MeshInstance3D
 ## --variant, weights_variants/<name>/) is drawn with its variant's shader; `variant`
 ## overrides that, for the render-only variants (warp, rquant) that draw the base nets of
 ## weights/ another way.
+##
+## A net.json with "vnet" (train/train_vnet.py, weights_vnet/<config>/; README,
+## "Vertex/pixel split") is drawn by its vnet/<shader>/neural_impostor.gdshader on a quad
+## subdivided into its grid of n x n cells: a vertex net runs per grid vertex, and a small
+## pixel net on what the GPU interpolates between them. `variant` does not apply to it;
+## `grid_cells` draws it on another grid than it was trained on.
 
 ## Shader and the network evaluation it includes, by net width. Each net_eval's NET_ARCH
 ## line names the architecture it was generated for.
@@ -49,6 +55,10 @@ const TEX_WIDTH := 256
 const VARIANTS_ROOT := "res://Experiments/NeuralImpostor/variants"
 ## The trained variants' networks, weights_variants/<variant>/<mesh>/.
 const WEIGHTS_ROOT_VARIANTS := "res://Experiments/NeuralImpostor/weights_variants"
+## The vertex/pixel split's shaders, vnet/<shader>/, and its networks,
+## weights_vnet/<config>/<mesh>/.
+const VNET_ROOT := "res://Experiments/NeuralImpostor/vnet"
+const WEIGHTS_ROOT_VNET := "res://Experiments/NeuralImpostor/weights_vnet"
 
 ## The mesh's weights folder.
 @export_dir var weights_dir := "":
@@ -62,6 +72,16 @@ const WEIGHTS_ROOT_VARIANTS := "res://Experiments/NeuralImpostor/weights_variant
 @export var variant := "":
 	set(value):
 		variant = value
+		if is_inside_tree():
+			rebuild()
+
+## For a vertex/pixel split net: the grid's cells along each side, 0 for the n it was
+## trained on. Any other n draws the same net with its vertex outputs interpolated over
+## cells it never saw: a coarser grid smears and facets it, a finer one sharpens it toward
+## what the vertex net alone would give.
+@export var grid_cells := 0:
+	set(value):
+		grid_cells = value
 		if is_inside_tree():
 			rebuild()
 
@@ -92,7 +112,9 @@ const WEIGHTS_ROOT_VARIANTS := "res://Experiments/NeuralImpostor/weights_variant
 # by every impostor of one mesh.
 static var _materials := {}
 static var _quad: QuadMesh
-# Shaders by "<width>|<unshaded>|<conservative_depth>|<depth_prepass>|<variant>",
+# The vertex/pixel split's grids, QuadMeshes subdivided into n x n cells, by n.
+static var _grids := {}
+# Shaders by "<shader path>|<unshaded>|<conservative_depth>|<depth_prepass>",
 # architectures by net_eval path.
 static var _shaders := {}
 static var _arch := {}
@@ -119,7 +141,7 @@ func rebuild() -> bool:
 		if tex == null:
 			return false
 		mat = ShaderMaterial.new()
-		mat.shader = _shader(int(net.width), unshaded, conservative_depth, depth_prepass, net.shader_variant)
+		mat.shader = _shader(net.shader_path, unshaded, conservative_depth, depth_prepass)
 		mat.set_shader_parameter("weights", tex)
 		mat.set_shader_parameter("center", _vec3(net.center))
 		mat.set_shader_parameter("radius", float(net.radius))
@@ -130,10 +152,13 @@ func rebuild() -> bool:
 			mat.set_shader_parameter("occ_dirs", int(net.occupancy.dirs))
 			mat.set_shader_parameter("occ_disc", int(net.occupancy.disc))
 		_materials[key] = mat
-	if _quad == null:
-		_quad = QuadMesh.new()
-		_quad.size = Vector2(2.0, 2.0)
-	mesh = _quad
+	if net.has("vnet"):
+		mesh = grid_mesh(grid_cells if grid_cells > 0 else int(net.vnet.n))
+	else:
+		if _quad == null:
+			_quad = QuadMesh.new()
+			_quad.size = Vector2(2.0, 2.0)
+		mesh = _quad
 	material_override = mat
 	# The quad is moved to face the camera in the shader, so culling needs the sphere.
 	var c := _vec3(net.center)
@@ -155,6 +180,8 @@ static func load_net(dir: String, variant_override := "") -> Dictionary:
 	if not data is Dictionary:
 		push_error("NeuralImpostor: %s does not parse" % path)
 		return {}
+	if data.has("vnet"):
+		return _check_vnet(data, path)
 	var width := int(data.get("width", 0))
 	var v: String = variant_override if variant_override != "" else str(data.get("variant", ""))
 	if v == "" and not SHADERS.has(width):
@@ -191,7 +218,56 @@ static func load_net(dir: String, variant_override := "") -> Dictionary:
 		push_error("NeuralImpostor: %s has a weight layout the shader does not read" % path)
 		return {}
 	data["shader_variant"] = v
+	data["shader_path"] = shader_paths(width, v)[0]
 	return data
+
+
+## A vertex/pixel split's net.json, checked against the NET_ARCH line of the net_eval its
+## shader folder holds: the configuration and both nets' layouts. Empty if they differ.
+static func _check_vnet(data: Dictionary, path: String) -> Dictionary:
+	var folder := VNET_ROOT.path_join(str(data.vnet.get("shader", "")))
+	var eval_path := folder.path_join("net_eval.gdshaderinc")
+	if not FileAccess.file_exists(eval_path):
+		push_error("NeuralImpostor: no shader for %s's vnet (tools/gen_net_shader.py --vnet %s)" % [path, data.vnet.get("config")])
+		return {}
+	var arch := _read_arch(eval_path)
+	var have := {
+		"vnet": data.vnet.shader, "k": data.vnet.k, "p": data.vnet.p, "l": data.vnet.l, "f": data.vnet.f,
+		"vertex_width": data.vnet.vertex_width, "vertex_layers": data.vnet.vertex_layers,
+		"freqs": data.vnet.freqs, "dir_freqs": data.vnet.dir_freqs, "pixel_base": data.get("pixel_base"),
+		"vlayout": _layout_text(data.get("vertex_layout", [])), "playout": _layout_text(data.get("pixel_layout", [])),
+	}
+	for k in have:
+		if str(have[k]).trim_suffix(".0") != arch.get(k, ""):
+			push_error("NeuralImpostor: %s has %s = %s, the shader evaluates %s (tools/gen_net_shader.py --vnet)" % [path, k, have[k], arch.get(k)])
+			return {}
+	if int(data.get("tex_width", 0)) != TEX_WIDTH or int(data.vnet.get("n", 0)) < 1:
+		push_error("NeuralImpostor: %s has a texture width or grid the shader does not read" % path)
+		return {}
+	data["shader_variant"] = ""
+	data["shader_path"] = folder.path_join("neural_impostor.gdshader")
+	return data
+
+
+# A layout as NET_ARCH writes it: "w,b;w,b;...".
+static func _layout_text(layout: Array) -> String:
+	var parts := []
+	for l in layout:
+		parts.append("%d,%d" % [int(l.w_offset), int(l.b_offset)])
+	return ";".join(parts)
+
+
+## The quad of the vertex/pixel split: 2 x 2, as the plain one, in n x n cells. Godot's
+## PlaneMesh splits each cell along the diagonal from its (-x, -y) corner to its (+x, +y)
+## one, which train_vnet.py's interpolation assumes.
+static func grid_mesh(n: int) -> QuadMesh:
+	if not _grids.has(n):
+		var q := QuadMesh.new()
+		q.size = Vector2(2.0, 2.0)
+		q.subdivide_width = n - 1
+		q.subdivide_depth = n - 1
+		_grids[n] = q
+	return _grids[n]
 
 
 ## [shader, net_eval] of a width's base shader, or of a variant's.
@@ -206,7 +282,10 @@ static func shader_paths(width: int, v := "") -> Array:
 ## NET_ARCH line: width, layers, freqs, dir_freqs, activation, input_size, and a variant's
 ## variant, encoding, extra and render, as strings.
 static func shader_arch(width := 64, v := "") -> Dictionary:
-	var path: String = shader_paths(width, v)[1]
+	return _read_arch(shader_paths(width, v)[1])
+
+
+static func _read_arch(path: String) -> Dictionary:
 	if not _arch.has(path):
 		var arch := {}
 		for line in FileAccess.get_file_as_string(path).split("\n"):
@@ -274,10 +353,10 @@ static func weights_dir_for(m: Mesh, root := WEIGHTS_ROOT) -> String:
 	return dir if FileAccess.file_exists(dir.path_join("net.json")) else ""
 
 
-static func _shader(width: int, plain: bool, conservative: bool, prepass: bool, v := "") -> Shader:
-	var key := "%d|%s|%s|%s|%s" % [width, plain, conservative, prepass, v]
+static func _shader(path: String, plain: bool, conservative: bool, prepass: bool) -> Shader:
+	var key := "%s|%s|%s|%s" % [path, plain, conservative, prepass]
 	if not _shaders.has(key):
-		var base := load(shader_paths(width, v)[0]) as Shader
+		var base := load(path) as Shader
 		var modes := ("unshaded, " if plain else "") + ("depth_behind, " if conservative else "")
 		if not prepass:
 			modes += "depth_prepass_disabled, "

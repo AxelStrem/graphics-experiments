@@ -13,6 +13,12 @@ extends SceneTree
 ## second and a half apart. The row "mesh" is the prop itself. tools/variant_sheet.py
 ## puts them together, labelled, into Screenshots/neural_impostor_variants/.
 ##
+## Besides the table below, a look "vnet_<config>" draws the vertex/pixel split's nets of
+## weights_vnet/<config>/ (README, "Vertex/pixel split"), and "w32" the 32-wide nets; give
+## them with --looks. "vnet_<config>@<n>" draws that config's nets on a grid of n cells
+## instead of the one they were trained on (NeuralImpostor.grid_cells). --vnet-root takes
+## the vnet configs from another root, as weights_vnet_sweep/ (the barrel's sweep).
+##
 ## Every impostor is drawn with the occupancy test off, so a variant may draw where the
 ## mesh has nothing: that is part of its look.
 
@@ -24,6 +30,7 @@ const TIME_FRAMES := 6
 const TIME_STEP_S := 1.5
 const BASE := "res://Experiments/NeuralImpostor/weights"
 const VARIANTS := "res://Experiments/NeuralImpostor/weights_variants"
+const VNET := "res://Experiments/NeuralImpostor/weights_vnet"
 
 ## look -> [weights root, shader variant ("" = net.json's), shader parameters, moves with time]
 var LOOKS := {
@@ -43,11 +50,13 @@ var LOOKS := {
 	"extra_world": [VARIANTS + "/extra", "", {"extra_source": 2}, true],
 	"warp": [BASE, "warp", {}, true],
 	"rquant": [BASE, "rquant", {}, false],
+	"w32": ["res://Experiments/NeuralImpostor/weights_w32", "", {}, false],
 }
 
 var _props: PackedStringArray = ["EA04_Prop_Barrel_01a", "EA04_Prop_Skull_01a", "EA04_Animal_Bird_01a"]
 var _looks: PackedStringArray = []
 var _out := "res://Experiments/NeuralImpostor/data/_gallery"
+var _vnet_root := VNET
 var _errors := 0
 
 
@@ -64,6 +73,8 @@ func _initialize() -> void:
 				_looks = value.split(",", false); i += 1
 			"--out":
 				_out = value; i += 1
+			"--vnet-root":
+				_vnet_root = value.trim_suffix("/"); i += 1
 			_:
 				printerr("variant_gallery: unknown argument %s" % args[i])
 				_errors += 1
@@ -122,6 +133,8 @@ func _capture_prop(prop_name: String) -> void:
 
 	var meshes := prop.find_children("*", "MeshInstance3D", true, false)
 	for look in _looks:
+		if look.begins_with("vnet_") and not LOOKS.has(look):
+			LOOKS[look] = [_vnet_root.path_join(look.trim_prefix("vnet_").get_slice("@", 0)), "", {}, false]
 		if not LOOKS.has(look):
 			printerr("variant_gallery: unknown look %s" % look)
 			_errors += 1
@@ -137,6 +150,8 @@ func _capture_prop(prop_name: String) -> void:
 				continue
 			var imp: MeshInstance3D = NeuralImpostorScript.new()
 			imp.variant = spec[1]
+			if look.contains("@"):
+				imp.grid_cells = int(look.get_slice("@", 1))
 			imp.weights_dir = wdir
 			scene.add_child(imp)
 			imp.global_transform = mi.global_transform

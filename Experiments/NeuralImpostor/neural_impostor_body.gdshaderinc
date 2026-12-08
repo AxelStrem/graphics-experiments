@@ -4,7 +4,10 @@
 // was generated for, which declares `weights` and `eval_net`, and then this file. Keeping
 // the body here keeps the variants from drifting apart. The network variants of
 // variants/<name>/ include it the same way; one whose net_eval defines NET_EXTRA gets an
-// eval_net with one more input, which the fragment computes below.
+// eval_net with one more input, which the fragment computes below. The vertex/pixel split
+// of vnet/<shader>/ defines NET_VNET instead, with eval_vnet and eval_pnet: the quad, then
+// subdivided into a grid, is laid along the object frame's axes, the vertex net runs per
+// vertex, and the pixel net on its interpolated outputs (train/train_vnet.py).
 
 
 // The object frame, in the mesh's local space (net.json's center and radius).
@@ -31,6 +34,13 @@ uniform int occ_disc = 32;
 // the view-space position, so they interpolate exactly across the quad.
 varying vec3 v_obj_pos;
 varying vec3 v_obj_ray;
+#ifdef NET_VNET
+// The vertex/pixel split (vnet/<shader>/net_eval.gdshaderinc): the vertex net's outputs
+// at each grid vertex, interpolated across the grid's triangles for the pixel net.
+varying vec4 v_feat0;
+varying vec4 v_feat1;
+varying vec4 v_feat2;
+#endif
 
 vec3 srgb_to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -99,6 +109,16 @@ void vertex() {
 		half_size = r * (dist - r) / sqrt(max(dist * dist - r * r, 1e-8 * dist * dist));
 	}
 	vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
+#ifdef NET_VNET
+	// The grid's cells must lie where train_vnet.py put them: along the object frame's
+	// (right, up) for the direction to the eye, the axes of render_dataset.gd's cameras,
+	// right = cross(up0, d) with up0 = +y, or +z near the poles. The grid then turns with
+	// the object, not with the camera's roll.
+	vec3 d_obj = normalize(inverse(mat3(MODELVIEW_MATRIX)) * z);
+	vec3 up0 = abs(d_obj.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+	vec3 xv = mat3(MODELVIEW_MATRIX) * normalize(cross(up0, d_obj));
+	x = normalize(xv - dot(xv, z) * z);
+#endif
 	vec3 y = cross(z, x);
 	float h = half_size * quad_margin;
 	vec3 front = c_view + z * r;
@@ -134,6 +154,19 @@ void vertex() {
 	}
 	VERTEX = pos_view;
 	NORMAL = z;
+#ifdef NET_VNET
+	// The vertex net on this vertex's own ray, which the fragment below computes the same
+	// way for its pixel.
+	vec3 vd = -normalize(v_obj_ray);
+	vec3 vo = (v_obj_pos - center) / radius;
+	vec4 f0;
+	vec4 f1;
+	vec4 f2;
+	eval_vnet(vd, vo - dot(vo, vd) * vd, f0, f1, f2);
+	v_feat0 = f0;
+	v_feat1 = f1;
+	v_feat2 = f2;
+#endif
 }
 
 void fragment() {
@@ -149,6 +182,9 @@ void fragment() {
 
 	vec4 out0;
 	vec4 out1;
+#ifdef NET_VNET
+	eval_pnet(v_feat0, v_feat1, v_feat2, d, p, out0, out1);
+#else
 #ifdef NET_EXTRA
 	// A network variant with an extra input (train/variants.py): its net_eval declares
 	// these uniforms. The net was trained with the input in [-1, 1] meaning nothing, and
@@ -166,6 +202,7 @@ void fragment() {
 	eval_net(d, p, extra_gain * extra, out0, out1);
 #else
 	eval_net(d, p, out0, out1);
+#endif
 #endif
 
 	// Outputs: alpha logit, albedo (sigmoid, sRGB), object-space normal, depth (tanh).
