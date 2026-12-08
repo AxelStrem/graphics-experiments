@@ -13,6 +13,11 @@ extends MeshInstance3D
 ## The shader is chosen by net.json's width: 64-wide nets (train.py's default, weights/)
 ## and 32-wide ones (train.py --width 32, weights_w32/) each have their own, which differ
 ## only in the network evaluation they include.
+##
+## With conservative_depth (the default) the shader adds the fork's render_mode
+## depth_behind: the quad lies in front of the mesh's bounding sphere, so the depth the
+## shader writes only moves fragments farther, and early-Z can reject fragments hidden
+## behind nearer geometry before the network runs. Vulkan only; D3D12 ignores it.
 
 ## Shader and the network evaluation it includes, by net width. Each net_eval's NET_ARCH
 ## line names the architecture it was generated for.
@@ -41,10 +46,19 @@ const TEX_WIDTH := 256
 		if is_inside_tree():
 			rebuild()
 
-# Materials by "<folder>|<unshaded>", shared by every impostor of one mesh.
+## Declare depth_behind (see above). Off draws the same image, without early-Z, for
+## comparing.
+@export var conservative_depth := true:
+	set(value):
+		conservative_depth = value
+		if is_inside_tree():
+			rebuild()
+
+# Materials by "<folder>|<unshaded>|<conservative_depth>", shared by every impostor of one
+# mesh.
 static var _materials := {}
 static var _quad: QuadMesh
-# Shaders by "<width>|<unshaded>", architectures by net_eval path.
+# Shaders by "<width>|<unshaded>|<conservative_depth>", architectures by net_eval path.
 static var _shaders := {}
 static var _arch := {}
 
@@ -60,7 +74,7 @@ func _ready() -> void:
 func rebuild() -> bool:
 	if weights_dir == "":
 		return false
-	var key := "%s|%s" % [weights_dir, unshaded]
+	var key := "%s|%s|%s" % [weights_dir, unshaded, conservative_depth]
 	var mat: ShaderMaterial = _materials.get(key)
 	net = load_net(weights_dir)
 	if net.is_empty():
@@ -70,7 +84,7 @@ func rebuild() -> bool:
 		if tex == null:
 			return false
 		mat = ShaderMaterial.new()
-		mat.shader = _shader(int(net.width), unshaded)
+		mat.shader = _shader(int(net.width), unshaded, conservative_depth)
 		mat.set_shader_parameter("weights", tex)
 		mat.set_shader_parameter("center", _vec3(net.center))
 		mat.set_shader_parameter("radius", float(net.radius))
@@ -199,13 +213,14 @@ static func weights_dir_for(m: Mesh, root := WEIGHTS_ROOT) -> String:
 	return dir if FileAccess.file_exists(dir.path_join("net.json")) else ""
 
 
-static func _shader(width: int, plain: bool) -> Shader:
-	var key := "%d|%s" % [width, plain]
+static func _shader(width: int, plain: bool, conservative: bool) -> Shader:
+	var key := "%d|%s|%s" % [width, plain, conservative]
 	if not _shaders.has(key):
 		var base := load(SHADERS[width][0]) as Shader
-		if plain:
+		var modes := ("unshaded, " if plain else "") + ("depth_behind, " if conservative else "")
+		if modes != "":
 			var s := Shader.new()
-			s.code = base.code.replace("render_mode ", "render_mode unshaded, ")
+			s.code = base.code.replace("render_mode ", "render_mode " + modes)
 			_shaders[key] = s
 		else:
 			_shaders[key] = base

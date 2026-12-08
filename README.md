@@ -188,7 +188,7 @@ the capture runs the new one.
 | Tetromino mosaic, fixed colours | `Experiments/Tetromino/fixed/tetromino_fixed_effect.gd` | `Scenes/Experiments/TetrominoFixed/` | `Screenshots/tetromino_fixed/` (and `_flat`, `_grey`, `_scenefill`, `_hue`, `_changes`, `_fillers`) |
 | Voronoi partition | `Experiments/Partition/voronoi/voronoi_effect.gd` | `Scenes/Experiments/PartitionVoronoi/` | `Screenshots/partition_voronoi/` (and `_flat`, `_c32`, `_cells`) |
 | Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
-| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/` |
+| Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/` |
 
 ### Tetromino mosaic
 
@@ -1092,7 +1092,8 @@ body, and add both to `SHADERS`.
 The impostors are expensive. Each one runs the network (about 12k multiply-adds) for every
 pixel inside its bounding sphere, and so do the depth prepass, each overlapping sphere and
 each shadow cascade. Early depth testing cannot skip any of this work, because the shader
-writes its own depth. On an RTX 3090 at 1920x1080, one impostor filling the screen costs
+writes its own depth (but see "Conservative depth" below: it now can, for fragments
+hidden behind nearer geometry). On an RTX 3090 at 1920x1080, one impostor filling the screen costs
 about 10 ms. The 13 PropShowcase props cost 22-88 ms as impostors, against 1-2 ms as
 meshes. The occupancy test brings that down to 15-49 ms, and 7.5 ms for one impostor at
 full screen (`shader_bench.json`; `bench` also times each case with the test off). It
@@ -1125,6 +1126,63 @@ they lose 0.046 IoU, 1.2 dB of albedo and 3 degrees of normal. From afar the two
 alike. Up close, the 32-wide nets round shapes off and merge detail: the bus becomes an
 egg with one blue smear for its windows, the washing station's thin arch shrinks to a
 horn, and its stripes turn into a green wash.
+
+### Conservative depth and the depth prepass
+
+The quad lies in the plane that touches the bounding sphere on the eye's side, not through
+its centre, so every surface the network predicts is at or behind it. The shader also
+clamps `DEPTH` to the quad's own depth, for the few rays where `tanh` puts a surface just
+outside the sphere. When the eye is inside the sphere, or so close that the near plane
+would cut the quad, the quad covers the whole view just past the near plane instead.
+
+The impostor can then declare the fork's `render_mode depth_behind`: the depth it writes
+only moves a fragment farther. The GPU then keeps early depth testing, and rejects the
+impostor's fragments behind nearer geometry before the network runs.
+`NeuralImpostor.conservative_depth` (on by default) adds the mode. Off draws the same
+picture without early-Z. The mode works on Vulkan only; D3D12, the project's driver on
+Windows, ignores it. So bench with `--rendering-driver vulkan`:
+
+```
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench [--weights <root>] [--no-prepass] --out <dir>
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- [--root <root>] [--no-conservative]
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/close_range_test.gd -- <out.png>
+```
+
+`bench` now also times every impostor case without the mode
+(`impostor_no_conservative_ms`). `--no-prepass` turns Godot's depth prepass off for the run.
+`orbit` and `check_parity` take `--no-conservative`. `close_range_test` shows the barrel
+from 3 radii down to inside its sphere, with the mode on (left) and off (right).
+
+Results are on an RTX 3090 at 1920x1080 on Vulkan, in
+`Screenshots/neural_impostor_convdepth/run{1,2}/<w64|w32>_<prepass|noprepass>/`. Each cell is
+GPU ms with the mode / without it, measured in the same run. The two runs were made back
+to back on a loaded desktop, and the absolute times drift by up to 40% from one to the
+other:
+
+| width | prepass | run | full screen | A | B | C | D |
+|---|---|---|---|---|---|---|---|
+| 64 | on | 1 | 7.0 / 7.1 | 14.6 / 15.2 | 25.6 / 25.9 | 74.5 / 76.1 | 47.2 / 52.4 |
+| 64 | on | 2 | 9.8 / 9.9 | 20.0 / 20.5 | 34.0 / 34.2 | 102.5 / 104.4 | 67.0 / 73.1 |
+| 64 | off | 1 | 4.4 / 4.0 | 10.1 / 10.7 | 20.3 / 24.0 | 53.1 / 53.2 | 37.4 / 37.3 |
+| 64 | off | 2 | 6.4 / 6.7 | 13.5 / 14.9 | 26.1 / 26.6 | 58.4 / 59.2 | 40.7 / 41.6 |
+| 32 | on | 1 | 4.0 / 3.2 | 6.4 / 6.5 | 11.0 / 10.9 | 27.3 / 34.1 | 19.1 / 20.6 |
+| 32 | on | 2 | 4.6 / 4.6 | 8.8 / 9.0 | 13.4 / 13.4 | 33.0 / 33.3 | 21.1 / 23.7 |
+| 32 | off | 1 | 2.7 / 2.6 | 4.6 / 5.2 | 9.6 / 10.3 | 20.2 / 20.7 | 14.7 / 14.8 |
+| 32 | off | 2 | 2.9 / 3.2 | 5.9 / 6.1 | 9.7 / 9.8 | 19.4 / 20.4 | 14.2 / 14.3 |
+
+- **The mode wins little here.** Shot D, where impostors stand behind each other, gains
+  7-11% with the prepass on. The other shots gain 0-4%, within the noise. Rejection only
+  happens where the impostor's front plane is behind geometry already in the depth buffer.
+  In PropShowcase the props stand apart, so few impostor pixels are hidden. Most of the
+  cost is visible pixels and shadow maps, which the mode cannot touch. It is never worse
+  beyond the noise, so it stays on.
+- **The prepass is the bigger cost.** Turning it off cuts the 64-wide impostors by 20-43%
+  (shot C: 74.5 to 53.1 ms in run 1, 102.5 to 58.4 ms in run 2; full screen 7.0 to 4.4 ms).
+  It cuts the 32-wide ones by 13-41% (shot C: 27.3 to 20.2 ms in run 1). With the prepass on, every
+  visible impostor fragment runs the network in the prepass and again in the colour pass.
+- `check_parity` matches with the mode on and off, on both widths (at most 1 level, at most
+  0.024% coverage mismatch). `orbit` images with the mode on and off differ by less than
+  two runs without it differ from each other.
 
 The fourth step stands the impostors in for the meshes of a copy of a scene, and captures
 it like the baseline:

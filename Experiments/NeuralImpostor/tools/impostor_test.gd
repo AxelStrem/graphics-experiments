@@ -2,12 +2,17 @@ extends SceneTree
 ## Looks at the neural impostors in PropShowcase's light and times them.
 ##
 ## Run windowed (a --headless run renders nothing):
-##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit [--prop <name>] [--out <dir>] [--no-occupancy] [--weights <root>]
-##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench [--out <dir>] [--weights <root>]
+##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- orbit [--prop <name>] [--out <dir>] [--no-occupancy] [--weights <root>] [--no-conservative] [--no-prepass]
+##   godot --path . -s res://Experiments/NeuralImpostor/tools/impostor_test.gd -- bench [--out <dir>] [--weights <root>] [--no-prepass]
 ##
 ## --weights takes the impostors' networks from another weights root than
 ## NeuralImpostor.WEIGHTS_ROOT, for example res://Experiments/NeuralImpostor/weights_w32
 ## for the 32-wide nets. Give such a run its own --out, as both modes write fixed names.
+## --no-conservative draws the impostors without render_mode depth_behind
+## (NeuralImpostor.conservative_depth). --no-prepass turns Godot's depth prepass off for
+## the run (rendering/driver/depth_prepass/enable): the impostor's network then runs once
+## per covered pixel instead of twice. depth_behind only works on Vulkan, so bench with
+## --rendering-driver vulkan; the project's Windows driver is D3D12.
 ##
 ## orbit: PropShowcase's ground, sky and sun, one prop (default EA04_Prop_Barrel_01a) with
 ## its impostor beside it (the real mesh on the left) and a shadowed point light, seen
@@ -19,7 +24,8 @@ extends SceneTree
 ## bench: GPU time at 1920x1080, vsync off, of (a) one impostor filling the screen
 ## against the real mesh in its place and an empty frame, and (b) PropShowcase from its
 ## Shot_* cameras with every prop as itself and as impostors. Each impostor case is also
-## timed casting no shadow and with the occupancy test off. Writes shader_bench.json.
+## timed casting no shadow, with the occupancy test off and without depth_behind.
+## Writes shader_bench.json.
 
 const NeuralImpostorScript := preload("res://Experiments/NeuralImpostor/neural_impostor.gd")
 const SCENE := "res://Scenes/Baseline/PropShowcase/PropShowcase.tscn"
@@ -34,6 +40,8 @@ var _out := "res://Screenshots/neural_impostor"
 var _errors := 0
 var _occupancy := true
 var _weights_root := NeuralImpostorScript.WEIGHTS_ROOT
+var _conservative := true
+var _prepass := true
 
 
 func _initialize() -> void:
@@ -50,6 +58,12 @@ func _initialize() -> void:
 				_occupancy = false
 			"--weights":
 				_weights_root = value.trim_suffix("/"); i += 1
+			"--no-conservative":
+				_conservative = false
+			"--no-prepass":
+				_prepass = false
+				# Read when the viewport's render buffers are made, so before any scene.
+				ProjectSettings.set_setting("rendering/driver/depth_prepass/enable", false)
 			_:
 				_mode = args[i]
 		i += 1
@@ -93,6 +107,7 @@ func _add_impostors(under: Node, parent: Node, offset: Vector3, hide_source: boo
 			push_warning("impostor_test: no weights for %s" % mi.name)
 			continue
 		var imp: MeshInstance3D = NeuralImpostorScript.new()
+		imp.conservative_depth = _conservative
 		imp.weights_dir = dir
 		parent.add_child(imp)
 		imp.global_transform = Transform3D(mi.global_basis, mi.global_position + offset)
@@ -233,7 +248,7 @@ func _set_shadows(imps: Array, on: bool) -> void:
 func _bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
-	var result := {"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string, "size": "%dx%d" % [FULL.x, FULL.y], "weights": _weights_root}
+	var result := {"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string, "size": "%dx%d" % [FULL.x, FULL.y], "weights": _weights_root, "driver": RenderingServer.get_current_rendering_driver_name(), "depth_prepass": _prepass}
 
 	# (a) One impostor filling the screen, under PropShowcase's sun.
 	var vp := _viewport(FULL)
@@ -270,10 +285,13 @@ func _bench() -> void:
 	_set_occupancy(imps, false)
 	fs["impostor_no_occupancy_ms"] = await _measure(vp)
 	_set_occupancy(imps, true)
+	_set_conservative(imps, false)
+	fs["impostor_no_conservative_ms"] = await _measure(vp)
+	_set_conservative(imps, true)
 	vp.get_texture().get_image().save_png(ProjectSettings.globalize_path(_out).path_join("bench_fullscreen.png"))
 	fs["impostor_minus_empty_ms"] = fs.impostor_ms - fs.empty_ms
 	result["fullscreen_%s" % _prop] = fs
-	print("impostor_test: fullscreen %s: empty %.2f ms, mesh %.2f ms, impostor %.2f ms (%.2f ms casting no shadow, %.2f ms without occupancy)" % [_prop, fs.empty_ms, fs.mesh_ms, fs.impostor_ms, fs.impostor_no_shadow_ms, fs.impostor_no_occupancy_ms])
+	print("impostor_test: fullscreen %s: empty %.2f ms, mesh %.2f ms, impostor %.2f ms (%.2f ms casting no shadow, %.2f ms without occupancy, %.2f ms without depth_behind)" % [_prop, fs.empty_ms, fs.mesh_ms, fs.impostor_ms, fs.impostor_no_shadow_ms, fs.impostor_no_occupancy_ms, fs.impostor_no_conservative_ms])
 	vp.queue_free()
 
 	# (b) PropShowcase, every prop as itself and as impostors.
@@ -303,8 +321,11 @@ func _bench() -> void:
 		_set_occupancy(imps, false)
 		var full_ms := await _measure(vp)
 		_set_occupancy(imps, true)
-		shots[String(cm.name)] = {"mesh_ms": mesh_ms, "impostor_ms": imp_ms, "impostor_no_shadow_ms": flat_ms, "impostor_no_occupancy_ms": full_ms}
-		print("impostor_test: PropShowcase %s: meshes %.2f ms, %d impostors %.2f ms (%.2f ms casting no shadow, %.2f ms without occupancy)" % [cm.name, mesh_ms, imps.size(), imp_ms, flat_ms, full_ms])
+		_set_conservative(imps, false)
+		var nocd_ms := await _measure(vp)
+		_set_conservative(imps, true)
+		shots[String(cm.name)] = {"mesh_ms": mesh_ms, "impostor_ms": imp_ms, "impostor_no_shadow_ms": flat_ms, "impostor_no_occupancy_ms": full_ms, "impostor_no_conservative_ms": nocd_ms}
+		print("impostor_test: PropShowcase %s: meshes %.2f ms, %d impostors %.2f ms (%.2f ms casting no shadow, %.2f ms without occupancy, %.2f ms without depth_behind)" % [cm.name, mesh_ms, imps.size(), imp_ms, flat_ms, full_ms, nocd_ms])
 	result["propshowcase"] = {"impostors": imps.size(), "shots": shots}
 
 	var f := FileAccess.open(ProjectSettings.globalize_path(_out).path_join("shader_bench.json"), FileAccess.WRITE)
@@ -318,3 +339,11 @@ func _set_occupancy(imps: Array, on: bool) -> void:
 	for imp in imps:
 		var mat := (imp as MeshInstance3D).material_override as ShaderMaterial
 		mat.set_shader_parameter("use_occupancy", on and mat.get_shader_parameter("occupancy") != null)
+
+
+## Switches the impostors between their shader with and without depth_behind. Each
+## setting has its own shared material, so a switch back finds the first one as it was.
+## With --no-conservative the run's "on" is off too, and both cases time the same.
+func _set_conservative(imps: Array, on: bool) -> void:
+	for imp in imps:
+		imp.conservative_depth = on and _conservative

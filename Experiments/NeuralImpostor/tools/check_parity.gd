@@ -5,11 +5,12 @@ extends SceneTree
 ## a few levels in 255 means the shader and the PyTorch model disagree.
 ##
 ## Run windowed (a --headless run renders nothing):
-##   godot --path . -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- [--only a,b] [--root <weights root>] [--sheet <dir>]
+##   godot --path . -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- [--only a,b] [--root <weights root>] [--sheet <dir>] [--no-conservative]
 ##
 ## Each view is rendered twice: with the impostor at the identity, and moved, turned and
 ## scaled with the camera following, which must give the same picture. --sheet writes,
 ## per mesh, the reference beside the render and their difference (x8) as a PNG.
+## --no-conservative draws the impostors without render_mode depth_behind.
 
 const NeuralImpostorScript := preload("res://Experiments/NeuralImpostor/neural_impostor.gd")
 # Levels in 255 a covered pixel may differ by: float noise and the 8-bit round trip.
@@ -22,6 +23,7 @@ var _root_dir := NeuralImpostorScript.WEIGHTS_ROOT
 var _only: PackedStringArray = []
 var _sheet_dir := ""
 var _failures := 0
+var _conservative := true
 
 
 func _initialize() -> void:
@@ -36,6 +38,8 @@ func _initialize() -> void:
 				_root_dir = value; i += 1
 			"--sheet":
 				_sheet_dir = value; i += 1
+			"--no-conservative":
+				_conservative = false
 		i += 1
 	_run.call_deferred()
 
@@ -75,6 +79,7 @@ func _check_mesh(name: String, dir: String, transforms: Array) -> void:
 	root.add_child(vp)
 	var imp: MeshInstance3D = NeuralImpostorScript.new()
 	imp.unshaded = true
+	imp.conservative_depth = _conservative
 	imp.weights_dir = dir
 	vp.add_child(imp)
 	var cam := Camera3D.new()

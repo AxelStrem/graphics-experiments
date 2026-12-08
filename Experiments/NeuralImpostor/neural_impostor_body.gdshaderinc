@@ -76,22 +76,52 @@ void vertex() {
 	float s = max(length(MODELVIEW_MATRIX[0].xyz), max(length(MODELVIEW_MATRIX[1].xyz), length(MODELVIEW_MATRIX[2].xyz)));
 	float r = radius * s;
 	bool ortho = PROJECTION_MATRIX[2][3] == 0.0;
+	// The quad lies in the plane that touches the sphere on the eye's side, not through
+	// its centre, so every surface the network can predict is at or behind it. That is
+	// what render_mode depth_behind promises the GPU (the fragment's DEPTH only moves
+	// farther), and it lets early-Z reject the impostor's fragments behind other geometry.
 	vec3 z;
 	float half_size;
+	// Whether the eye is outside the sphere, where the touching plane is in front of it.
+	bool outside = true;
 	if (ortho) {
 		z = vec3(0.0, 0.0, 1.0);
 		half_size = r;
 	} else {
-		// Faces the eye, not the view plane: the cone from the eye tangent to the sphere
-		// cuts the plane through the centre perpendicular to it in a circle of this radius.
+		// Faces the eye, not the view plane. The cone from the eye tangent to the sphere
+		// has half-angle asin(r / dist), so at the touching plane, dist - r from the eye,
+		// it is this wide.
 		float dist = length(c_view);
 		z = -c_view / dist;
-		half_size = r * dist / sqrt(max(dist * dist - r * r, 1e-4 * dist * dist));
+		outside = dist > r * 1.0001;
+		half_size = r * (dist - r) / sqrt(max(dist * dist - r * r, 1e-8 * dist * dist));
 	}
 	vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
 	vec3 y = cross(z, x);
-	// The QuadMesh is 2 x 2, so VERTEX.xy is a corner in [-1, 1].
-	vec3 pos_view = c_view + (VERTEX.x * x + VERTEX.y * y) * half_size * quad_margin;
+	float h = half_size * quad_margin;
+	vec3 front = c_view + z * r;
+	// The near plane's distance, from reverse Z's NDC depth 1 there.
+	vec4 near_point = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, 1.0, 1.0);
+	float near_dist = -near_point.z / near_point.w;
+	// The quad's nearest corner, measured along the view axis like the near plane.
+	float quad_near = -front.z - h * (abs(x.z) + abs(y.z));
+	vec3 pos_view;
+	if (outside && quad_near > near_dist * 1.01 + 1e-5) {
+		// The QuadMesh is 2 x 2, so VERTEX.xy is a corner in [-1, 1].
+		pos_view = front + (VERTEX.x * x + VERTEX.y * y) * h;
+	} else {
+		// The eye is inside the sphere, or so close that the near plane would cut the
+		// quad: cover the whole view just past the near plane instead. Every visible point
+		// is behind that plane too, and the sphere test discards the rays that miss.
+		vec4 corner = INV_PROJECTION_MATRIX * vec4(VERTEX.x, VERTEX.y, 1.0, 1.0);
+		pos_view = corner.xyz / corner.w;
+		if (ortho) {
+			pos_view.z -= 1e-3 * r;
+		} else {
+			pos_view *= 1.01;
+		}
+		z = vec3(0.0, 0.0, 1.0);
+	}
 
 	mat4 inv_mv = inverse(MODELVIEW_MATRIX);
 	v_obj_pos = (inv_mv * vec4(pos_view, 1.0)).xyz;
@@ -132,7 +162,10 @@ void fragment() {
 	vec3 surf_obj = center + radius * (p + t * d);
 	vec3 surf_view = (VIEW_MATRIX * (MODEL_MATRIX * vec4(surf_obj, 1.0))).xyz;
 	vec4 clip = PROJECTION_MATRIX * vec4(surf_view, 1.0);
-	DEPTH = clip.z / clip.w;
+	// Never nearer than the quad (reverse Z: nearer is larger). tanh can put a surface a
+	// little outside the sphere along its ray, in front of the quad, and depth_behind
+	// promises the GPU it is not; clamping keeps that promise in every case.
+	DEPTH = min(clip.z / clip.w, FRAGCOORD.z);
 	// Light and shadow lookups at the predicted surface, not on the quad.
 	LIGHT_VERTEX = surf_view;
 
