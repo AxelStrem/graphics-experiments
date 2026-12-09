@@ -14,7 +14,9 @@ keeping DEFAULTS:
         vec4 varyings);
     p   the pixel net's width;
     l   the pixel net's hidden layers;
-    f   octaves of sin/cos of the pixel's own p it also sees (0: only d and p).
+    f   octaves of sin/cos of the pixel's own p it also sees (0: only d and p);
+    o   1: the vertex net also gives each vertex a 2D offset in the quad's plane, which
+        bends the grid (k 4 or 8 then: the offset takes 2 more outputs).
 For example n16_k8 is the default, n8_k4_p32 a coarse grid with a wider pixel net.
 
 The grid, as the shader lays it out: the quad spans [-m, m]^2 of the object frame's
@@ -24,8 +26,15 @@ render_dataset.gd's cameras use, so a dataset view's pixels lie on the grid exac
 cell is split along the diagonal from its (-right, -up) corner to its (+right, +up)
 corner, as Godot's PlaneMesh orders its indices.
 
-Only n does not change the shader: the generated code depends on k, p, l and f (and the
-vertex net's fixed shape below), named by shader_name().
+Only n does not change the shader: the generated code depends on k, p, l, f and o (and
+the vertex net's fixed shape below), named by shader_name().
+
+Offsets (o1): the vertex net's last two outputs r give the vertex's move along (right, up)
+in units of the quad's half-size (the [-1, 1] of the QuadMesh's VERTEX.xy),
+    offset = OFFSET_MAX * tanh(r),
+for every vertex but those on the quad's border, which stay put so the bent grid still
+tiles the whole quad. The vertex net still runs on the undisplaced vertex's ray; the
+fragment's ray is the true one at its displaced position.
 """
 
 DEFAULTS = {
@@ -34,6 +43,7 @@ DEFAULTS = {
     "p": 16,
     "l": 2,
     "f": 1,
+    "o": 0,
 }
 
 # The vertex net: train.py's encoding and default frequencies, VERTEX_LAYERS hidden ReLU
@@ -44,6 +54,8 @@ FREQS = 6
 DIR_FREQS = 2
 MARGIN = 1.02
 MAX_K = 12
+# The largest offset, in units of the quad's half-size: 0.2 is 1.6 cells of an n16 grid.
+OFFSET_MAX = 0.2
 LR = 3e-3
 
 
@@ -55,20 +67,22 @@ def config(name):
         c[tok[0]] = int(tok[1:])
     if c["k"] % 4 or not 4 <= c["k"] <= MAX_K:
         raise ValueError("k must be 4, 8 or 12")
-    if c["p"] % 4 or c["p"] < 4 or c["l"] < 1 or c["n"] < 1 or c["f"] < 0:
+    if c["p"] % 4 or c["p"] < 4 or c["l"] < 1 or c["n"] < 1 or c["f"] < 0 or c["o"] not in (0, 1):
         raise ValueError("bad vnet config " + name)
+    if c["o"] and c["k"] + 2 > MAX_K:
+        raise ValueError("offsets (o1) take 2 of the vertex net's %d outputs: k must be 4 or 8" % MAX_K)
     c["name"] = canonical(c)
     return c
 
 
 def canonical(c):
     return "n%d_k%d" % (c["n"], c["k"]) + "".join(
-        "_%s%d" % (t, c[t]) for t in "plf" if c[t] != DEFAULTS[t])
+        "_%s%d" % (t, c[t]) for t in "plfo" if c[t] != DEFAULTS[t])
 
 
 def shader_name(c):
     """The folder vnet/<name>/ of the shader that draws a config: everything but n."""
-    return "k%d_p%d_l%d_f%d" % (c["k"], c["p"], c["l"], c["f"])
+    return "k%d_p%d_l%d_f%d" % (c["k"], c["p"], c["l"], c["f"]) + ("_o1" if c["o"] else "")
 
 
 def vertex_input_size():
@@ -82,7 +96,7 @@ def pixel_input_size(c):
 
 
 def vertex_sizes(c):
-    return [vertex_input_size()] + [VERTEX_WIDTH] * VERTEX_LAYERS + [c["k"]]
+    return [vertex_input_size()] + [VERTEX_WIDTH] * VERTEX_LAYERS + [c["k"] + 2 * c["o"]]
 
 
 def pixel_sizes(c):

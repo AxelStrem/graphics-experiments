@@ -40,6 +40,17 @@ varying vec3 v_obj_ray;
 varying vec4 v_feat0;
 varying vec4 v_feat1;
 varying vec4 v_feat2;
+// The vertex's place on the flat grid, VERTEX.xy in [-1, 1], to draw the cells by.
+varying vec2 v_grid;
+// Draws the grid's cells over the impostor, this strong (0: off), grid_n cells a side:
+// with offsets, the cells show how the grid bent.
+uniform float grid_lines : hint_range(0.0, 1.0) = 0.0;
+uniform int grid_n = 16;
+#ifdef NET_VNET_OFFSET
+// Scales the vertex offsets the net gives (vnet.py, o1): 1 draws them as trained, 0 the
+// flat grid, more pushes the grid past what was trained, for distortions.
+uniform float offset_gain = 1.0;
+#endif
 #endif
 
 vec3 srgb_to_linear(vec3 c) {
@@ -128,7 +139,8 @@ void vertex() {
 	// The quad's nearest corner, measured along the view axis like the near plane.
 	float quad_near = -front.z - h * (abs(x.z) + abs(y.z));
 	vec3 pos_view;
-	if (outside && quad_near > near_dist * 1.01 + 1e-5) {
+	bool on_quad = outside && quad_near > near_dist * 1.01 + 1e-5;
+	if (on_quad) {
 		// The QuadMesh is 2 x 2, so VERTEX.xy is a corner in [-1, 1].
 		pos_view = front + (VERTEX.x * x + VERTEX.y * y) * h;
 	} else {
@@ -152,9 +164,8 @@ void vertex() {
 	} else {
 		v_obj_ray = v_obj_pos - (inv_mv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	}
-	VERTEX = pos_view;
-	NORMAL = z;
 #ifdef NET_VNET
+	v_grid = VERTEX.xy;
 	// The vertex net on this vertex's own ray, which the fragment below computes the same
 	// way for its pixel.
 	vec3 vd = -normalize(v_obj_ray);
@@ -162,11 +173,29 @@ void vertex() {
 	vec4 f0;
 	vec4 f1;
 	vec4 f2;
+#ifdef NET_VNET_OFFSET
+	vec2 off;
+	eval_vnet(vd, vo - dot(vo, vd) * vd, f0, f1, f2, off);
+	// The offset moves the vertex in the quad's plane, in quad half-sizes, as
+	// train_vnet.py moves it; the border stays put, so the bent grid still covers the
+	// quad. The net ran on the undisplaced vertex; the fragment's ray is the true one at
+	// the displaced point. Off the quad (the near-plane cover) there is no grid to bend.
+	if (on_quad && max(abs(VERTEX.x), abs(VERTEX.y)) < 0.999) {
+		pos_view += (off.x * x + off.y * y) * h * offset_gain;
+		v_obj_pos = (inv_mv * vec4(pos_view, 1.0)).xyz;
+		if (!ortho) {
+			v_obj_ray = v_obj_pos - (inv_mv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+		}
+	}
+#else
 	eval_vnet(vd, vo - dot(vo, vd) * vd, f0, f1, f2);
+#endif
 	v_feat0 = f0;
 	v_feat1 = f1;
 	v_feat2 = f2;
 #endif
+	VERTEX = pos_view;
+	NORMAL = z;
 }
 
 void fragment() {
@@ -225,6 +254,16 @@ void fragment() {
 	// Light and shadow lookups at the predicted surface, not on the quad.
 	LIGHT_VERTEX = surf_view;
 
+#ifdef NET_VNET
+	if (grid_lines > 0.0) {
+		// Distance to the nearest cell edge or diagonal, in pixels.
+		vec2 g = (v_grid * 0.5 + 0.5) * float(grid_n);
+		vec2 e = abs(fract(g + 0.5) - 0.5) / max(fwidth(g), vec2(1e-6));
+		float diag = abs(fract(g.x - g.y + 0.5) - 0.5) / max(fwidth(g.x - g.y), 1e-6);
+		float line = 1.0 - clamp(min(min(e.x, e.y), diag) - 0.5, 0.0, 1.0);
+		albedo = mix(albedo, vec3(1.0), grid_lines * line);
+	}
+#endif
 	ALBEDO = srgb_to_linear(albedo);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * n_obj));
 	ROUGHNESS = roughness;

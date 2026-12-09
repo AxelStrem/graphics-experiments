@@ -38,7 +38,8 @@ extends MeshInstance3D
 ## "Vertex/pixel split") is drawn by its vnet/<shader>/neural_impostor.gdshader on a quad
 ## subdivided into its grid of n x n cells: a vertex net runs per grid vertex, and a small
 ## pixel net on what the GPU interpolates between them. `variant` does not apply to it;
-## `grid_cells` draws it on another grid than it was trained on.
+## `grid_cells` draws it on another grid than it was trained on. A vnet with offsets (o1)
+## bends its grid: each vertex moves by what its vertex net gives, times `offset_gain`.
 
 ## Shader and the network evaluation it includes, by net width. Each net_eval's NET_ARCH
 ## line names the architecture it was generated for.
@@ -85,6 +86,14 @@ const WEIGHTS_ROOT_VNET := "res://Experiments/NeuralImpostor/weights_vnet"
 		if is_inside_tree():
 			rebuild()
 
+## For a vertex/pixel split net with offsets (vnet.py, o1): how far its vertices move,
+## 1 as trained, 0 the flat grid; more bends the grid past what was trained.
+@export var offset_gain := 1.0:
+	set(value):
+		offset_gain = value
+		if is_inside_tree():
+			rebuild()
+
 ## Draw unshaded: the network's albedo as is, for the parity check against ref_NNNN.png.
 @export var unshaded := false:
 	set(value):
@@ -108,8 +117,8 @@ const WEIGHTS_ROOT_VNET := "res://Experiments/NeuralImpostor/weights_vnet"
 		if is_inside_tree():
 			rebuild()
 
-# Materials by "<folder>|<unshaded>|<conservative_depth>|<depth_prepass>|<variant>", shared
-# by every impostor of one mesh.
+# Materials by "<folder>|<unshaded>|<conservative_depth>|<depth_prepass>|<variant>|<grid
+# cells>|<offset gain>", shared by every impostor of one mesh.
 static var _materials := {}
 static var _quad: QuadMesh
 # The vertex/pixel split's grids, QuadMeshes subdivided into n x n cells, by n.
@@ -131,7 +140,8 @@ func _ready() -> void:
 func rebuild() -> bool:
 	if weights_dir == "":
 		return false
-	var key := "%s|%s|%s|%s|%s" % [weights_dir, unshaded, conservative_depth, depth_prepass, variant]
+	var key := "%s|%s|%s|%s|%s|%s|%s" % [weights_dir, unshaded, conservative_depth, depth_prepass, variant,
+		grid_cells, offset_gain]
 	var mat: ShaderMaterial = _materials.get(key)
 	net = load_net(weights_dir, variant)
 	if net.is_empty():
@@ -153,7 +163,11 @@ func rebuild() -> bool:
 			mat.set_shader_parameter("occ_disc", int(net.occupancy.disc))
 		_materials[key] = mat
 	if net.has("vnet"):
-		mesh = grid_mesh(grid_cells if grid_cells > 0 else int(net.vnet.n))
+		var cells := grid_cells if grid_cells > 0 else int(net.vnet.n)
+		mesh = grid_mesh(cells)
+		mat.set_shader_parameter("grid_n", cells)
+		if int(net.vnet.get("o", 0)):
+			mat.set_shader_parameter("offset_gain", offset_gain)
 	else:
 		if _quad == null:
 			_quad = QuadMesh.new()
@@ -236,6 +250,9 @@ static func _check_vnet(data: Dictionary, path: String) -> Dictionary:
 		"vertex_width": data.vnet.vertex_width, "vertex_layers": data.vnet.vertex_layers,
 		"freqs": data.vnet.freqs, "dir_freqs": data.vnet.dir_freqs, "pixel_base": data.get("pixel_base"),
 		"vlayout": _layout_text(data.get("vertex_layout", [])), "playout": _layout_text(data.get("pixel_layout", [])),
+		# Offsets (o1): NET_ARCH names them only when the shader moves the vertices.
+		"o": data.vnet.get("o", 0) if int(data.vnet.get("o", 0)) else "",
+		"offset_max": data.vnet.get("offset_max", 0.0) if int(data.vnet.get("o", 0)) else "",
 	}
 	for k in have:
 		if str(have[k]).trim_suffix(".0") != arch.get(k, ""):

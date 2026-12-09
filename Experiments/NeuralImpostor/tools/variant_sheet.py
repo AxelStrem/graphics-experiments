@@ -63,12 +63,18 @@ def note_of(name):
     if name in EXTRA_NOTES:
         return EXTRA_NOTES[name]
     if name.startswith("vnet_"):
-        cfg, _, drawn = name[len("vnet_"):].partition("@")
+        # variant_gallery.gd's suffixes, in order: @<cells>, ~<offset gain>, +grid.
+        rest, _, grid = name[len("vnet_"):].partition("+")
+        rest, _, gain = rest.partition("~")
+        cfg, _, drawn = rest.partition("@")
         c = vnet.config(cfg)
+        extra = (", offsets x%s" % gain if gain else "") + (", cells drawn" if grid else "")
         if drawn:
-            return "trained on grid %d, drawn on %s" % (c["n"], drawn)
-        return "grid %d, %d varyings, pixel %d x %d%s" % (c["n"], c["k"], c["p"], c["l"],
-                                                          ", no sin/cos" if c["f"] == 0 else "")
+            return "trained on grid %d, drawn on %s%s" % (c["n"], drawn, extra)
+        if c["o"] and not gain:
+            extra = ", offsets" + extra
+        return "grid %d, %d varyings, pixel %d x %d%s%s" % (c["n"], c["k"], c["p"], c["l"],
+                                                            ", no sin/cos" if c["f"] == 0 else "", extra)
     return ""
 
 
@@ -81,7 +87,7 @@ def weights_root(name):
     if name == "w32":
         return os.path.join(EXPERIMENT, "weights_w32")
     if name.startswith("vnet_"):
-        return os.path.join(VNET_ROOT, name[len("vnet_"):].partition("@")[0])
+        return os.path.join(VNET_ROOT, name[len("vnet_"):].partition("+")[0].partition("~")[0].partition("@")[0])
     return os.path.join(EXPERIMENT, "weights_variants", name)
 LABEL_W = 220
 
@@ -107,15 +113,17 @@ def save(path, img):
 
 
 def main():
+    global VNET_ROOT, LABEL_W
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--frames", default=os.path.join(EXPERIMENT, "data", "_gallery"))
     ap.add_argument("--out", default=os.path.join(ROOT, "Screenshots", "neural_impostor_variants"))
     ap.add_argument("--looks", default="", help="rows after mesh, comma-separated; default the variants'")
     ap.add_argument("--props", default=",".join(PROPS))
     ap.add_argument("--vnet-root", default="", help="the vnet_<config> looks' weights root, for metrics.md")
+    ap.add_argument("--label-width", type=int, default=LABEL_W, help="pixels of the label column, for long look names")
     a = ap.parse_args()
+    LABEL_W = a.label_width
     if a.vnet_root:
-        global VNET_ROOT
         VNET_ROOT = a.vnet_root
     os.makedirs(a.out, exist_ok=True)
     looks = [(n, note_of(n)) for n in ["mesh"] + a.looks.split(",")] if a.looks else LOOKS
@@ -150,8 +158,9 @@ def main():
             cells = [next(c[2] for c in col if c[0] == name) for col in overview_cols]
             rows.append(np.hstack([label(cells[0].shape[0], name, note)] + cells))
         save(os.path.join(a.out, "overview.jpg"), np.vstack(rows))
-    # A look drawn on another grid ("@") is its net's metrics again: left out.
-    names = [n for n, _ in looks if n != "mesh" and "@" not in n] if a.looks else None
+    # A look drawn on another grid ("@"), at another gain ("~") or with its cells ("+") is
+    # its net's metrics again: left out.
+    names = [n for n, _ in looks if n != "mesh" and not any(ch in n for ch in "@~+")] if a.looks else None
     write_metrics(os.path.join(a.out, "metrics.md"), props, names)
 
 

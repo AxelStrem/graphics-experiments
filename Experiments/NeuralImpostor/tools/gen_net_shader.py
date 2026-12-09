@@ -46,7 +46,9 @@ K outputs fill f0..f2 in order (the rest zero), and `eval_pnet(vec4 f0, vec4 f1,
 vec3 d, vec3 p, out vec4 o0, out vec4 o1)`, the pixel net on the interpolated values and
 the pixel's own ray. Both read the one `weights` texture of train/train_vnet.py, the pixel
 net from its pixel_base. Its NET_ARCH line lists both layouts, which NeuralImpostor checks
-against net.json.
+against net.json. A config with offsets (o1) also defines NET_VNET_OFFSET, its NET_ARCH
+line says o=1 and offset_max, and eval_vnet takes a last `out vec2 off`: the vertex's
+offset in quad half-sizes, OFFSET_MAX * tanh of the vertex net's last two outputs.
 
 Without --variant or --vnet, only ReLU, as train.py's default, and the output is as before.
 """
@@ -297,22 +299,37 @@ def generate_vnet(c):
       "pixel_base=%d texels=%d vlayout=%s playout=%s" % (
           vnet.shader_name(c), c["k"], c["p"], c["l"], c["f"], vnet.VERTEX_WIDTH, vnet.VERTEX_LAYERS,
           vnet.FREQS, vnet.DIR_FREQS, base, end,
-          ";".join("%d,%d" % t for t in vl), ";".join("%d,%d" % t for t in pl)))
+          ";".join("%d,%d" % t for t in vl), ";".join("%d,%d" % t for t in pl))
+      + (" o=1 offset_max=%s" % repr(vnet.OFFSET_MAX) if c["o"] else ""))
     w("// Vertex net %s, pixel net %s (train/vnet.py)." % (vsz, psz))
     w("")
     w("#define NET_VNET")
+    if c["o"]:
+        w("#define NET_VNET_OFFSET")
     w("uniform sampler2D weights : filter_nearest, repeat_disable;")
     w("")
-    w("// The vertex net on a grid vertex's ray: its %d outputs in f0..f2, the rest zero." % c["k"])
-    w("void eval_vnet(vec3 d, vec3 p, out vec4 f0, out vec4 f1, out vec4 f2) {")
+    if c["o"]:
+        w("// The vertex net on a grid vertex's ray: its %d values in f0..f2, the rest zero, and" % c["k"])
+        w("// the vertex's offset in quad half-sizes in off.")
+        w("void eval_vnet(vec3 d, vec3 p, out vec4 f0, out vec4 f1, out vec4 f2, out vec2 off) {")
+    else:
+        w("// The vertex net on a grid vertex's ray: its %d outputs in f0..f2, the rest zero." % c["k"])
+        w("void eval_vnet(vec3 d, vec3 p, out vec4 f0, out vec4 f1, out vec4 f2) {")
     feats = encoding(w, None, vnet.FREQS, vnet.DIR_FREQS)
     feats += ["0.0"] * (vsz[0] - len(feats))
     for k in range(vsz[0] // 4):
         w("\tvec4 a0_%d = vec4(%s);" % (k, ", ".join(feats[4 * k:4 * k + 4])))
     groups = c["k"] // 4
-    emit_mlp(w, vsz, vl, ["a0_%d" % k for k in range(vsz[0] // 4)], ["f%d" % g for g in range(groups)], "a")
+    outs = ["f%d" % g for g in range(groups)]
+    if c["o"]:
+        # The offset's two outputs start the vec4 after the K values; its zw are unused.
+        w("\tvec4 raw_off;")
+        outs.append("raw_off")
+    emit_mlp(w, vsz, vl, ["a0_%d" % k for k in range(vsz[0] // 4)], outs, "a")
     for g in range(groups, 3):
         w("\tf%d = vec4(0.0);" % g)
+    if c["o"]:
+        w("\toff = %r * tanh(raw_off.xy);" % float(vnet.OFFSET_MAX))
     w("}")
     w("")
     w("// The pixel net on the interpolated vertex outputs and the pixel's own ray.")

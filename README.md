@@ -2044,6 +2044,114 @@ Every trained net, all 13 of n16_k8, the three of n8_k4 and the sweep's, passes
 `check_parity` at 1 level in 255. The check does see the grid: drawn with each cell split
 along the other diagonal, 15-18% of the bus's covered pixels differ by more than 4 levels.
 
+#### Vertex offsets
+
+A config with the token `o1` (`n16_k8_o1`, `n8_k4_o1`) also lets the vertex net move each
+vertex in the quad's plane, so the grid bends. Its last two outputs `r` give the offset
+`0.2 * tanh(r)` along (right, up), in units of the quad's half-size: up to 1.6 cells of an
+n16 grid, 0.8 of an n8 grid. The border vertices stay put, so the bent grid still covers
+the whole quad. The vertex net runs on the undisplaced vertex's ray. The fragment's ray is
+then the true one at the displaced point, so the pixel net needs no change. The offset
+takes 2 more outputs, so `k` may be 4 or 8 with offsets, not 12. The shader folder is
+`vnet/<shader>_o1/` (`k8_p16_l2_f1_o1`). It defines `NET_VNET_OFFSET` and
+`uniform float offset_gain`, which scales the offsets at render time: 1 as trained, 0 the
+flat grid, more or negative for distortions. `NeuralImpostor.offset_gain` sets it.
+
+**Training.** A pixel of a bent grid no longer knows its cell, so `train_vnet.py` samples
+the grid's own parameter space instead of pixels:
+- A step takes 64 train views (`--views`), runs the vertex net once on every vertex of
+  each, and draws points in the triangles, half of them in cells the view's mesh covers.
+- A point lands where the bent triangle puts it, and reads its target from the view's
+  images there with `grid_sample`, so the loss reaches the offsets.
+- Each point counts for its triangle's screen area over its rest area, so the loss still
+  stands for the screen. Without that, the net could shrink the cells over the hard parts.
+- Triangles smaller than a tenth of their rest area, or folded over, are penalised
+  (`--fold 10`, `--fold-eps 0.1`).
+- `--sil` adds a pull of the vertices near the outline (within 2 cells) onto it, from a
+  distance transform of each view's alpha edge.
+
+The offsets start at zero, from the flat grid. The metrics, the previews and the reference
+views rasterise the bent grid as the GPU draws it (`VNet.render_bent`: each pixel takes
+the first triangle in the mesh's order that covers it). `check_parity` therefore holds as
+before: n16_k8_o1 and n8_k4_o1 pass at 1 level in 255 on all three meshes, identity and
+moved. A step costs about what the base's does, 15000 steps in 4.5 minutes a mesh. The
+preview folder also gets `grid.png`: the held-out views with the bent grid drawn over the
+prediction and over the mesh.
+
+```
+python Experiments/NeuralImpostor/train/train_vnet.py Experiments/NeuralImpostor/data --config n16_k8_o1,n8_k4_o1 --only <barrel,skull,bird>
+python Experiments/NeuralImpostor/train/train_vnet.py Experiments/NeuralImpostor/data --config n16_k8_o1 --only EA04_Prop_Barrel_01a_EA04_Prop_Barrel_01a --sil 1 --out Experiments/NeuralImpostor/weights_vnet_sweep/sil1
+python Experiments/NeuralImpostor/tools/gen_net_shader.py --vnet n16_k8_o1,n8_k4_o1
+godot --path . --rendering-driver vulkan -s res://Experiments/NeuralImpostor/tools/check_parity.gd -- --root res://Experiments/NeuralImpostor/weights_vnet/n16_k8_o1
+godot --path . -s res://Experiments/NeuralImpostor/tools/variant_gallery.gd -- --out res://Experiments/NeuralImpostor/data/_gallery_vnet_offset --looks vnet_n16_k8,vnet_n16_k8_o1~0,vnet_n16_k8_o1,vnet_n16_k8_o1~2,vnet_n16_k8_o1~4,vnet_n16_k8_o1~-1,vnet_n16_k8+grid,vnet_n16_k8_o1+grid,...
+python Experiments/NeuralImpostor/tools/variant_sheet.py --frames Experiments/NeuralImpostor/data/_gallery_vnet_offset --label-width 330 --looks ... --out Screenshots/neural_impostor_vnet/offset
+```
+
+`variant_gallery.gd` takes two more suffixes on a `vnet_<config>` look, after `@<n>`:
+- `~<gain>` draws the offsets times that gain;
+- `+grid` draws the grid's cells over the impostor (the body's `grid_lines` and `grid_n`
+  uniforms, for any vnet shader), so the bending shows.
+
+What is in `Screenshots/neural_impostor_vnet/offset/`:
+- `gallery_<prop>.jpg` and `overview.jpg`: the barrel, skull and bird. Each has the base
+  n16_k8, n16_k8_o1 at gains 0, 1, 2, 4 and -1, both with their cells drawn, then n8_k4
+  against n8_k4_o1 at gains 1 and 3.
+- `grid_barrel_n16_k8_o1.png` and `grid_skull_n8_k4_o1.png`: the training previews of the
+  bent grid.
+- `sil_sweep/`: the barrel at `--sil` 0, 0.1 and 1 (at gain 1, with cells, at gain 4), and
+  `grid_barrel_sil1.png`.
+
+**What it does.** The grid learns to run its edges along the outline. In `grid.png` the
+barrel's sides and the rim of its hole are traced by bent cell edges, where the flat grid
+cut across them with its staircase of triangles. That is the gain in IoU:
+
+| mesh | n16_k8 | n16_k8_o1 | n8_k4 | n8_k4_o1 |
+|---|---|---|---|---|
+| barrel | 0.855 / 18.3 | 0.883 / 18.8 | 0.814 / 17.6 | 0.865 / 17.9 |
+| skull | 0.827 / 25.5 | 0.856 / 25.5 | 0.786 / 25.5 | 0.818 / 25.5 |
+| bird | 0.888 / 16.4 | 0.914 / 17.4 | 0.853 / 15.3 | 0.909 / 15.3 |
+
+(IoU / albedo dB, `val`; normals improve a little and depth is mixed, `metrics.md`.) With
+offsets, n8_k4 comes close to the flat n16_k8 on silhouettes.
+
+The offsets are large: 1.3-1.4 cells on average for n16 (out of 1.6 along each axis), and
+n8's sit at their cap (0.8-1.1 cells). Under 0.05% of the held-out views' triangles fold.
+The vertices away from the mesh move too, where the loss does not care: harmless, since
+nothing is drawn there, but it is what `offset_gain` exaggerates.
+
+**The look:**
+- **Gain 1** is close to the flat grid's look, its outlines a little tighter and truer.
+- **Gain 0** is the offset-trained features on the flat grid: lumpier than the base, its
+  outline swollen (the bird's body most of all).
+- **Gain 2** grows fins and sharp torn flaps out of the outline (the barrel's close shot).
+- **Gain 4** breaks a prop into a few folded shards. The barrel becomes a crumpled, winged
+  shape, the bird a thin sliver, and the skull nearly folds away to nothing.
+- **Gain -1** inflates it, a rounded balloon.
+- **n8_k4_o1 at gain 3** chips the skull into floating flakes.
+- **With `--sil`** the cells crowd into concentric rings along the outline, and the empty
+  cells outside fan out in a starburst (`sil_sweep/grid_barrel_sil1.png`). In the render
+  it is a little softer: IoU 0.876 at 0.1 and at 1, against 0.883 without. The default
+  stays 0.
+
+**Caveats:**
+- The orbit jump is higher for the skull (x3.3 for n16_k8_o1, x5.0 for n8_k4_o1, against
+  x1.7 and x2.1). The offsets change with the view, and a fold opening or closing between
+  neighbouring frames shows as a jump. The barrel and bird are at x1.9-2.3, as the base.
+- Close to a perspective camera the vertex rays leave the training grid, as for the base,
+  and the offsets carry that drift into the outline. Inside the bounding sphere (the
+  near-plane cover) the offsets are off.
+- Overlapping (folded) triangles are drawn in whatever order the GPU's depth test leaves
+  them at equal depth. `render_bent` takes the first, so with a fold the parity check could
+  differ there. None of the checked views had one.
+
+**Cost.** Offsets add 2 outputs to the vertex net, 128 multiply-adds a vertex, about 37k
+an impostor at n16: nothing next to the pixel net. One barrel filling the screen at
+1920x1080 on the RTX 3090 (`impostor_test bench`, `offset/bench/run{1,2}/`), impostor minus
+empty frame: n16_k8 0.5 and -0.2 ms, n16_k8_o1 0.8 and 0.7 ms. Other jobs were on the GPU,
+and the empty frame itself ranged from 0.9 to 2.7 ms, so the runs show no difference beyond
+the noise. Only 3 meshes have o1 nets, so the bench's PropShowcase shots are not
+comparable, and were not kept.
+
 ## Gaussian splats
 
 Scenes, or their objects, drawn as clouds of 3D Gaussian splats. The renderer is GDGS

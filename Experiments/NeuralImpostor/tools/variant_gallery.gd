@@ -18,6 +18,10 @@ extends SceneTree
 ## them with --looks. "vnet_<config>@<n>" draws that config's nets on a grid of n cells
 ## instead of the one they were trained on (NeuralImpostor.grid_cells). --vnet-root takes
 ## the vnet configs from another root, as weights_vnet_sweep/ (the barrel's sweep).
+## For a config with offsets (o1), "~<gain>" draws them times that gain
+## (NeuralImpostor.offset_gain; "vnet_n16_k8_o1~2"), and "+grid" draws the grid's cells
+## over the impostor, so the bending shows ("vnet_n16_k8_o1~1+grid"). The suffixes go in
+## the order @, ~, +.
 ##
 ## Every impostor is drawn with the occupancy test off, so a variant may draw where the
 ## mesh has nothing: that is part of its look.
@@ -134,7 +138,8 @@ func _capture_prop(prop_name: String) -> void:
 	var meshes := prop.find_children("*", "MeshInstance3D", true, false)
 	for look in _looks:
 		if look.begins_with("vnet_") and not LOOKS.has(look):
-			LOOKS[look] = [_vnet_root.path_join(look.trim_prefix("vnet_").get_slice("@", 0)), "", {}, false]
+			var config := look.trim_prefix("vnet_").get_slice("+", 0).get_slice("~", 0).get_slice("@", 0)
+			LOOKS[look] = [_vnet_root.path_join(config), "", {}, false]
 		if not LOOKS.has(look):
 			printerr("variant_gallery: unknown look %s" % look)
 			_errors += 1
@@ -150,8 +155,11 @@ func _capture_prop(prop_name: String) -> void:
 				continue
 			var imp: MeshInstance3D = NeuralImpostorScript.new()
 			imp.variant = spec[1]
-			if look.contains("@"):
-				imp.grid_cells = int(look.get_slice("@", 1))
+			var mods := look.get_slice("+", 0)
+			if mods.contains("@"):
+				imp.grid_cells = int(mods.get_slice("~", 0).get_slice("@", 1))
+			if mods.contains("~"):
+				imp.offset_gain = float(mods.get_slice("~", 1))
 			imp.weights_dir = wdir
 			scene.add_child(imp)
 			imp.global_transform = mi.global_transform
@@ -162,6 +170,8 @@ func _capture_prop(prop_name: String) -> void:
 				continue
 			# Materials are shared by folder: set every parameter, the defaults included.
 			mat.set_shader_parameter("use_occupancy", false)
+			if look.begins_with("vnet_"):
+				mat.set_shader_parameter("grid_lines", 0.8 if look.ends_with("+grid") else 0.0)
 			for k in spec[2]:
 				mat.set_shader_parameter(k, spec[2][k])
 			imps.append(imp)

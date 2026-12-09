@@ -275,6 +275,10 @@ def loss_fn(raw, tgt):
 
 @torch.no_grad()
 def render_view(net, d, right, up, size):
+    # A net whose pixels cannot be asked for one by one (train_vnet.py's bent grid, where a
+    # pixel does not know its cell) renders the view itself.
+    if hasattr(net, "render_view"):
+        return net.render_view(d, right, up, size)
     rd, rp = view_rays(d, right, up, size, d.device)
     raw = torch.cat([net(rd[k:k + 65536], rp[k:k + 65536]) for k in range(0, len(rd), 65536)])
     alpha, albedo, normal, depth = decode(raw)
