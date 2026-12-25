@@ -47,6 +47,51 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 @export var breathe_rate := 0.0
 @export var breathe_amount := Vector3.ZERO
 
+## The drift: one number for each ray, which pushes the pattern away from what is set above
+## (sdf_drift.gdshaderinc). These are where it comes from, added up. A prefab ignores it.
+@export_group("Drift")
+## How fast it grows with the distance from the camera, a metre, from drift_near on.
+@export var drift_distance := 0.0
+@export var drift_near := 2.0
+## A smooth noise over the surface, drift_noise_size metres wide.
+@export var drift_noise := 0.0
+@export var drift_noise_size := 4.0
+@export var drift_noise_speed := 0.0
+## How much solids differ by where they stand. One that moves needs the shader parameter
+## drift_own_seed, from 0 to 1.
+@export var drift_seed := 0.0
+## How fast it grows with time, a second.
+@export var drift_speed := 0.0
+## Above 0 the shape swings between this drift and its opposite; colours and light go on.
+@export var drift_limit := 0.0
+
+## What a drift of 1 does to the pattern.
+@export_subgroup("What it moves", "drift_")
+## Turns the folds' rotation, in degrees.
+@export var drift_rotation := 0.0
+@export var drift_axis := Vector3.UP
+## Swings fold_offset, this far at most.
+@export var drift_offset := Vector3.ZERO
+## Screws the pattern round the solid's y axis, in degrees for each metre of height; less on a
+## wide solid, where that would smear it.
+@export var drift_twist := 0.0
+## Bends it in waves this high and this long, in metres.
+@export var drift_bend := 0.0
+@export var drift_bend_size := 6.0
+## Moves on in the palette; 1 is once round.
+@export var drift_phase := 0.0
+## Sends waves of light through the creases, this many, and how dark it gets between them.
+@export var drift_glow_rate := 0.0
+@export_range(0.0, 1.0) var drift_glow := 0.0
+
+## Cells that differ from each other (Mapping.GRID and REPEAT only).
+@export_subgroup("Cells")
+## How far their folds differ.
+@export var cell_variety := 0.0
+## The parts of them left whole, and taken out down to the bottom of the shell.
+@export_range(0.0, 1.0) var cells_whole := 0.0
+@export_range(0.0, 1.0) var cells_missing := 0.0
+
 @export_group("Colour")
 ## The palette comes from the mesh's albedo: these turn its hue (0-1), and scale its
 ## saturation and value, for the two orbit traps and the bottom of the shell.
@@ -67,5 +112,13 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 @export var crease_color := Color(1.0, 0.35, 0.08)
 ## Light from the creases; above about 1.3 it blooms in Blockout.
 @export var crease_energy := 0.0
+## How much of that light's colour comes from the palette (with a drift only).
+@export_range(0.0, 1.0) var glow_palette := 0.0
 @export_range(0.0, 1.0) var metallic := 0.0
 @export_range(0.0, 1.0) var roughness := 0.9
+
+
+## Whether anything of it needs the shaders with a drift.
+func drifts() -> bool:
+	return drift_distance != 0.0 or drift_noise != 0.0 or drift_seed != 0.0 or drift_speed != 0.0 \
+			or cell_variety + cells_whole + cells_missing > 0.0 or glow_palette > 0.0

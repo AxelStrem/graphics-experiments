@@ -10,16 +10,27 @@ extends SceneTree
 ##             sweep_<family's preset>.png
 ##   kinds     the kinds of mirrors side by side: kinds.png
 ##   colors    the ways to colour: colors.png
+##   drift     what the drift can do, one amount at a time (DRIFTS), on every solid of
+##             Blockout but the ground: a row each, of Shot_A, Shot_B, and Shot_B after 1 and
+##             5 m forward: drift.png. With --preset or --theme (split by commas) those
+##             instead: looks.png
 ##   overstep  how many pixels change when the steps are a quarter as long, for every mapping
-##             and preset; pictures of the worst
+##             and preset, or for those of --preset; pictures of the worst. With --close also
+##             in Blockout, along a wall 25 cm away and down the street
 ##   closeup   the camera nearly touching a building, per family, and the step counts:
 ##             closeup_<preset>.png, closeup_<preset>_steps.png
 ##   steps     the step count of each Shot_* camera as a heat map: steps_<shot>.png, in
 ##             --theme (one of apply_raymarch.gd's) if given
-##   shadows   Shot_A in each shadow mode, and with the solids in the depth prepass (which
+##   step_count  the steps a pixel of a solid takes on average, read back from that heat map,
+##             in each of --theme (split by commas): a measure of cost that other programs' use
+##             of the GPU cannot change. Without the shadows'
+##   shadows   Shot_A, in --theme if given, in each shadow mode, and with the solids in the depth prepass (which
 ##             gives them SSAO): shadows_<mode>.png, prepass.png
 ##   motion    a second of Shot_A in --theme with the camera still, native and with FSR 2:
 ##             <out>/motion/<setting>/, for motion.py. Needs --fixed-fps 60 as dolly does
+##   walk      the same with the camera walking forward from Shot_B at 4.5 m/s, in --theme or
+##             --preset, for 4 s: <out>/walk/<name>/. --moves still for a still camera, and
+##             --view fsr1_50 for one of DOLLY's settings
 ##   dolly     frames of each of MOVES (a slow and a fast sideways move, and a solid moving
 ##             past a still camera), for each setting of DOLLY and supersampled 4x4 as the
 ##             references (with all the detail, and with native's): <out>/dolly/<move>_<setting>/. tools/shimmer.py turns them into
@@ -35,6 +46,11 @@ extends SceneTree
 ##             else runs; while the GPU is busy, the bench waits. It goes on until every
 ##             case has 3 such bursts, or for --seconds (default 100), and writes their
 ##             median and how many there were.
+##   drift_bench  the same for the looks and themes with a drift, and what a drift of 0
+##             costs: drift_bench.json
+##             Where the GPU is never quiet, --busy on any of these goes round all the cases
+##             for the whole of --seconds instead, and writes each one's fastest frame: the
+##             one least disturbed, good for comparing the cases of one run.
 ##   looks_bench  the same for every named look and theme: looks_bench.json
 ##   upscale_bench  the same for the scene as saved: native, TAA, FSR 1 and FSR 2 at
 ##             1920x1080, and native and FSR 2 at 3840x2160: upscale_bench.json.
@@ -75,6 +91,27 @@ const MOVES := {
 }
 const DOLLY_FRAMES := 12
 const LOOKS: PackedStringArray = ["rosette", "pinwheel", "reef", "clockwork", "breathing", "chrome", "ember", "circuit"]
+const DRIFT_LOOKS: PackedStringArray = ["vertigo", "whirlpool", "overgrown", "ruins", "stained_glass", "lantern", "frenzy", "pulse"]
+const DRIFT_THEMES: PackedStringArray = ["vertigo", "overgrown", "cathedral", "frenzy"]
+# For `drift`: [label, base preset, what is changed].
+const DRIFTS := [
+	["none", "menger", {}],
+	["distance turns the folds, 4 degrees a metre", "menger", {"drift_distance": 0.1, "drift_rotation": 40.0, "drift_axis": Vector3(0.3, 0.2, 1)}],
+	["the same, 12 degrees a metre", "menger", {"drift_distance": 0.3, "drift_rotation": 40.0, "drift_axis": Vector3(0.3, 0.2, 1)}],
+	["distance screws the pattern", "menger", {"drift_distance": 0.1, "drift_twist": 20.0}],
+	["distance bends the pattern", "menger", {"drift_distance": 0.1, "drift_bend": 0.4}],
+	["distance moves the offset", "menger", {"drift_distance": 0.1, "drift_offset": Vector3(0.3, 0.3, 0.4)}],
+	["noise and seed turn the folds", "menger", {"drift_noise": 1.0, "drift_seed": 2.0, "drift_rotation": 30.0, "drift_axis": Vector3(0.3, 0.2, 1)}],
+	["noise and seed bend and screw", "menger", {"drift_noise": 1.0, "drift_seed": 2.0, "drift_bend": 0.5, "drift_twist": 15.0}],
+	["cells whole and missing", "menger", {"cells_whole": 0.15, "cells_missing": 0.2}],
+	["cells of different folds", "menger", {"cell_variety": 1.0}],
+	["distance turns the folds, 4 degrees a metre", "kaleido", {"drift_distance": 0.1, "drift_rotation": 40.0, "drift_axis": Vector3(0.3, 0.2, 1)}],
+	["noise and seed turn the folds, 20 degrees at most", "kaleido", {"drift_noise": 1.0, "drift_seed": 6.0, "drift_limit": 1.0, "drift_rotation": 20.0, "drift_axis": Vector3(0.3, 0.2, 1)}],
+	["cells of different folds", "kaleido", {"cell_variety": 1.0}],
+	["distance turns the folds, 4 degrees a metre", "mandelbox", {"drift_distance": 0.1, "drift_rotation": 40.0, "drift_axis": Vector3(0.3, 0.2, 1)}],
+	["noise and seed turn the folds", "mandelbox", {"drift_noise": 1.0, "drift_seed": 2.0, "drift_rotation": 30.0, "drift_axis": Vector3(0.3, 0.2, 1)}],
+	["cells of different folds", "mandelbox", {"cell_variety": 1.0}],
+]
 const ALBEDO := Color(0.72, 0.6, 0.45)
 # For `sweep`: a base preset of each family, and the values each coefficient takes in turn.
 const SWEEP := {
@@ -123,6 +160,9 @@ const COLORS := [
 	["glowing creases", "mandelbox", {"crease_energy": 3.0}],
 	["bands, glowing creases", "mandelbox", {"color_mode": 2, "crease_energy": 3.0, "crease_color": Color(0.1, 0.6, 1.0)}],
 ]
+# The way ahead of Shot_B_Street, along the street, and how long `walk` goes along it.
+const WALK := Vector3.RIGHT
+const WALK_FRAMES := 240
 # Frames drawn before those: standing still, then moving.
 const DOLLY_STILL := 60
 const DOLLY_LEAD := 20
@@ -141,6 +181,9 @@ var _floor := 1.0
 var _size := Vector2i(960, 540)
 var _dolly_names: PackedStringArray = DOLLY.keys()
 var _moves: PackedStringArray = []
+var _view := "native"
+var _close := false
+var _busy := false
 
 
 func _initialize() -> void:
@@ -162,6 +205,12 @@ func _initialize() -> void:
 				_dolly_names = args[i + 1].split(",", false); i += 1
 			"--moves":
 				_moves = args[i + 1].split(",", false); i += 1
+			"--view":
+				_view = args[i + 1]; i += 1
+			"--busy":
+				_busy = true
+			"--close":
+				_close = true
 			"--size":
 				var parts := args[i + 1].split("x")
 				_size = Vector2i(int(parts[0]), int(parts[1])); i += 1
@@ -183,12 +232,20 @@ func _run() -> void:
 			await _kinds()
 		"colors":
 			await _colors()
+		"drift":
+			await _drift()
+		"walk":
+			await _walk()
+		"drift_bench":
+			await _drift_bench()
 		"overstep":
 			await _overstep()
 		"closeup":
 			await _closeup()
 		"steps":
 			await _steps()
+		"step_count":
+			await _step_count()
 		"shadows":
 			await _shadows()
 		"motion":
@@ -363,6 +420,79 @@ func _colors() -> void:
 	await _panels("colors.png", panels, 2, Vector2i(960, 480), 21.0, _three_solids())
 
 
+## Puts a preset that is not saved on every solid of a _blockout() but the ground.
+func _wear(scene: Node, preset: RayMarchPreset) -> void:
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override is ShaderMaterial and not Apply.is_ground(mi.mesh):
+			var old := mi.get_active_material(0) as ShaderMaterial
+			mi.material_override = RayMarchSolid.material_for(mi.mesh, old.get_shader_parameter("color_surface"), preset)
+
+
+func _drift() -> void:
+	# [label, theme, preset, changes]
+	var rows := []
+	if _theme != "stone":
+		for t in _theme.split(","):
+			rows.append([t, t, "", {}])
+	elif _presets.size():
+		for p in _presets:
+			rows.append([p, "stone", p, {}])
+	else:
+		for d: Array in DRIFTS:
+			rows.append(["%s: %s" % [d[1], d[0]], "stone", d[1], d[2]])
+	var size := Vector2i(640, 360)
+	var sheet := Image.create_empty(size.x * 4, size.y * rows.size(), false, Image.FORMAT_RGB8)
+	for i in rows.size():
+		var vp := _viewport(size)
+		var scene := _blockout(vp, rows[i][2], rows[i][1])
+		if not (rows[i][3] as Dictionary).is_empty():
+			_wear(scene, _with(rows[i][2], rows[i][3]))
+		var label := Label.new()
+		label.position = Vector2(8, 4)
+		label.add_theme_font_size_override("font_size", 18)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		label.add_theme_constant_override("outline_size", 6)
+		vp.add_child(label)
+		for k in 4:
+			label.text = rows[i][0] if k == 0 else ["", "", "1 m on", "5 m on"][k]
+			var cam := scene.get_node("Shot_A_Plaza" if k == 0 else "Shot_B_Street") as Camera3D
+			cam.make_current()
+			var from := cam.position
+			cam.position += WALK * [0.0, 0.0, 1.0, 5.0][k]
+			for f in 8:
+				await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, size), Vector2i(k, i) * size)
+			cam.position = from
+		vp.free()
+	var file := "drift.png" if _presets.is_empty() and _theme == "stone" else "looks.png"
+	sheet.save_png(ProjectSettings.globalize_path(_out).path_join(file))
+	print("raymarch_test: ", file)
+
+
+## Walking speed, a frame at 60 a second: 4.5 m/s.
+func _walk() -> void:
+	var with: Dictionary = DOLLY[_view]
+	var still := _moves.has("still")
+	var name_of := (_presets[0] if _presets.size() else _theme) + ("_still" if still else "") + ("" if _view == "native" else "_" + _view)
+	var dir := ProjectSettings.globalize_path(_out).path_join("walk/" + name_of)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var vp := _viewport(_size, with.get("view", "off"), with.get("scale", 1.0))
+	var scene := _blockout(vp, _presets[0] if _presets.size() else "", _theme)
+	var cam := scene.get_node("Shot_B_Street") as Camera3D
+	cam.make_current()
+	var from := cam.position
+	for f in range(-20, WALK_FRAMES):
+		if not still:
+			cam.position = from + WALK * maxi(f, 0) * 4.5 / 60.0
+		await RenderingServer.frame_post_draw
+		if f >= 0:
+			vp.get_texture().get_image().save_png(dir.path_join("%03d.png" % f))
+	vp.free()
+	print("raymarch_test: walk ", name_of)
+
+
 ## Where a march of the preset's own steps differs from one of steps so short that they
 ## cannot pass over anything: holes and noise from too long a step.
 func _overstep() -> void:
@@ -370,9 +500,15 @@ func _overstep() -> void:
 	for m: String in RayMarchPreset.Mapping:
 		for base in ["menger", "kaleido", "mandelbox_coral"]:
 			tests.append(["%s_%s" % [m.to_lower(), base], _with(base, {"mapping": RayMarchPreset.Mapping[m]})])
+	if _presets.size():
+		tests.clear()
 	for f in DirAccess.get_files_at(Apply.PRESETS):
-		if not f.begins_with("paving"):
-			tests.append([f.get_basename(), _with(f.get_basename(), {"spin_speed": 0.0, "breathe_rate": 0.0})])
+		if not f.begins_with("paving") and (_presets.is_empty() or _presets.has(f.get_basename())):
+			# The two pictures are taken at different times: nothing may move by that.
+			tests.append([f.get_basename(), _with(f.get_basename(), {"spin_speed": 0.0, "breathe_rate": 0.0, "drift_speed": 0.0, "drift_noise_speed": 0.0})])
+	if _close:
+		await _overstep_close(tests)
+		return
 	var stage := _stage(Vector2i(960, 480), 21.0)
 	for t in tests:
 		var got: Array[Image] = []
@@ -387,17 +523,56 @@ func _overstep() -> void:
 			for f in 6:
 				await RenderingServer.frame_post_draw
 			got.append(stage[0].get_texture().get_image())
-		var off := PackedInt32Array([0, 0, 0])
-		for y in got[0].get_height():
-			for x in got[0].get_width():
-				var a := got[0].get_pixel(x, y)
-				var b := got[1].get_pixel(x, y)
-				if maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) > 0.12:
-					off[x * 3 / got[0].get_width()] += 1
+		var off := _pixels_off(got)
 		print("raymarch_test: overstep %-28s pixels off, box %5d sphere %5d column %5d" % [t[0], off[0], off[1], off[2]])
 		if off[0] + off[1] + off[2] > 1500:
 			got[0].save_png(ProjectSettings.globalize_path(_out).path_join("overstep_%s.png" % t[0]))
 			got[1].save_png(ProjectSettings.globalize_path(_out).path_join("overstep_%s_short.png" % t[0]))
+
+
+## How many pixels differ between two pictures, in each third of the width.
+func _pixels_off(got: Array[Image]) -> PackedInt32Array:
+	var off := PackedInt32Array([0, 0, 0])
+	for y in got[0].get_height():
+		for x in got[0].get_width():
+			var a := got[0].get_pixel(x, y)
+			var b := got[1].get_pixel(x, y)
+			if maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) > 0.12:
+				off[x * 3 / got[0].get_width()] += 1
+	return off
+
+
+## The same in Blockout, where a drift has room to grow: every solid but the ground wears the
+## preset, seen from 25 cm off a wall, along that wall, and down the street.
+func _overstep_close(tests: Array) -> void:
+	for t in tests:
+		var vp := _viewport(Vector2i(960, 480))
+		var scene := _blockout(vp, "menger")
+		var shots := {"wall": scene.get_node("Shot_Closeup"), "grazing": Camera3D.new(), "street": scene.get_node("Shot_B_Street")}
+		scene.add_child(shots.grazing)
+		shots.grazing.near = 0.02
+		shots.grazing.position = Vector3(-2.5, 1.7, -9.93)
+		shots.grazing.look_at(shots.grazing.position + Vector3(1.0, 0.1, -0.12))
+		var report := ""
+		for s: String in shots:
+			(shots[s] as Camera3D).make_current()
+			var got: Array[Image] = []
+			for short in [false, true]:
+				var p := (t[1] as RayMarchPreset).duplicate() as RayMarchPreset
+				if short:
+					p.relaxation *= 0.25
+					p.max_steps = 1000
+				_wear(scene, p)
+				_set_all(scene, "shadow_steps", 1000)
+				for f in 6:
+					await RenderingServer.frame_post_draw
+				got.append(vp.get_texture().get_image())
+			var off := _pixels_off(got)
+			report += "  %s %.2f%%" % [s, 100.0 * (off[0] + off[1] + off[2]) / (960.0 * 480.0)]
+			for i in 2:
+				got[i].save_png(ProjectSettings.globalize_path(_out).path_join("close_%s_%s%s.png" % [t[0], s, "_short" if i else ""]))
+		vp.free()
+		print("raymarch_test: overstep %-16s pixels off," % t[0], report)
 
 
 func _closeup() -> void:
@@ -420,6 +595,50 @@ func _steps() -> void:
 		await _shot(vp, "steps_%s.png" % String(cam.name).trim_prefix("Shot_"))
 
 
+func _step_count() -> void:
+	# The heat map's colours, as a picture has them.
+	const SHADES := 512
+	var heat: Array[Vector3] = []
+	for i in SHADES:
+		var x := i / float(SHADES - 1)
+		var c := Color(clampf(3.0 * x - 1.0, 0, 1), clampf(2.0 - absf(4.0 * x - 2.0), 0, 1), clampf(1.5 - 3.0 * x, 0, 1)).linear_to_srgb()
+		heat.append(Vector3(c.r, c.g, c.b))
+	for t in _theme.split(","):
+		var vp := _viewport(Vector2i(480, 270))
+		var scene := _blockout(vp, "", t)
+		_set_all(scene, "debug_view", 1)
+		# Only the map's own light, on black: no sky, glow or tone mapping.
+		var env := Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color.BLACK
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+		(scene.find_children("*", "WorldEnvironment")[0] as WorldEnvironment).environment = env
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		var report := ""
+		for s in ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"]:
+			(scene.get_node(s) as Camera3D).make_current()
+			for f in 6:
+				await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			var sum := 0.0
+			var n := 0
+			for y in range(0, img.get_height(), 3):
+				for x in range(0, img.get_width(), 3):
+					var c := img.get_pixel(x, y)
+					var v := Vector3(c.r, c.g, c.b)
+					if v.length() < 0.1:
+						continue
+					var best := 0
+					for i in SHADES:
+						if v.distance_squared_to(heat[i]) < v.distance_squared_to(heat[best]):
+							best = i
+					sum += best / float(SHADES - 1) * 96.0
+					n += 1
+			report += "  %s %.1f" % [s.trim_prefix("Shot_"), sum / maxi(n, 1)]
+		vp.free()
+		print("raymarch_test: steps a pixel, %-13s" % t, report)
+
+
 ## The same materials in the depth prepass: their shaders without the render mode.
 func _put_in_prepass(scene: Node) -> void:
 	var shaders := {}
@@ -434,7 +653,7 @@ func _put_in_prepass(scene: Node) -> void:
 
 func _shadows() -> void:
 	var vp := _viewport(FULL)
-	var scene := _blockout(vp)
+	var scene := _blockout(vp, "", _theme)
 	(scene.get_node("Shot_A_Plaza") as Camera3D).make_current()
 	for mode in 3:
 		_set_all(scene, "shadow_mode", mode)
@@ -505,7 +724,10 @@ func _dolly() -> void:
 		print("raymarch_test: dolly ", d)
 
 
-## The median frame of a short burst, in GPU ms.
+var _fastest := 0.0
+
+
+## The median frame of a short burst, in GPU ms; its fastest in _fastest.
 func _measure(vp: SubViewport) -> float:
 	var rid := vp.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid, true)
@@ -518,6 +740,7 @@ func _measure(vp: SubViewport) -> float:
 		got.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	got.sort()
+	_fastest = got[0]
 	return got[got.size() / 2]
 
 
@@ -569,6 +792,30 @@ func _looks_bench() -> void:
 	await _time_views(views, ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"], "looks_bench.json")
 
 
+func _drift_bench() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	# [name, preset, theme, what is changed]. A drift too small to see is what it costs alone.
+	var cases := [["baseline", "none", "stone", {}], ["clockwork", "clockwork", "stone", {}],
+			["clockwork_drift_0", "clockwork", "stone", {"drift_distance": 1e-9}],
+			["theme_stone", "", "stone", {}], ["theme_glow", "", "glow", {}]]
+	for t in DRIFT_THEMES:
+		cases.append(["theme_" + t, "", t, {}])
+	for p in DRIFT_LOOKS:
+		cases.append([p, p, "stone", {}])
+	if _presets.size():
+		cases = cases.filter(func(c: Array) -> bool: return c[0] == "baseline" or c[0] in _presets)
+	var views := []
+	for c in cases:
+		var vp := _viewport(FULL)
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var scene := _blockout(vp, c[1], c[2])
+		if not (c[3] as Dictionary).is_empty():
+			_wear(scene, _with(c[1], c[3]))
+		views.append([c[0], vp, scene])
+	await _time_views(views, ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"], "drift_bench.json")
+
+
 ## [name, size, ViewScaling kind, scale]
 func _upscale_bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -587,8 +834,40 @@ func _upscale_bench() -> void:
 	await _time_views(views, ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"], "upscale_bench.json")
 
 
+## The fastest frame of each case, from rounds over all of them.
+func _time_busy(views: Array, shots: PackedStringArray, file: String) -> void:
+	for v in views:
+		await _measure(v[1])
+	var least := {}
+	var rounds := 0
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < _seconds * 1000.0:
+		for s in shots:
+			for v in views:
+				(v[2].get_node(s) as Camera3D).make_current()
+				await _measure(v[1])
+				least[[v[0], s]] = minf(least.get([v[0], s], INF), _fastest)
+		rounds += 1
+	var ms := {}
+	for v in views:
+		var row := {}
+		for s in shots:
+			row[s.trim_prefix("Shot_")] = snappedf(least[[v[0], s]], 0.01)
+		ms[v[0]] = row
+		print("raymarch_test: %-18s" % v[0], row)
+	print("raymarch_test: %d rounds" % rounds)
+	var result := {"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string,
+			"driver": RenderingServer.get_current_rendering_driver_name(), "size": "%dx%d" % [FULL.x, FULL.y],
+			"measured": "the fastest frame of %d bursts of %d, on a busy GPU" % [rounds, BURST_FRAMES], "gpu_ms": ms}
+	var f := FileAccess.open(ProjectSettings.globalize_path(_out).path_join(file), FileAccess.WRITE)
+	f.store_string(JSON.stringify(result, "\t") + "\n")
+
+
 ## Times views, each [name, viewport, scene], the plain baseline first, at every shot.
 func _time_views(views: Array, shots: PackedStringArray, file: String) -> void:
+	if _busy:
+		await _time_busy(views, shots, file)
+		return
 	# Compile every pipeline before anything is timed.
 	for v in views:
 		await _measure(v[1])

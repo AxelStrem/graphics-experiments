@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+iterations = 6
+cell = 1.4
+shell_depth = 0.7
+drift_distance = 0.08
+drift_near = 1.5
+drift_seed = 0.5
+drift_rotation = 40.0
+drift_axis = Vector3(0.3, 0.2, 1)
+drift_twist = 10.0
+drift_bend = 0.15
+drift_phase = 0.2
+trap_strength = 0.7
+color_mode = 1
+palette_mid = Vector3(0.5, 0.4, 0.36)
+palette_swing = Vector3(0.22, 0.17, 0.2)
+palette_rate = Vector3(0.5, 0.5, 0.5)
+palette_phase = Vector3(0, 0.08, 0.2)

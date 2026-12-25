@@ -45,6 +45,27 @@ const THEMES := {
 		"column": "clockwork", "trunk": "clockwork", "cone": "breathing",
 		"sphere": "chrome", "torus": "clockwork", "capsule": "clockwork", "prism": "breathing",
 	},
+	# The rest drift: they change with the camera's distance, from place to place, and with time.
+	"vertigo": {
+		"ground": "paving", "building": ["vertigo", "whirlpool", "vertigo"], "slab": "vertigo",
+		"column": "whirlpool", "trunk": "vertigo", "cone": "whirlpool",
+		"sphere": "whirlpool", "torus": "vertigo", "capsule": "vertigo", "prism": "vertigo",
+	},
+	"overgrown": {
+		"ground": "paving", "building": ["overgrown", "ruins", "overgrown"], "slab": "ruins",
+		"column": "ruins", "trunk": "kaleido_rock", "cone": "overgrown",
+		"sphere": "overgrown", "torus": "overgrown", "capsule": "ruins", "prism": "overgrown",
+	},
+	"cathedral": {
+		"ground": "lava_paving", "building": ["stained_glass", "lantern", "stained_glass"], "slab": "lantern",
+		"column": "lantern", "trunk": "lantern", "cone": "stained_glass",
+		"sphere": "stained_glass", "torus": "lantern", "capsule": "lantern", "prism": "stained_glass",
+	},
+	"frenzy": {
+		"ground": "lava_paving", "building": ["frenzy", "pulse", "frenzy"], "slab": "pulse",
+		"column": "frenzy", "trunk": "pulse", "cone": "frenzy",
+		"sphere": "frenzy", "torus": "pulse", "capsule": "pulse", "prism": "frenzy",
+	},
 }
 
 ## The preset for each model with a baked field, its cell and how deep it carves, in metres.

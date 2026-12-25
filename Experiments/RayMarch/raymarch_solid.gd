@@ -41,9 +41,27 @@ static func material_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> S
 	var s := describe(mesh)
 	if s.is_empty():
 		return null
-	var mat := _material(s[0], params_for(mesh, albedo, preset), preset)
+	var look := params_for(mesh, albedo, preset)
+	_add_drift(look, preset, Vector2(s[2].x, s[2].z).length() if s[0] in ["box", "prism"] else s[2].x)
+	var mat := _material(s[0], look, preset)
 	mat.set_shader_parameter("solid", s[1])
 	return mat
+
+
+## The preset's drift, for a solid that reaches `radius` from its y axis. Not for a prefab.
+static func _add_drift(look: Dictionary, preset: RayMarchPreset, radius: float) -> void:
+	if not preset.drifts():
+		return
+	look.drift_radius = radius
+	# The sun's rays enter the hull elsewhere than the eye's, so they find a slightly different
+	# shape: without this, it speckles what the eye sees with its shadow.
+	look.shadow_push = minf(0.15, 0.25 * look.shell_depth)
+	for same: String in ["drift_distance", "drift_near", "drift_noise", "drift_noise_size", "drift_noise_speed", "drift_seed",
+			"drift_speed", "drift_limit", "drift_axis", "drift_offset", "drift_bend", "drift_bend_size", "drift_phase",
+			"drift_glow_rate", "drift_glow", "glow_palette", "cell_variety", "cells_whole", "cells_missing"]:
+		look[same] = preset.get(same)
+	look.drift_rotation = deg_to_rad(preset.drift_rotation)
+	look.drift_twist = deg_to_rad(preset.drift_twist)
 
 
 ## The material of one surface of a mesh with a baked field. Its colours come from `source`,
@@ -72,6 +90,7 @@ static func material_for_field(field: RayMarchField, source: Material, preset: R
 	look.field_texel = field.texel
 	look.field_middle = field.solid_box.get_center()
 	look.hull_margin = field.texel
+	_add_drift(look, preset, Vector2(field.solid_box.size.x, field.solid_box.size.z).length() * 0.5)
 	var mat := _material("mesh", look, preset)
 	# Between its texels the field can change a little faster than a distance does.
 	mat.set_shader_parameter("relaxation", minf(preset.relaxation, 0.9))
@@ -80,7 +99,8 @@ static func material_for_field(field: RayMarchField, source: Material, preset: R
 
 static func _material(kind: String, look: Dictionary, preset: RayMarchPreset) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = load("%s/%s_%s%s.gdshader" % [SHADERS, kind, FAMILIES[preset.family], "_mapped" if look.has("mapping") else ""])
+	var with := "_drift" if look.has("drift_distance") else "_mapped" if look.has("mapping") else ""
+	mat.shader = load("%s/%s_%s%s.gdshader" % [SHADERS, kind, FAMILIES[preset.family], with])
 	for key: String in look:
 		mat.set_shader_parameter(key, look[key])
 	mat.set_shader_parameter("carve_fractal", preset.carve_fractal)

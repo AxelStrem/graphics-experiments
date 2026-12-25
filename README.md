@@ -2835,14 +2835,15 @@ shows its four shots.
 ```
 godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only Blockout] [--theme <name>] [--preset <name>] [--plain-ground] [--force]
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/RayMarch --out res://Screenshots/raymarch
-godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|kinds|colors|sweep|overstep|closeup|steps|shadows|motion|dolly|bench|looks_bench|upscale_bench --out <dir>
+godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|kinds|colors|sweep|drift|walk|overstep|closeup|steps|shadows|motion|dolly|bench|looks_bench|step_count|drift_bench|upscale_bench --out <dir>
 ```
 
 `apply_raymarch` copies the scene and gives every primitive mesh a `ShaderMaterial`; the
 meshes and their colliders stay. `RayMarchSolid.material_for(mesh, albedo, preset)` makes
 such a material in code. `--theme kaleidoscope`, `glow` or `clockwork` makes the scene in
-other looks, in a folder of its own (see Looks); the default, `stone`, is the one described
-here first.
+other looks, in a folder of its own (see Looks), and `vertigo`, `overgrown`, `cathedral` or
+`frenzy` in ones that change as you walk (see Drift); the default, `stone`, is the one
+described here first.
 
 - **Solids** (`sdf_solids.gdshaderinc`): box, sphere, cylinder and cone, torus, capsule,
   prism, each with its exact distance. Other meshes are left as they are.
@@ -2853,7 +2854,7 @@ here first.
 - **Shaders:** `shaders/<solid>_<family>.gdshader`, one small wrapper for each pair, written
   by `tools/gen_shaders.py`. The code is in `raymarch_body.gdshaderinc`. These have the
   mirrored grid only. The `_mapped` ones can take any mapping, and that choice at every step
-  costs 8-15% more.
+  costs 8-15% more. The `_drift` ones do that too, and change from ray to ray (see Drift).
 - **Presets** (`presets/*.tres`, `RayMarchPreset`): the family, its scale, offset and
   rotation, the cell size, how deep it carves, and how the colours come from the mesh's
   albedo. `sheet.jpg` shows each preset on each solid.
@@ -2982,6 +2983,69 @@ at a time. Worth knowing:
   most in `pinwheel`.
 - Glowing creases fade out with the levels, so far solids go dark. The light they give falls
   on nothing around them.
+
+### Drift: fractals that change as you walk
+
+`Screenshots/raymarch/drift_themes.jpg` shows four more themes, a row each, and
+`drift_walk.mp4` a walk through them. All are in the menu under Ray marching:
+
+- **Vertigo:** the distance from the camera turns, screws and bends the stone, so every
+  building changes as you walk towards it. It stands still when you do.
+- **Overgrown:** no symmetry and no two walls alike; some blocks are whole and some gone. It
+  hardly moves.
+- **Cathedral:** kaleidoscope mirrors, light from within in the palette's colours, and slow
+  motion. Waves of light run towards you.
+- **Frenzy:** all of it at once, and fast.
+
+**How it works** (`sdf_drift.gdshaderinc`, the Drift group of a preset). Each ray gets one
+number, the drift, where it enters the hull:
+
+`drift = drift_distance * metres from the camera + drift_noise * noise(place) + drift_seed * (the solid's own number) + drift_speed * TIME`
+
+It moves what the preset gives an amount for: the folds' rotation and offset, a screw and a
+bend of the whole pattern, the place in the palette, and waves of light in the creases.
+`drift.jpg` shows them one at a time.
+
+- **It is fixed along the ray, so nothing can be stepped through.** Every fold is still a
+  reflection and the pattern's own move is rigid. The bend that is seen comes from
+  neighbouring rays with slightly different drifts. `overstep --close` finds no holes, 25 cm
+  from a wall, along it, and down the street; only pixels at the edges of details differ.
+- **The solid and its collider stay as they are.** Only the pattern carved into it moves.
+- **A screw or a bend slants the pattern by about 25 degrees at most, each.** More smears it. On a
+  wide solid that leaves little of the screw.
+- **Cells that differ** (`cell_variety`, `cells_whole`, `cells_missing`) work with the two grids
+  only. Their seams look like stacked blocks.
+- **Shadows** are a little off: the sun's rays enter the hull elsewhere than the eye's, so
+  they have another drift. Pushing the caster 0.15 m away from the light hides nearly all of
+  the speckles; a few are left on small, strongly bent solids such as the tree of Overgrown.
+- **A solid that moves** changes all the way, as its number comes from where it stands. Give
+  its material `drift_own_seed`, from 0 to 1.
+- The ground is left out, and so are the prefabs of joined solids.
+
+**What it costs** is known in steps only. The machine's GPU was in use all through the
+session, and `drift_bench`, which waits for quiet moments, got none. These are the steps a pixel
+of a solid takes on average, without the shadows' (`step_count`):
+
+| Theme | A Plaza | B Street | C Aerial | Close-up |
+|---|---|---|---|---|
+| stone | 3.0 | 2.2 | 1.0 | 9.4 |
+| kaleidoscope | 2.3 | 2.5 | 1.0 | 7.3 |
+| glow | 1.3 | 2.5 | 0.9 | 4.5 |
+| clockwork | 1.5 | 1.9 | 1.0 | 6.4 |
+| **vertigo** | 2.2 | 2.3 | 1.1 | 8.3 |
+| **overgrown** | 3.1 | 3.0 | 1.0 | 10.1 |
+| **cathedral** | 2.3 | 2.6 | 1.0 | 9.4 |
+| **frenzy** | 2.4 | 2.8 | 1.2 | 4.8 |
+
+They march about as far as the themes that take 2.3 to 5.1 ms. How much dearer a drift makes each
+step is not measured.
+
+**Motion** (`walk`, 4.5 m/s, 60 frames a second): no frame changes much more of the picture
+than those around it. In a walk, vertigo changes 19% of the pixels strongly each frame, where
+stone changes 12%. With a still camera frenzy changes 2.4%, cathedral 0.3% and the other two
+nothing that shows. No large area flashes when standing still. While walking close past them, the
+bright patches of cathedral and frenzy flicker in 15 to 24 of 144 parts of the picture, as
+those of glow do (22).
 
 ### What it looks like in motion
 

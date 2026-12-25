@@ -1,6 +1,7 @@
 // The ray marching shader's body, shared by every solid and fold family: a wrapper in
 // shaders/ sets shader_type and render_mode, defines one SOLID_* and one FOLD_*, and
-// includes this file. With MAPPED too, the material chooses its mapping. The shader of a
+// includes this file. With MAPPED too, the material chooses its mapping, and with DRIFT its
+// pattern changes with the camera's distance, the place and the time. The shader of a
 // prefab of several solids, which RayMarchPrefabBaker writes, defines PREFAB and brings
 // their distance itself.
 //
@@ -25,6 +26,9 @@
 #include "res://Experiments/RayMarch/sdf_mappings.gdshaderinc"
 #include "res://Experiments/RayMarch/sdf_folds.gdshaderinc"
 #include "res://Experiments/RayMarch/raymarch_look.gdshaderinc"
+#ifdef DRIFT
+#include "res://Experiments/RayMarch/sdf_drift.gdshaderinc"
+#endif
 
 uniform float shell_depth = 0.5;
 // Carve the fractal out of the shell, instead of keeping it and carving the rest.
@@ -114,7 +118,11 @@ bool too_thin(vec3 p, vec3 n) {
 #endif
 
 // What the march below asks of the solid; a prefab's shader has its own of each.
+#ifdef DRIFT
+#define LEVELS Drifted
+#else
 #define LEVELS float
+#endif
 // How far outside the solid the mesh, and so a ray's start, can be.
 #ifdef SOLID_MESH
 uniform float hull_margin = 0.02;
@@ -129,9 +137,13 @@ float least_cell() {
 // `eps`, what counts as a hit, is for a prefab's only.
 float carved_distance(vec3 p, LEVELS levels, float eps, out float ds, out vec4 trap) {
 	ds = solid_distance(p);
-	vec3 q = into_cell(to_cells(p, ds));
 	// An uneven cell stretches space, by its shortest side at most.
+#ifdef DRIFT
+	float df = drifted_distance(p, levels, ds, trap) * least_cell() * mapping_bound;
+#else
+	vec3 q = into_cell(to_cells(p, ds));
 	float df = fold_distance(q, levels, trap) * least_cell() * mapping_bound;
+#endif
 	if (carve_fractal) {
 		df = -df;
 	}
@@ -145,11 +157,11 @@ float carved(vec3 p, LEVELS levels) {
 }
 
 // The levels to march where details smaller than `footprint` (local units) are dropped.
-LEVELS levels_for(float footprint) {
+float levels_for(float footprint) {
 	return levels_shown(footprint, 2.0 * least_cell(), fold_scale, iterations);
 }
 
-LEVELS levels_at_most(float most) {
+float levels_at_most(float most) {
 	return min(iterations, most);
 }
 
@@ -159,9 +171,20 @@ float whole_shell() {
 
 // The look at the hit, whose `ds` and `trap` the march's last step gave.
 Look look_at(vec3 p, LEVELS levels, inout float ds, inout vec4 trap) {
+#ifdef DRIFT
+	vec3 phase = palette_phase + drift_phase * levels.drift;
+	float wave = 0.5 + 0.5 * cos(TAU * drift_glow_rate * levels.drift);
+	// Narrow waves, higher than an even light of the same energy.
+	float energy = crease_energy * mix(1.0, 1.6 * wave * wave, drift_glow);
+	vec3 of_palette = max(palette_mid + palette_swing * cos(TAU * (palette_rate * sqrt(min(trap.w, 4.0)) + phase)), vec3(0.0));
+	return Look(color_surface, color_deep, color_trap_a, color_trap_b, trap_strength, color_mode,
+			palette_mid, palette_swing, palette_rate, phase, mix(crease_color, of_palette, glow_palette), energy,
+			metallic, roughness, shell_depth, least_cell(), levels.levels);
+#else
 	return Look(color_surface, color_deep, color_trap_a, color_trap_b, trap_strength, color_mode,
 			palette_mid, palette_swing, palette_rate, palette_phase, crease_color, crease_energy,
 			metallic, roughness, shell_depth, least_cell(), levels);
+#endif
 }
 #endif
 
@@ -257,6 +280,11 @@ void vertex() {
 	}
 	now_offset = fold_offset + breathe_amount * sin(TIME * breathe_speed);
 #endif
+#ifdef DRIFT
+	// Not v_ray's eye: in the shadow pass that is the light's.
+	v_camera = (inverse(MODEL_MATRIX) * vec4(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, 1.0)).xyz;
+	v_seed_scale = vec2(drift_own_seed >= 0.0 ? drift_own_seed : hash3(floor(MODEL_MATRIX[3].xyz * 8.0 + 0.5) + 500.0).x, length(MODEL_MATRIX[0].xyz));
+#endif
 	mat4 inv_mv = inverse(MODELVIEW_MATRIX);
 	if (PROJECTION_MATRIX[2][3] == 0.0) {
 		v_ray = (inv_mv * vec4(0.0, 0.0, -1.0, 0.0)).xyz;
@@ -267,14 +295,20 @@ void vertex() {
 
 void fragment() {
 	vec3 rd = normalize(v_ray);
+#ifdef DRIFT
+	float levels_shown_here;
+#define SHOWN levels_shown_here
+#else
 	LEVELS levels;
+#define SHOWN levels
+#endif
 	float eps;
 	int steps = max_steps;
 	// A pixel's width at distance 1, and the distance the ray has come already.
 	float pixel = 0.0;
 	float along = 0.0;
 	if (IN_SHADOW_PASS) {
-		levels = levels_at_most(shadow_mode == 0 ? 12.0 : shadow_iterations);
+		SHOWN = levels_at_most(shadow_mode == 0 ? 12.0 : shadow_iterations);
 		steps = shadow_mode == 0 ? max_steps : shadow_steps;
 		eps = 0.004 * least_cell();
 	} else {
@@ -282,9 +316,13 @@ void fragment() {
 		along = length(v_ray);
 		// The hull's slope stands for the surface's: it is known before the march.
 		float facing = max(abs(dot(normalize(NORMAL), VIEW)), 0.02);
-		levels = levels_for(pixel * along / pow(facing, detail_grazing) * detail_pixels);
+		SHOWN = levels_for(pixel * along / pow(facing, detail_grazing) * detail_pixels);
 		eps = max(pixel * along * hit_pixels, 1e-4);
 	}
+
+#ifdef DRIFT
+	LEVELS levels = drift_at(v_pos, levels_shown_here, TIME);
+#endif
 
 	float t = 0.0;
 	float ds = 0.0;
@@ -326,7 +364,11 @@ void fragment() {
 #endif
 				discard;
 			}
+#ifdef DRIFT
+			t += min(d * relaxation, drifted_exit(p, rd, levels));
+#else
 			t += min(d * relaxation, cell_exit(p, rd));
+#endif
 			if (!IN_SHADOW_PASS) {
 				eps = max(pixel * (along + t) * hit_pixels, 1e-4);
 			}

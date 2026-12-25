@@ -189,6 +189,26 @@
 					"folder": "res://Scenes/Experiments/RayMarchClockwork"
 				},
 				{
+					"title": "Vertigo, changes as you walk",
+					"description": "Stone that turns, screws and bends further the farther it is from you: walk forward and every building changes.",
+					"folder": "res://Scenes/Experiments/RayMarchVertigo"
+				},
+				{
+					"title": "Overgrown, no two alike",
+					"description": "Moss and ruins without symmetry: every wall differs from end to end, some blocks are whole and some are gone.",
+					"folder": "res://Scenes/Experiments/RayMarchOvergrown"
+				},
+				{
+					"title": "Cathedral, kaleidoscope and glow, moving",
+					"description": "Dark solids lit from within through kaleidoscope mirrors, in colours that change with place and distance. Waves of light run towards you.",
+					"folder": "res://Scenes/Experiments/RayMarchCathedral"
+				},
+				{
+					"title": "Frenzy, fast and glowing",
+					"description": "Everything at once and fast: time and distance turn the folds, the colours flow and light pulses in waves.",
+					"folder": "res://Scenes/Experiments/RayMarchFrenzy"
+				},
+				{
 					"title": "Citadel of joined solids",
 					"description": "A small map of six prefabs (arch, tower, stairs, hall, dome, bridge), each several solids cut and melted into one distance field.",
 					"folder": "res://Scenes/Experiments/RayMarchCsg"

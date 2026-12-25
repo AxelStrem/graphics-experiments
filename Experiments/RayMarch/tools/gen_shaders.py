@@ -1,5 +1,6 @@
 """Writes shaders/<solid>_<family>.gdshader, one small wrapper for each pair, and
-the same again as <solid>_<family>_mapped.gdshader, with every mapping to choose from. For
+the same again as <solid>_<family>_mapped.gdshader, with every mapping to choose from, and as
+<solid>_<family>_drift.gdshader, whose pattern also changes from ray to ray. For
 a mesh with a baked field there is also mesh_<family>_vertex.gdshader, the cheap version that
 moves the vertices of a finely cut mesh instead of marching.
 
@@ -35,6 +36,7 @@ for solid in SOLIDS:
     for family in FAMILIES:
         write(f"{solid}_{family}", solid, family)
         write(f"{solid}_{family}_mapped", solid, family, "#define MAPPED\n")
+        write(f"{solid}_{family}_drift", solid, family, "#define MAPPED\n#define DRIFT\n")
 for family in FAMILIES:
     write(f"mesh_{family}_vertex", "mesh", family, "#define VERTEX_FOLD\n", "")
 print(f"wrote {written} shaders to {out}")
