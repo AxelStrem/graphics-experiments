@@ -71,7 +71,7 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | F | fly, passing through everything (Space / Ctrl up and down) |
 | 1-9 | jump to the scene's `Shot_*` cameras, flying, to compare with the stills |
 | R | back to the start |
-| U | go through the ways to draw the 3D view: native, FSR 2 at 1.0, 0.77, 0.67 and 0.5 of the size, FSR 1 at 0.67. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
+| U | go through the ways to draw the 3D view: native, FSR 1 at 0.77, 0.67, 0.5, 0.4 and 0.33 of the size, FSR 2 at 1.0 and 0.67. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
 | Esc | free the mouse (click to take it again); Esc again goes back to the menu |
 
 The walker starts under the scene's first `Shot_*` camera, standing on whatever is
@@ -2835,7 +2835,7 @@ shows its four shots.
 ```
 godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only Blockout] [--theme <name>] [--preset <name>] [--plain-ground] [--force]
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/RayMarch --out res://Screenshots/raymarch
-godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|kinds|colors|sweep|drift|walk|overstep|closeup|steps|shadows|motion|dolly|bench|looks_bench|step_count|drift_bench|upscale_bench --out <dir>
+godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|kinds|colors|sweep|drift|walk|overstep|closeup|steps|shadows|motion|fsr1|dolly|bench|looks_bench|step_count|drift_bench|upscale_bench --out <dir>
 ```
 
 `apply_raymarch` copies the scene and gives every primitive mesh a `ShaderMaterial`; the
@@ -3069,9 +3069,18 @@ MSAA only works on the edges of triangles. Temporal antialiasing does more: see 
 
 ### Antialiasing and upscaling
 
-**Use FSR 2 at 1.0 where there is time to spare, and at 0.67 for 4K or a slower card.** Not
-FSR 1. In the play scene, U goes through them; native stays the default, so that scenes look
-as they were made.
+**Which to use** depends on what matters:
+
+- **FSR 1 for scenes that change**, such as drifting or animated themes: it works from the one
+  frame, so it leaves no trails, smears or fraying. At 4K start at 0.5, about a third of
+  native's GPU time; 0.33, about a quarter, when that is not enough. It loses carving as the
+  scale falls, flickers about as much as native in a slow move, and clearly more in a fast
+  one.
+- **FSR 2 for the calmest and fullest picture** where little changes but the camera: at 1.0
+  where there is time to spare, at 0.67 for 4K.
+
+In the play scene, U goes through them; native stays the default, so that scenes look as they
+were made.
 
 `Screenshots/raymarch/upscale.jpg` has three pairs of rows: a slow camera move, one of 10 cm
 a frame, and a ball that slides and turns before a still camera. Each pair shows the smooth
@@ -3094,6 +3103,8 @@ compare. The error favours native a little, as the reference is as crisp as it i
 | FSR 1 at 0.77 | 12.1 / 7.4 | 10.7 / 5.2 | 12.3 / 16.3 | 16.4 / 2.7 |
 | FSR 1 at 0.67 | 13.0 / 7.2 | 11.8 / 5.0 | 13.3 / 17.2 | 17.7 / 2.8 |
 | FSR 1 at 0.5 | 14.6 / 6.7 | 14.0 / 4.4 | 14.9 / 18.0 | 20.4 / 2.7 |
+| FSR 1 at 0.4 | 16.2 / 6.4 | 15.7 / 4.2 | 16.5 / 19.1 | 22.8 / 2.5 |
+| FSR 1 at 0.33 | 17.6 / 6.2 | 16.8 / 4.0 | 17.9 / 19.8 | 24.6 / 2.4 |
 
 - **The shader has to know the scale** (`view_scale`). `VIEWPORT_SIZE` is the size drawn, so
   at 0.5 the levels fade as if the picture were small, and most of the carving goes. FSR 2
@@ -3108,13 +3119,58 @@ compare. The error favours native a little, as the reference is as crisp as it i
   slows down.
 - **A moving solid smears** under FSR 2 at 0.5, and a little at 1.0. Its motion is the
   hull's, and a shader cannot write its own. Nothing in the scenes moves yet.
-- **FSR 1 makes it worse than native**: it has only the one frame, loses the fine detail and
-  sharpens the noise.
+- **FSR 1 is no calmer than native**: it has only the one frame, loses the fine detail and
+  sharpens what is left. In a slow move there is less to flicker the lower the scale, so its
+  flicker falls while its error grows; in a fast one it stays far above native's.
 - At rest the FSR 2 pictures show nearly all of native's detail even at 0.5. The rest of the
   view, sky and flat ground, shows no harm from it, so marching the solids alone at a low
   resolution is not worth its trouble.
 
-GPU ms of the scene as saved, RTX 3090, D3D12 (`upscale_bench.json`):
+### FSR 1 down to 0.33
+
+`Screenshots/raymarch/fsr1.jpg` is one part of Shot A at 3840x2160, pixel for pixel, in four
+themes: native, FSR 1 at 0.5, the same with the shader told part of the scale ("mid", below),
+then both at 0.33. At 0.5 stone and clockwork stay close to native, a little smoother, and
+kaleidoscope's ground comes out pinker; glow has already lost the thin lit lines of its
+ground. At 0.33 much of the carving goes: glow's far
+columns turn mostly black.
+
+**Telling the shader the scale** (`view_scale`, which only FSR 2 gets) would keep more of it.
+Halfway ("mid", the square root of the scale) lowers the error and raises the flicker, so
+neither way is plainly better, and FSR 1 is left as it was. Error / flicker on slow moves in
+Shot A and Shot B, animation held still:
+
+| | Stone A | Stone B | Glow A | Glow B | Kaleidoscope A | Kaleidoscope B | Clockwork A | Clockwork B |
+|---|---|---|---|---|---|---|---|---|
+| Native | 7.9 / 5.8 | 6.7 / 3.9 | 10.4 / 4.8 | 12.0 / 3.9 | 8.1 / 7.2 | 7.3 / 4.9 | 6.6 / 6.0 | 5.5 / 4.4 |
+| FSR 1 at 0.5 | 14.6 / 6.7 | 14.0 / 4.4 | 16.5 / 4.6 | 25.0 / 3.6 | 15.1 / 7.6 | 16.4 / 5.6 | 10.5 / 6.7 | 8.8 / 4.9 |
+| 0.5, mid | 12.4 / 7.1 | 11.5 / 4.9 | 14.6 / 5.0 | 19.3 / 4.3 | 12.8 / 8.2 | 13.1 / 6.2 | 9.8 / 7.3 | 8.3 / 5.3 |
+| FSR 1 at 0.33 | 17.6 / 6.2 | 16.8 / 4.0 | 17.7 / 4.3 | 29.4 / 2.8 | 18.5 / 7.0 | 20.0 / 4.9 | 11.6 / 6.1 | 9.6 / 4.2 |
+| 0.33, mid | 14.3 / 6.9 | 13.6 / 4.7 | 16.1 / 4.8 | 22.9 / 3.9 | 14.6 / 7.7 | 15.7 / 5.8 | 10.5 / 6.9 | 8.9 / 5.0 |
+
+**Sharpness** (`fsr_sharpness`, 0 the sharpest, 0.2 by default) is left alone. At 0.5, going
+to 1.0 takes 4-12% off the flicker and 0 adds 3-11%, and the three look almost the same.
+
+GPU ms at 3840x2160 with a training run and an editor on the same RTX 3090: each the fastest
+frame of 37 rounds (`upscale_4k_busy.json`). They read about 1.4 times higher than on a quieter
+card (below), so compare them only with each other:
+
+| | A Plaza | B Street | C Aerial | Close-up |
+|---|---|---|---|---|
+| Stone, native | 22.3 | 13.7 | 10.3 | 22.7 |
+| Stone, FSR 2 at 0.67 | 14.9 | 11.8 | 9.6 | 17.5 |
+| Stone, FSR 1 at 0.67 | 11.9 | 7.8 | 6.1 | 11.6 |
+| Stone, FSR 1 at 0.5 | 7.2 | 5.0 | 4.0 | 8.1 |
+| Stone, FSR 1 at 0.33 | 5.5 | 3.8 | 2.9 | 4.7 |
+| Glow, native | 21.2 | 14.5 | 11.6 | 15.9 |
+| Kaleidoscope, native | 23.3 | 15.7 | 10.8 | 20.0 |
+| Clockwork, native | 19.2 | 13.0 | 12.0 | 18.1 |
+
+**What else the card is busy with matters more than the theme.** In the play scene, at the
+spawn, in a 4K window with those programs running, native ran at 10-25 frames a second and
+FSR 1 at 0.33 at 42-118, the lowest of each in kaleidoscope.
+
+GPU ms of the scene as saved, RTX 3090, D3D12, on a quieter card (`upscale_bench.json`):
 
 | | A Plaza | B Street | C Aerial | Close-up |
 |---|---|---|---|---|

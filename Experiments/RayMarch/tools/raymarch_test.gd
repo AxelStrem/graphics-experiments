@@ -31,12 +31,16 @@ extends SceneTree
 ##   walk      the same with the camera walking forward from Shot_B at 4.5 m/s, in --theme or
 ##             --preset, for 4 s: <out>/walk/<name>/. --moves still for a still camera, and
 ##             --view fsr1_50 for one of DOLLY's settings
+##   fsr1      native against FSR 1 at 3840x2160, one part of Shot_A at the picture's own pixels,
+##             a row for each of --theme (default SHEET_THEMES), a column for each of
+##             --settings (DOLLY's, default SHEET_SETTINGS): fsr1.png
 ##   dolly     frames of each of MOVES (a slow and a fast sideways move, and a solid moving
 ##             past a still camera), for each setting of DOLLY and supersampled 4x4 as the
 ##             references (with all the detail, and with native's): <out>/dolly/<move>_<setting>/. tools/shimmer.py turns them into
 ##             numbers. --settings <a,b> and --moves <a,b> pick some; --size <WxH> (default
-##             960x540). Give it a scratch --out, and Godot's own --fixed-fps 60 before the
-##             "--", as FSR 2 goes by the frame time.
+##             960x540); --theme as for steps, with what animates it held still. Give it a
+##             scratch --out, and Godot's own --fixed-fps 60 before the "--", as FSR 2 goes by
+##             the frame time.
 ##   bench     GPU ms of the baseline and of every family at 4, 6 and 8 iterations, of the
 ##             shadow modes, and of the prepass, at three shots and the close-up:
 ##             raymarch_bench.json. Other programs' work on the GPU can multiply a frame's
@@ -53,7 +57,8 @@ extends SceneTree
 ##             one least disturbed, good for comparing the cases of one run.
 ##   looks_bench  the same for every named look and theme: looks_bench.json
 ##   upscale_bench  the same for the scene as saved: native, TAA, FSR 1 and FSR 2 at
-##             1920x1080, and native and FSR 2 at 3840x2160: upscale_bench.json.
+##             1920x1080, and at 3840x2160 native, FSR 1 and FSR 2, and three other themes
+##             native: upscale_bench.json. --cases <a,b> times only those.
 
 const ViewScaling := preload("res://Tools/view_scaling.gd")
 const Apply := preload("res://Experiments/RayMarch/tools/apply_raymarch.gd")
@@ -81,7 +86,22 @@ const DOLLY := {
 	"fsr1_77": {"view": "fsr1", "scale": 0.77},
 	"fsr1_67": {"view": "fsr1", "scale": 0.67},
 	"fsr1_50": {"view": "fsr1", "scale": 0.5},
+	"fsr1_40": {"view": "fsr1", "scale": 0.4},
+	"fsr1_33": {"view": "fsr1", "scale": 0.33},
+	# Telling the shader "told" as its view_scale under FSR 1, for finer detail than it
+	# draws by itself: _mid halfway (the scale's square root), _fine all of the scale.
+	"fsr1_50_mid": {"view": "fsr1", "scale": 0.5, "told": 0.71},
+	"fsr1_50_fine": {"view": "fsr1", "scale": 0.5, "told": 0.5},
+	"fsr1_33_mid": {"view": "fsr1", "scale": 0.33, "told": 0.57},
+	"fsr1_33_fine": {"view": "fsr1", "scale": 0.33, "told": 0.33},
+	# The viewport's fsr_sharpness, 0 the sharpest; the default is 0.2.
+	"fsr1_50_sharpest": {"view": "fsr1", "scale": 0.5, "sharpness": 0.0},
+	"fsr1_50_soft": {"view": "fsr1", "scale": 0.5, "sharpness": 1.0},
 }
+const SHEET_THEMES: PackedStringArray = ["stone", "glow", "kaleidoscope", "clockwork"]
+const SHEET_SETTINGS: PackedStringArray = ["native", "fsr1_50", "fsr1_50_mid", "fsr1_33", "fsr1_33_mid"]
+# The part of the 3840x2160 picture the sheet shows of each, pixel for pixel.
+const SHEET_PART := Rect2i(1180, 900, 640, 360)
 # Metres and degrees a frame. The camera moves sideways, or a "solid" does in front of it.
 const MOVES := {
 	"A_Plaza": {"shot": "Shot_A_Plaza", "step": 0.01},
@@ -176,10 +196,13 @@ var _mode := "sheet"
 var _out := "res://Screenshots/raymarch"
 var _presets: PackedStringArray = []
 var _theme := "stone"
+var _themes_given := false
+var _cases: PackedStringArray = []
 var _seconds := 100.0
 var _floor := 1.0
 var _size := Vector2i(960, 540)
 var _dolly_names: PackedStringArray = DOLLY.keys()
+var _settings_given := false
 var _moves: PackedStringArray = []
 var _view := "native"
 var _close := false
@@ -196,13 +219,15 @@ func _initialize() -> void:
 			"--preset":
 				_presets = args[i + 1].split(",", false); i += 1
 			"--theme":
-				_theme = args[i + 1]; i += 1
+				_theme = args[i + 1]; _themes_given = true; i += 1
 			"--seconds":
 				_seconds = float(args[i + 1]); i += 1
 			"--floor":
 				_floor = float(args[i + 1]); i += 1
 			"--settings":
-				_dolly_names = args[i + 1].split(",", false); i += 1
+				_dolly_names = args[i + 1].split(",", false); _settings_given = true; i += 1
+			"--cases":
+				_cases = args[i + 1].split(",", false); i += 1
 			"--moves":
 				_moves = args[i + 1].split(",", false); i += 1
 			"--view":
@@ -250,6 +275,8 @@ func _run() -> void:
 			await _shadows()
 		"motion":
 			await _motion()
+		"fsr1":
+			await _fsr1_sheet()
 		"dolly":
 			await _dolly()
 		"bench":
@@ -678,6 +705,76 @@ func _motion() -> void:
 	print("raymarch_test: motion")
 
 
+## Holds still what TIME moves, so that pictures taken at different times show the same.
+func _freeze(scene: Node) -> void:
+	for param in ["spin_speed", "breathe_speed", "drift_speed", "drift_noise_speed"]:
+		_set_all(scene, param, 0.0)
+
+
+## A _blockout() in a viewport drawn as one of DOLLY's settings has it: [viewport, scene].
+func _as_set(with: Dictionary, size: Vector2i, theme: String) -> Array:
+	var vp := _viewport(size * int(with.get("super", 1)), with.get("view", "off"), with.get("scale", 1.0))
+	vp.fsr_sharpness = with.get("sharpness", vp.fsr_sharpness)
+	var scene := _blockout(vp, "", theme)
+	_set_all(scene, "detail_pixels", with.get("detail", 2.0))
+	_set_all(scene, "detail_grazing", with.get("grazing", 0.5))
+	if with.has("told"):
+		_set_all(scene, "view_scale", with.told)
+	elif not with.get("coarse", false):
+		ViewScaling.tell_shaders(scene, with.get("view", "off"), with.get("scale", 1.0))
+	_freeze(scene)
+	return [vp, scene]
+
+
+func _fsr1_sheet() -> void:
+	var themes := _theme.split(",") if _themes_given else SHEET_THEMES
+	var names := _dolly_names if _settings_given else SHEET_SETTINGS
+	var size := SHEET_PART.size
+	var sheet := Image.create_empty(size.x * names.size(), size.y * themes.size(), false, Image.FORMAT_RGB8)
+	for row in themes.size():
+		for column in names.size():
+			var made := _as_set(DOLLY[names[column]], FULL * 2, themes[row])
+			var vp: SubViewport = made[0]
+			(made[1].get_node("Shot_A_Plaza") as Camera3D).make_current()
+			for f in 8:
+				await RenderingServer.frame_post_draw
+			var img := vp.get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			var part := img.get_region(SHEET_PART)
+			vp.free()
+			# The label is drawn by a viewport of its own, as the 3D one's size is scaled.
+			var label := await _label("%s  %s" % [themes[row], names[column]])
+			part.convert(Image.FORMAT_RGBA8)
+			part.blend_rect(label, Rect2i(Vector2i.ZERO, label.get_size()), Vector2i.ZERO)
+			part.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(part, Rect2i(Vector2i.ZERO, size), Vector2i(column, row) * size)
+		print("raymarch_test: fsr1 row ", themes[row])
+	sheet.save_png(ProjectSettings.globalize_path(_out).path_join("fsr1.png"))
+	print("raymarch_test: fsr1.png")
+
+
+## A line of outlined text on nothing, to lay over a picture.
+func _label(text: String) -> Image:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(SHEET_PART.size.x, 32)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	var label := Label.new()
+	label.position = Vector2(8, 4)
+	label.text = text
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	vp.add_child(label)
+	for f in 3:
+		await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	vp.free()
+	return img
+
+
 func _dolly() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for d in _dolly_names:
@@ -685,12 +782,9 @@ func _dolly() -> void:
 			printerr("raymarch_test: no dolly setting %s" % d)
 			return
 		var with: Dictionary = DOLLY[d]
-		var vp := _viewport(_size * int(with.get("super", 1)), with.get("view", "off"), with.get("scale", 1.0))
-		var scene := _blockout(vp)
-		_set_all(scene, "detail_pixels", with.get("detail", 2.0))
-		_set_all(scene, "detail_grazing", with.get("grazing", 0.5))
-		if not with.get("coarse", false):
-			ViewScaling.tell_shaders(scene, with.get("view", "off"), with.get("scale", 1.0))
+		var made := _as_set(with, _size, _theme)
+		var vp: SubViewport = made[0]
+		var scene: Node = made[1]
 		for m in MOVES:
 			if not _moves.is_empty() and not _moves.has(m):
 				continue
@@ -816,19 +910,27 @@ func _drift_bench() -> void:
 	await _time_views(views, ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"], "drift_bench.json")
 
 
-## [name, size, ViewScaling kind, scale]
+## [name, size, ViewScaling kind, scale, theme]
 func _upscale_bench() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var views := []
-	for c in [["baseline", FULL, "off", 1.0], ["native", FULL, "off", 1.0], ["taa", FULL, "taa", 1.0],
+	var cases := [["baseline", FULL, "off", 1.0], ["native", FULL, "off", 1.0], ["taa", FULL, "taa", 1.0],
 			["fsr2_100", FULL, "fsr2", 1.0], ["fsr2_77", FULL, "fsr2", 0.77], ["fsr2_67", FULL, "fsr2", 0.67],
 			["fsr2_50", FULL, "fsr2", 0.5], ["fsr1_77", FULL, "fsr1", 0.77], ["fsr1_67", FULL, "fsr1", 0.67],
 			["fsr1_50", FULL, "fsr1", 0.5], ["4k_native", FULL * 2, "off", 1.0],
-			["4k_fsr2_67", FULL * 2, "fsr2", 0.67], ["4k_fsr2_50", FULL * 2, "fsr2", 0.5]]:
+			["4k_fsr2_67", FULL * 2, "fsr2", 0.67], ["4k_fsr2_50", FULL * 2, "fsr2", 0.5],
+			["4k_fsr1_67", FULL * 2, "fsr1", 0.67], ["4k_fsr1_50", FULL * 2, "fsr1", 0.5],
+			["4k_fsr1_33", FULL * 2, "fsr1", 0.33]]
+	for t in ["glow", "kaleidoscope", "clockwork"]:
+		cases.append(["4k_" + t, FULL * 2, "off", 1.0, t])
+	# The baseline is what every burst is held against, so it is always timed.
+	if _cases.size():
+		cases = cases.filter(func(c: Array) -> bool: return c[0] == "baseline" or c[0] in _cases)
+	for c: Array in cases:
 		var vp := _viewport(c[1], c[2], c[3])
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		var scene := _blockout(vp, "none" if c[0] == "baseline" else "")
+		var scene := _blockout(vp, "none" if c[0] == "baseline" else "", c[4] if c.size() > 4 else "stone")
 		ViewScaling.tell_shaders(scene, c[2], c[3])
 		views.append([c[0], vp, scene])
 	await _time_views(views, ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"], "upscale_bench.json")

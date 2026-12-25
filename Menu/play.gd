@@ -18,11 +18,13 @@ const PASSABLE := ["Grass"]
 ## project's own setting, so a scene looks as it was made until the key is pressed.
 const VIEW_SETTINGS := [
 	["native", "", 1.0],
-	["FSR 2 at 1.0 (antialiasing)", "fsr2", 1.0],
-	["FSR 2 at 0.77", "fsr2", 0.77],
-	["FSR 2 at 0.67", "fsr2", 0.67],
-	["FSR 2 at 0.5", "fsr2", 0.5],
+	["FSR 1 at 0.77", "fsr1", 0.77],
 	["FSR 1 at 0.67", "fsr1", 0.67],
+	["FSR 1 at 0.5", "fsr1", 0.5],
+	["FSR 1 at 0.4", "fsr1", 0.4],
+	["FSR 1 at 0.33", "fsr1", 0.33],
+	["FSR 2 at 1.0 (antialiasing)", "fsr2", 1.0],
+	["FSR 2 at 0.67", "fsr2", 0.67],
 ]
 
 var player: CharacterBody3D

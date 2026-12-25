@@ -1,0 +1,63 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"4k_clockwork": {
+			"A_Plaza": 19.21,
+			"B_Street": 12.97,
+			"C_Aerial": 12.01,
+			"Closeup": 18.1
+		},
+		"4k_fsr1_33": {
+			"A_Plaza": 5.48,
+			"B_Street": 3.78,
+			"C_Aerial": 2.92,
+			"Closeup": 4.73
+		},
+		"4k_fsr1_50": {
+			"A_Plaza": 7.19,
+			"B_Street": 5.04,
+			"C_Aerial": 4.01,
+			"Closeup": 8.11
+		},
+		"4k_fsr1_67": {
+			"A_Plaza": 11.87,
+			"B_Street": 7.76,
+			"C_Aerial": 6.1,
+			"Closeup": 11.62
+		},
+		"4k_fsr2_67": {
+			"A_Plaza": 14.86,
+			"B_Street": 11.82,
+			"C_Aerial": 9.6,
+			"Closeup": 17.53
+		},
+		"4k_glow": {
+			"A_Plaza": 21.19,
+			"B_Street": 14.45,
+			"C_Aerial": 11.61,
+			"Closeup": 15.9
+		},
+		"4k_kaleidoscope": {
+			"A_Plaza": 23.29,
+			"B_Street": 15.68,
+			"C_Aerial": 10.79,
+			"Closeup": 19.95
+		},
+		"4k_native": {
+			"A_Plaza": 22.27,
+			"B_Street": 13.71,
+			"C_Aerial": 10.27,
+			"Closeup": 22.67
+		},
+		"baseline": {
+			"A_Plaza": 1.94,
+			"B_Street": 1.64,
+			"C_Aerial": 1.4,
+			"Closeup": 1.77
+		}
+	},
+	"measured": "the fastest frame of 37 bursts of 5, on a busy GPU",
+	"size": "1920x1080"
+}
