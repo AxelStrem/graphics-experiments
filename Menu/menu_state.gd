@@ -8,3 +8,5 @@ static var scene_title := ""
 ## The menu branch the scene was chosen from (child indices from the root), so that going
 ## back reopens the menu where it was.
 static var menu_branch: Array[int] = []
+## Which of the play scene's ways to scale the 3D view is on, kept from scene to scene.
+static var view_setting := 0

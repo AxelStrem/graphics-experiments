@@ -71,6 +71,7 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | F | fly, passing through everything (Space / Ctrl up and down) |
 | 1-9 | jump to the scene's `Shot_*` cameras, flying, to compare with the stills |
 | R | back to the start |
+| U | go through the ways to draw the 3D view: native, FSR 2 at 1.0, 0.77, 0.67 and 0.5 of the size, FSR 1 at 0.67. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
 | Esc | free the mouse (click to take it again); Esc again goes back to the menu |
 
 The walker starts under the scene's first `Shot_*` camera, standing on whatever is
@@ -128,7 +129,7 @@ Run windowed (`--headless` renders nothing). `godot` is the fork's editor binary
 `E:/Source/Repos/godot-custom/godot-local-development/bin/godot.windows.editor.x86_64.console.exe`.
 
 ```
-godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>] [--only A,B] [--bench] [--video] [--fps 30] [--seconds <n>] [--no-stills] [--size 1920x1080] [--settle 60] [--animate]
+godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>] [--only A,B] [--bench] [--video] [--fps 30] [--seconds <n>] [--no-stills] [--size 1920x1080] [--settle 60] [--animate] [--upscale off|bilinear|fsr1|fsr2] [--scale 0.67] [--taa]
 ```
 
 - Defaults: every scene under `res://Scenes/Baseline`, written to
@@ -153,6 +154,10 @@ godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>
   godot --path . --fixed-fps 30 res://Tools/capture/capture.tscn -- --scenes res://Scenes/Baseline --out res://Screenshots/baseline --only Blockout --video --no-stills --size 1280x720 --seconds 8
   ```
 
+- `--upscale` with `--scale`, or `--taa`, draws the 3D view that way instead of the
+  project's (`Tools/view_scaling.gd`). For a clip with `fsr2` or `--taa`, pass
+  `--fixed-fps` too. A shader with a `view_scale` uniform is told the scale under FSR 2, so
+  that it can draw detail for the finished picture rather than for the smaller one.
 - For an experiment, give its scenes and its own output folder, for example
   `--scenes res://Scenes/Experiments/MyIdea --out res://Screenshots/MyIdea --bench`.
   Same scenes, same shots: the PNGs line up with the baseline's one for one.
@@ -2830,7 +2835,7 @@ shows its four shots.
 ```
 godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only Blockout] [--preset <name>] [--plain-ground] [--force]
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/RayMarch --out res://Screenshots/raymarch
-godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|closeup|steps|shadows|dolly|bench --out <dir>
+godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|closeup|steps|shadows|dolly|bench|upscale_bench --out <dir>
 ```
 
 `apply_raymarch` copies the scene and gives every primitive mesh a `ShaderMaterial`; the
@@ -2922,8 +2927,78 @@ levels of 255:
 **Fading the detail hardly calms the picture.** The strongest setting takes 7-10% off the
 flicker and loses visible detail. About 4-6% of the pixels still jump by more than 30 levels
 from frame to frame. The likely cause is the hard edges of the holes, which nothing smooths:
-MSAA only works on the edges of triangles. So temporal antialiasing (TAA, FSR 2) is the
-thing to try next.
+MSAA only works on the edges of triangles. Temporal antialiasing does more: see below.
+
+### Antialiasing and upscaling
+
+**Use FSR 2 at 1.0 where there is time to spare, and at 0.67 for 4K or a slower card.** Not
+FSR 1. In the play scene, U goes through them; native stays the default, so that scenes look
+as they were made.
+
+`Screenshots/raymarch/upscale.jpg` has three pairs of rows: a slow camera move, one of 10 cm
+a frame, and a ball that slides and turns before a still camera. Each pair shows the smooth
+reference, native and TAA, then FSR 2 at 1.0, FSR 2 at 0.5 and FSR 1 at 0.5.
+`upscale.mp4` is part of the flythrough at half speed: native, FSR 2 at 1.0, FSR 2 at 0.67.
+
+Error / flicker, 960x540, as above, but against a supersampled reference with the levels that
+native shows ("smooth"), so that missing detail does not count. The flicker is what to
+compare. The error favours native a little, as the reference is as crisp as it is:
+
+| | A, 1 cm a frame | B, 1 cm a frame | A, 10 cm a frame | Moving ball |
+|---|---|---|---|---|
+| Native | 7.9 / 5.8 | 6.7 / 3.9 | 8.2 / 11.5 | 10.6 / 1.8 |
+| TAA | 8.2 / 4.2 | 7.1 / 2.9 | 8.6 / 11.2 | 11.0 / 2.1 |
+| **FSR 2 at 1.0** | 8.4 / 4.9 | 7.4 / 3.5 | 8.7 / 11.3 | 11.0 / 2.8 |
+| FSR 2 at 0.77 | 8.6 / 4.7 | 7.6 / 3.3 | 9.3 / 12.2 | 11.9 / 2.4 |
+| FSR 2 at 0.67 | 8.8 / 4.9 | 7.8 / 3.4 | 9.6 / 12.6 | 12.3 / 2.4 |
+| FSR 2 at 0.5 | 8.8 / 4.8 | 8.1 / 3.5 | 9.9 / 12.8 | 13.0 / 2.5 |
+| FSR 2 at 0.5, shader not told | 13.8 / 5.4 | 13.7 / 3.7 | 14.6 / 17.1 | 19.8 / 2.4 |
+| FSR 1 at 0.77 | 12.1 / 7.4 | 10.7 / 5.2 | 12.3 / 16.3 | 16.4 / 2.7 |
+| FSR 1 at 0.67 | 13.0 / 7.2 | 11.8 / 5.0 | 13.3 / 17.2 | 17.7 / 2.8 |
+| FSR 1 at 0.5 | 14.6 / 6.7 | 14.0 / 4.4 | 14.9 / 18.0 | 20.4 / 2.7 |
+
+- **The shader has to know the scale** (`view_scale`). `VIEWPORT_SIZE` is the size drawn, so
+  at 0.5 the levels fade as if the picture were small, and most of the carving goes. FSR 2
+  puts the detail together from several frames, so it is drawn for the finished picture.
+- **FSR 2 calms a slow move by 11-18%**, at any scale, and the pixels that jump by more
+  than 30 levels fall from 3.4-4.7% to 1.8-3.0%. It does not end the shimmer.
+- **TAA calms it more, 26-27%, but blurs** as soon as the camera moves fast. Godot
+  takes a still object's motion from its mesh under TAA, here the hull, which is wrong for
+  what lies deep in the carving. Under FSR 2 it comes from the depth, which is the marched
+  surface.
+- **Below 1.0, FSR 2 frays** at edges that a fast move uncovers. It clears up when the camera
+  slows down.
+- **A moving solid smears** under FSR 2 at 0.5, and a little at 1.0. Its motion is the
+  hull's, and a shader cannot write its own. Nothing in the scenes moves yet.
+- **FSR 1 makes it worse than native**: it has only the one frame, loses the fine detail and
+  sharpens the noise.
+- At rest the FSR 2 pictures show nearly all of native's detail even at 0.5. The rest of the
+  view, sky and flat ground, shows no harm from it, so marching the solids alone at a low
+  resolution is not worth its trouble.
+
+GPU ms of the scene as saved, RTX 3090, D3D12 (`upscale_bench.json`):
+
+| | A Plaza | B Street | C Aerial | Close-up |
+|---|---|---|---|---|
+| 1080p, native | 5.2 | 3.3 | 1.9 | 4.3 |
+| TAA | 5.0 | 4.0 | 2.9 | 5.2 |
+| **FSR 2 at 1.0** | 5.2 | 3.8 | 3.4 | 5.4 |
+| FSR 2 at 0.77 | 4.2 | 3.1 | 2.8 | 3.9 |
+| FSR 2 at 0.67 | 3.7 | 2.8 | 2.2 | 3.3 |
+| FSR 2 at 0.5 | 3.2 | 2.3 | 2.1 | 2.8 |
+| FSR 1 at 0.77 | 3.3 | 2.5 | 1.9 | 3.2 |
+| FSR 1 at 0.67 | 3.1 | 2.2 | 1.6 | 2.8 |
+| FSR 1 at 0.5 | 2.0 | 1.8 | 1.1 | 1.9 |
+| 2160p, native | 15.4 | 10.3 | 9.2 | 16.9 |
+| **FSR 2 at 0.67** | 11.0 | 7.8 | 6.1 | 10.6 |
+| FSR 2 at 0.5 | 7.8 | 5.9 | 4.7 | 7.4 |
+
+- **At 1080p FSR 2 at 1.0 costs up to 1.4 ms**, and 0.67 saves 0.5-1.5 ms, or nothing in the
+  aerial view, where there is little to march.
+- **At 4K it matters:** 9-17 ms native, 6-11 ms at 0.67 (25-38% less), 5-8 ms at 0.5.
+- Each number is the median of 3 bursts, timed as above on a shared GPU. The bursts differ by
+  up to 1.3 ms at 1080p, and at 4K by 0.3-3 ms, 5 ms for native C, so differences under a
+  millisecond mean little.
 
 ### Shadows and occlusion
 

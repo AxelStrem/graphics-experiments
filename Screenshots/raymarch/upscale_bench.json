@@ -1,0 +1,294 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"4k_fsr2_50": {
+			"A_Plaza": {
+				"ms": 7.85,
+				"quiet_bursts": 3,
+				"spread": 2.27
+			},
+			"B_Street": {
+				"ms": 5.94,
+				"quiet_bursts": 3,
+				"spread": 1.32
+			},
+			"C_Aerial": {
+				"ms": 4.65,
+				"quiet_bursts": 3,
+				"spread": 0.43
+			},
+			"Closeup": {
+				"ms": 7.41,
+				"quiet_bursts": 3,
+				"spread": 0.33
+			}
+		},
+		"4k_fsr2_67": {
+			"A_Plaza": {
+				"ms": 11.03,
+				"quiet_bursts": 3,
+				"spread": 2.98
+			},
+			"B_Street": {
+				"ms": 7.79,
+				"quiet_bursts": 3,
+				"spread": 0.52
+			},
+			"C_Aerial": {
+				"ms": 6.1,
+				"quiet_bursts": 3,
+				"spread": 1.01
+			},
+			"Closeup": {
+				"ms": 10.57,
+				"quiet_bursts": 3,
+				"spread": 0.67
+			}
+		},
+		"4k_native": {
+			"A_Plaza": {
+				"ms": 15.41,
+				"quiet_bursts": 3,
+				"spread": 2.2
+			},
+			"B_Street": {
+				"ms": 10.32,
+				"quiet_bursts": 3,
+				"spread": 1.72
+			},
+			"C_Aerial": {
+				"ms": 9.17,
+				"quiet_bursts": 3,
+				"spread": 5.11
+			},
+			"Closeup": {
+				"ms": 16.95,
+				"quiet_bursts": 3,
+				"spread": 0.56
+			}
+		},
+		"baseline": {
+			"A_Plaza": {
+				"ms": 1.1,
+				"quiet_bursts": 3,
+				"spread": 0.14
+			},
+			"B_Street": {
+				"ms": 0.99,
+				"quiet_bursts": 3,
+				"spread": 0.15
+			},
+			"C_Aerial": {
+				"ms": 0.98,
+				"quiet_bursts": 3,
+				"spread": 0.03
+			},
+			"Closeup": {
+				"ms": 1.09,
+				"quiet_bursts": 3,
+				"spread": 0.29
+			}
+		},
+		"fsr1_50": {
+			"A_Plaza": {
+				"ms": 2.02,
+				"quiet_bursts": 3,
+				"spread": 0.62
+			},
+			"B_Street": {
+				"ms": 1.79,
+				"quiet_bursts": 3,
+				"spread": 0.26
+			},
+			"C_Aerial": {
+				"ms": 1.08,
+				"quiet_bursts": 3,
+				"spread": 0.42
+			},
+			"Closeup": {
+				"ms": 1.87,
+				"quiet_bursts": 3,
+				"spread": 0.13
+			}
+		},
+		"fsr1_67": {
+			"A_Plaza": {
+				"ms": 3.07,
+				"quiet_bursts": 3,
+				"spread": 0.36
+			},
+			"B_Street": {
+				"ms": 2.21,
+				"quiet_bursts": 3,
+				"spread": 0.28
+			},
+			"C_Aerial": {
+				"ms": 1.65,
+				"quiet_bursts": 3,
+				"spread": 0.6
+			},
+			"Closeup": {
+				"ms": 2.78,
+				"quiet_bursts": 3,
+				"spread": 0.08
+			}
+		},
+		"fsr1_77": {
+			"A_Plaza": {
+				"ms": 3.28,
+				"quiet_bursts": 3,
+				"spread": 0.42
+			},
+			"B_Street": {
+				"ms": 2.51,
+				"quiet_bursts": 3,
+				"spread": 0.41
+			},
+			"C_Aerial": {
+				"ms": 1.86,
+				"quiet_bursts": 3,
+				"spread": 1.08
+			},
+			"Closeup": {
+				"ms": 3.17,
+				"quiet_bursts": 3,
+				"spread": 0.51
+			}
+		},
+		"fsr2_100": {
+			"A_Plaza": {
+				"ms": 5.16,
+				"quiet_bursts": 3,
+				"spread": 0.56
+			},
+			"B_Street": {
+				"ms": 3.76,
+				"quiet_bursts": 3,
+				"spread": 1.06
+			},
+			"C_Aerial": {
+				"ms": 3.35,
+				"quiet_bursts": 3,
+				"spread": 1.04
+			},
+			"Closeup": {
+				"ms": 5.42,
+				"quiet_bursts": 3,
+				"spread": 1.25
+			}
+		},
+		"fsr2_50": {
+			"A_Plaza": {
+				"ms": 3.2,
+				"quiet_bursts": 3,
+				"spread": 0.62
+			},
+			"B_Street": {
+				"ms": 2.29,
+				"quiet_bursts": 3,
+				"spread": 0.39
+			},
+			"C_Aerial": {
+				"ms": 2.06,
+				"quiet_bursts": 3,
+				"spread": 0.62
+			},
+			"Closeup": {
+				"ms": 2.8,
+				"quiet_bursts": 3,
+				"spread": 0.4
+			}
+		},
+		"fsr2_67": {
+			"A_Plaza": {
+				"ms": 3.73,
+				"quiet_bursts": 3,
+				"spread": 0.36
+			},
+			"B_Street": {
+				"ms": 2.84,
+				"quiet_bursts": 3,
+				"spread": 0.68
+			},
+			"C_Aerial": {
+				"ms": 2.24,
+				"quiet_bursts": 3,
+				"spread": 0.55
+			},
+			"Closeup": {
+				"ms": 3.26,
+				"quiet_bursts": 3,
+				"spread": 0.28
+			}
+		},
+		"fsr2_77": {
+			"A_Plaza": {
+				"ms": 4.15,
+				"quiet_bursts": 3,
+				"spread": 0.18
+			},
+			"B_Street": {
+				"ms": 3.09,
+				"quiet_bursts": 3,
+				"spread": 0.73
+			},
+			"C_Aerial": {
+				"ms": 2.75,
+				"quiet_bursts": 3,
+				"spread": 0.65
+			},
+			"Closeup": {
+				"ms": 3.87,
+				"quiet_bursts": 3,
+				"spread": 0.29
+			}
+		},
+		"native": {
+			"A_Plaza": {
+				"ms": 5.22,
+				"quiet_bursts": 3,
+				"spread": 0.61
+			},
+			"B_Street": {
+				"ms": 3.29,
+				"quiet_bursts": 3,
+				"spread": 0.47
+			},
+			"C_Aerial": {
+				"ms": 1.95,
+				"quiet_bursts": 3,
+				"spread": 0.7
+			},
+			"Closeup": {
+				"ms": 4.34,
+				"quiet_bursts": 3,
+				"spread": 0.88
+			}
+		},
+		"taa": {
+			"A_Plaza": {
+				"ms": 4.96,
+				"quiet_bursts": 3,
+				"spread": 0.42
+			},
+			"B_Street": {
+				"ms": 3.99,
+				"quiet_bursts": 3,
+				"spread": 1.09
+			},
+			"C_Aerial": {
+				"ms": 2.92,
+				"quiet_bursts": 3,
+				"spread": 0.48
+			},
+			"Closeup": {
+				"ms": 5.15,
+				"quiet_bursts": 3,
+				"spread": 0.18
+			}
+		}
+	},
+	"size": "1920x1080"
+}

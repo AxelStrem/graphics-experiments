@@ -20,6 +20,12 @@ extends Node
 ##   --fps <n>          frame rate of the video (default 30)
 ##   --seconds <n>      length of the video (default: the path's "bench_seconds")
 ##   --crf <n>          H.264 quality of the video, lower is better (default 20)
+##   --upscale <kind>   off, bilinear, fsr1 or fsr2: how the 3D view is brought to the full
+##                      size, instead of the project's own setting
+##   --scale <x>        the part of the full size the 3D view is drawn at, with --upscale
+##                      (default 1.0)
+##   --taa              temporal antialiasing at full size, instead of --upscale
+## With fsr2 or --taa, pass Godot's --fixed-fps <fps> before the "--" for a clip.
 ##
 ## A video renders every frame of the flythrough in order, the camera placed by frame index
 ## rather than by the clock, so a clip is the same on any machine. For TIME-driven motion
@@ -35,6 +41,7 @@ extends Node
 ## The scene is rendered in a SubViewport of a fixed size, so captures do not depend on the
 ## size of the window or the screen.
 
+const ViewScaling := preload("res://Tools/view_scaling.gd")
 const DEFAULT_SCENES := "res://Scenes/Baseline"
 const DEFAULT_OUT := "res://Screenshots/baseline"
 const BENCH_WARMUP_SECONDS := 2.0
@@ -51,6 +58,9 @@ var _video := false
 var _fps := 30
 var _seconds := 0.0
 var _crf := 20
+# One of ViewScaling.KINDS, or empty to follow the project settings.
+var _upscale := ""
+var _scale := 1.0
 
 var _viewport: SubViewport
 var _errors := 0
@@ -69,6 +79,8 @@ func _ready() -> void:
 	_viewport.use_debanding = ProjectSettings.get_setting("rendering/anti_aliasing/quality/use_debanding", false)
 	_viewport.scaling_3d_mode = ProjectSettings.get_setting("rendering/scaling_3d/mode", 0)
 	_viewport.scaling_3d_scale = ProjectSettings.get_setting("rendering/scaling_3d/scale", 1.0)
+	if _upscale != "":
+		ViewScaling.apply(_viewport, _upscale, _scale)
 	add_child(_viewport)
 
 	var preview := TextureRect.new()
@@ -112,6 +124,16 @@ func _parse_args(args: PackedStringArray) -> void:
 				_seconds = float(value); i += 1
 			"--crf":
 				_crf = clampi(int(value), 0, 51); i += 1
+			"--upscale":
+				if value in ViewScaling.KINDS:
+					_upscale = value
+				else:
+					_fail("--upscale takes one of %s" % ", ".join(ViewScaling.KINDS))
+				i += 1
+			"--scale":
+				_scale = clampf(float(value), 0.1, 1.0); i += 1
+			"--taa":
+				_upscale = "taa"
 			_:
 				push_warning("capture: unknown argument %s" % a)
 		i += 1
@@ -134,6 +156,8 @@ func _run() -> void:
 			continue
 		var root := packed.instantiate()
 		_viewport.add_child(root)
+		if _upscale != "":
+			ViewScaling.tell_shaders(root, _upscale, _scale)
 		if not _animate:
 			_freeze_shader_time(root)
 		if _stills:
@@ -370,6 +394,8 @@ func _write_bench(file: String, scenes: Dictionary) -> void:
 		"api": RenderingServer.get_video_adapter_api_version(),
 		"driver": ProjectSettings.get_setting("rendering/rendering_device/driver.windows", ""),
 		"size": [_size.x, _size.y],
+		"upscale": _upscale if _upscale != "" else "project",
+		"scale": _viewport.scaling_3d_scale,
 		"scenes": scenes,
 	}
 	var f := FileAccess.open(file, FileAccess.WRITE)

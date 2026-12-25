@@ -11,9 +11,12 @@ extends SceneTree
 ##   steps     the step count of each Shot_* camera as a heat map: steps_<shot>.png
 ##   shadows   Shot_A in each shadow mode, and with the solids in the depth prepass (which
 ##             gives them SSAO): shadows_<mode>.png, prepass.png
-##   dolly     frames of a slow sideways move from Shot_A and Shot_B, for each setting of
-##             DOLLY and supersampled 4x4 as the reference: <out>/dolly/<shot>_<setting>/.
-##             tools/shimmer.py turns them into numbers. Give it a scratch --out.
+##   dolly     frames of each of MOVES (a slow and a fast sideways move, and a solid moving
+##             past a still camera), for each setting of DOLLY and supersampled 4x4 as the
+##             references (with all the detail, and with native's): <out>/dolly/<move>_<setting>/. tools/shimmer.py turns them into
+##             numbers. --settings <a,b> and --moves <a,b> pick some; --size <WxH> (default
+##             960x540). Give it a scratch --out, and Godot's own --fixed-fps 60 before the
+##             "--", as FSR 2 goes by the frame time.
 ##   bench     GPU ms of the baseline and of every family at 4, 6 and 8 iterations, of the
 ##             shadow modes, and of the prepass, at three shots and the close-up:
 ##             raymarch_bench.json. Other programs' work on the GPU can multiply a frame's
@@ -23,16 +26,47 @@ extends SceneTree
 ##             else runs; while the GPU is busy, the bench waits. It goes on until every
 ##             case has 3 such bursts, or for --seconds (default 100), and writes their
 ##             median and how many there were.
+##   upscale_bench  the same for the scene as saved: native, TAA, FSR 1 and FSR 2 at
+##             1920x1080, and native and FSR 2 at 3840x2160: upscale_bench.json.
 
+const ViewScaling := preload("res://Tools/view_scaling.gd")
 const Apply := preload("res://Experiments/RayMarch/tools/apply_raymarch.gd")
 const SCENE := "res://Scenes/Baseline/Blockout/Blockout.tscn"
 const FULL := Vector2i(1920, 1080)
 const FAMILY_PRESETS: PackedStringArray = ["menger", "kaleido", "mandelbox"]
-# [name, detail_pixels, detail_grazing, supersampling]
-const DOLLY := [["reference", 1.0, 0.0, 4], ["p1_g0", 1.0, 0.0, 1], ["p2_g0", 2.0, 0.0, 1], ["p2_g05", 2.0, 0.5, 1],
-		["p2_g1", 2.0, 1.0, 1], ["p4_g05", 4.0, 0.5, 1]]
+# What each dolly setting changes: "detail" (detail_pixels), "grazing",
+# "super" (supersampling), and "view" and "scale" as ViewScaling takes them.
+const DOLLY := {
+	"reference": {"detail": 1.0, "grazing": 0.0, "super": 4},
+	# The same levels as "native", smooth: what is left is aliasing and ghosting.
+	"smooth": {"detail": 8.0, "super": 4},
+	"p1_g0": {"detail": 1.0, "grazing": 0.0},
+	"p2_g0": {"grazing": 0.0},
+	"native": {},
+	"p2_g1": {"grazing": 1.0},
+	"p4_g05": {"detail": 4.0},
+	"taa": {"view": "taa"},
+	"fsr2_100": {"view": "fsr2"},
+	"fsr2_77": {"view": "fsr2", "scale": 0.77},
+	"fsr2_67": {"view": "fsr2", "scale": 0.67},
+	"fsr2_50": {"view": "fsr2", "scale": 0.5},
+	# Without telling the shader of the scale: detail fades as if the picture were small.
+	"fsr2_50_coarse": {"view": "fsr2", "scale": 0.5, "coarse": true},
+	"fsr1_77": {"view": "fsr1", "scale": 0.77},
+	"fsr1_67": {"view": "fsr1", "scale": 0.67},
+	"fsr1_50": {"view": "fsr1", "scale": 0.5},
+}
+# Metres and degrees a frame. The camera moves sideways, or a "solid" does in front of it.
+const MOVES := {
+	"A_Plaza": {"shot": "Shot_A_Plaza", "step": 0.01},
+	"B_Street": {"shot": "Shot_B_Street", "step": 0.01},
+	"A_fast": {"shot": "Shot_A_Plaza", "step": 0.1},
+	"A_mover": {"shot": "Shot_A_Plaza", "step": 0.04, "solid": "Blocks/Sphere", "along": Vector3.BACK, "turn": 2.0},
+}
 const DOLLY_FRAMES := 12
-const DOLLY_STEP := 0.01
+# Frames drawn before those: standing still, then moving.
+const DOLLY_STILL := 60
+const DOLLY_LEAD := 20
 const WARMUP_FRAMES := 4
 const BURST_FRAMES := 5
 # How much slower than --floor the baseline may be in a quiet moment.
@@ -44,6 +78,9 @@ var _out := "res://Screenshots/raymarch"
 var _presets: PackedStringArray = []
 var _seconds := 100.0
 var _floor := 1.0
+var _size := Vector2i(960, 540)
+var _dolly_names: PackedStringArray = DOLLY.keys()
+var _moves: PackedStringArray = []
 
 
 func _initialize() -> void:
@@ -59,6 +96,13 @@ func _initialize() -> void:
 				_seconds = float(args[i + 1]); i += 1
 			"--floor":
 				_floor = float(args[i + 1]); i += 1
+			"--settings":
+				_dolly_names = args[i + 1].split(",", false); i += 1
+			"--moves":
+				_moves = args[i + 1].split(",", false); i += 1
+			"--size":
+				var parts := args[i + 1].split("x")
+				_size = Vector2i(int(parts[0]), int(parts[1])); i += 1
 			_:
 				_mode = args[i]
 		i += 1
@@ -81,6 +125,8 @@ func _run() -> void:
 			await _dolly()
 		"bench":
 			await _bench()
+		"upscale_bench":
+			await _upscale_bench()
 		_:
 			printerr("raymarch_test: no mode %s" % _mode)
 			quit(2)
@@ -88,8 +134,9 @@ func _run() -> void:
 	quit(0)
 
 
-func _viewport(size: Vector2i) -> SubViewport:
+func _viewport(size: Vector2i, view := "off", scale := 1.0) -> SubViewport:
 	var vp := SubViewport.new()
+	ViewScaling.apply(vp, view, scale)
 	vp.size = size
 	vp.own_world_3d = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -226,30 +273,49 @@ func _shadows() -> void:
 
 
 func _dolly() -> void:
-	var size := Vector2i(960, 540)
-	for d in DOLLY:
-		var vp := _viewport(size * int(d[3]))
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for d in _dolly_names:
+		if not DOLLY.has(d):
+			printerr("raymarch_test: no dolly setting %s" % d)
+			return
+		var with: Dictionary = DOLLY[d]
+		var vp := _viewport(_size * int(with.get("super", 1)), with.get("view", "off"), with.get("scale", 1.0))
 		var scene := _blockout(vp)
-		_set_all(scene, "detail_pixels", d[1])
-		_set_all(scene, "detail_grazing", d[2])
-		for s in ["Shot_A_Plaza", "Shot_B_Street"]:
-			var dir := ProjectSettings.globalize_path(_out).path_join("dolly/%s_%s" % [s, d[0]])
+		_set_all(scene, "detail_pixels", with.get("detail", 2.0))
+		_set_all(scene, "detail_grazing", with.get("grazing", 0.5))
+		if not with.get("coarse", false):
+			ViewScaling.tell_shaders(scene, with.get("view", "off"), with.get("scale", 1.0))
+		for m in MOVES:
+			if not _moves.is_empty() and not _moves.has(m):
+				continue
+			var move: Dictionary = MOVES[m]
+			var dir := ProjectSettings.globalize_path(_out).path_join("dolly/%s_%s" % [m, d])
 			DirAccess.make_dir_recursive_absolute(dir)
-			var cam := scene.get_node(s) as Camera3D
+			var cam := scene.get_node(move.shot) as Camera3D
 			cam.make_current()
-			for f in 8:
+			var moved: Node3D = scene.get_node(move.solid) if move.has("solid") else cam
+			var from := moved.transform
+			var along: Vector3 = move.get("along", cam.basis.x)
+			# The temporal settings gather their history standing still, then in the move
+			# itself: every step draws one frame, or they would get a still frame for free.
+			# The others keep nothing from frame to frame, and need only a few to settle.
+			var temporal: bool = with.get("view", "off") in ["taa", "fsr2"]
+			for f in range(-DOLLY_STILL - DOLLY_LEAD if temporal else -8, DOLLY_FRAMES):
+				var step := maxi(f, -DOLLY_LEAD) + 1
+				moved.position = from.origin + along * step * float(move.step)
+				moved.basis = from.basis.rotated(Vector3.UP, deg_to_rad(step * float(move.get("turn", 0.0))))
 				await RenderingServer.frame_post_draw
-			for f in DOLLY_FRAMES:
-				cam.position += cam.basis.x * DOLLY_STEP
-				for w in 2:
-					await RenderingServer.frame_post_draw
+				if f < 0:
+					continue
 				var img := vp.get_texture().get_image()
 				img.convert(Image.FORMAT_RGB8)
 				# Halving averages whole blocks of pixels, which one resize would not.
-				while img.get_width() > size.x:
+				while img.get_width() > _size.x:
 					img.shrink_x2()
 				img.save_png(dir.path_join("%02d.png" % f))
+			moved.transform = from
 		vp.free()
+		print("raymarch_test: dolly ", d)
 
 
 ## The median frame of a short burst, in GPU ms.
@@ -297,6 +363,29 @@ func _bench() -> void:
 		if c[4]:
 			_put_in_prepass(scene)
 		views.append([c[0], vp, scene])
+	await _time_views(views, shots, "raymarch_bench.json")
+
+
+## [name, size, ViewScaling kind, scale]
+func _upscale_bench() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var views := []
+	for c in [["baseline", FULL, "off", 1.0], ["native", FULL, "off", 1.0], ["taa", FULL, "taa", 1.0],
+			["fsr2_100", FULL, "fsr2", 1.0], ["fsr2_77", FULL, "fsr2", 0.77], ["fsr2_67", FULL, "fsr2", 0.67],
+			["fsr2_50", FULL, "fsr2", 0.5], ["fsr1_77", FULL, "fsr1", 0.77], ["fsr1_67", FULL, "fsr1", 0.67],
+			["fsr1_50", FULL, "fsr1", 0.5], ["4k_native", FULL * 2, "off", 1.0],
+			["4k_fsr2_67", FULL * 2, "fsr2", 0.67], ["4k_fsr2_50", FULL * 2, "fsr2", 0.5]]:
+		var vp := _viewport(c[1], c[2], c[3])
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		var scene := _blockout(vp, "none" if c[0] == "baseline" else "")
+		ViewScaling.tell_shaders(scene, c[2], c[3])
+		views.append([c[0], vp, scene])
+	await _time_views(views, ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"], "upscale_bench.json")
+
+
+## Times views, each [name, viewport, scene], the plain baseline first, at every shot.
+func _time_views(views: Array, shots: PackedStringArray, file: String) -> void:
 	# Compile every pipeline before anything is timed.
 	for v in views:
 		await _measure(v[1])
@@ -347,5 +436,5 @@ func _bench() -> void:
 		print("raymarch_test: %-16s" % v[0], " ".join(row.keys().map(func(s): return "%s %s +-%s (%d)" % [s, row[s].ms, row[s].spread, row[s].quiet_bursts])))
 	var result := {"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string,
 			"driver": RenderingServer.get_current_rendering_driver_name(), "size": "%dx%d" % [FULL.x, FULL.y], "gpu_ms": ms}
-	var f := FileAccess.open(ProjectSettings.globalize_path(_out).path_join("raymarch_bench.json"), FileAccess.WRITE)
+	var f := FileAccess.open(ProjectSettings.globalize_path(_out).path_join(file), FileAccess.WRITE)
 	f.store_string(JSON.stringify(result, "\t") + "\n")

@@ -37,6 +37,10 @@ uniform float detail_pixels = 2.0;
 uniform float detail_grazing : hint_range(0.0, 1.0) = 0.5;
 // How close counts as a hit, in pixels.
 uniform float hit_pixels = 0.5;
+// The part of the picture's size the view is drawn at, where a temporal upscaler makes the
+// rest: pixels above then mean the finished picture's, as VIEWPORT_SIZE is the drawn size.
+// Set at run time, by Tools/view_scaling.gd.
+uniform float view_scale = 1.0;
 
 // 0: march in the shadow pass as in the picture. 1: with shadow_iterations and
 // shadow_steps. 2: do not march, cast the plain mesh's shadow from shell_depth inside.
@@ -115,7 +119,7 @@ void fragment() {
 		steps = shadow_mode == 0 ? max_steps : shadow_steps;
 		eps = 0.004 * min(cell.x, min(cell.y, cell.z));
 	} else {
-		pixel = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		pixel = view_scale * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		along = length(v_ray);
 		// The hull's slope stands for the surface's: it is known before the march.
 		float facing = max(abs(dot(normalize(NORMAL), VIEW)), 0.02);
