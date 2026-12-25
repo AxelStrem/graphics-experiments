@@ -163,6 +163,17 @@
 					"folder": "res://Scenes/Experiments/NeuralSplatLevels"
 				}
 			]
+		},
+		{
+			"title": "Ray marching",
+			"description": "Solids whose own mesh is only a hull: each pixel marches a distance field with a fractal carved into it.",
+			"children": [
+				{
+					"title": "Fractal solids",
+					"description": "Boxes, cylinders and spheres carved with Menger, kaleidoscopic and Mandelbox folds, coloured by orbit traps.",
+					"folder": "res://Scenes/Experiments/RayMarch"
+				}
+			]
 		}
 	]
 }

@@ -1,0 +1,210 @@
+// The ray marching shader's body, shared by every solid and fold family: a wrapper in
+// shaders/ sets shader_type and render_mode, defines one SOLID_* and one FOLD_*, and
+// includes this file.
+//
+// The solid's own mesh is drawn as usual. Each fragment marches on from where its ray
+// enters the mesh, through the solid's distance field with a fractal carved into it, and
+// hands Godot the albedo, normal and depth it finds, so Forward+ lights and shadows the
+// result like a mesh. The fractal only carves, and only a shell `shell_depth` deep, so:
+//   - nothing sticks out of the mesh, which is all the hull the march needs;
+//   - the surface is never nearer than the fragment (what render_mode depth_behind asks);
+//   - below the shell the solid is whole, and rays get through at the silhouettes only.
+//
+// All of it is in the mesh's local space. A uniform scale on the node is fine; a
+// non-uniform one makes the pixel's footprint, and so the detail, wrong along some axes.
+
+#include "res://Experiments/RayMarch/sdf_solids.gdshaderinc"
+#include "res://Experiments/RayMarch/sdf_folds.gdshaderinc"
+
+// Half a cell's size along each axis. Cells are mirrored into each other, and
+// RayMarchSolid sizes them so that a whole number fits the solid: each face of a box then
+// lies on a mirror plane, and the pattern reflects at the solid's boundary.
+uniform vec3 cell = vec3(1.0);
+// The solid's centre in cells: 0 is a cell's centre, 1 its face.
+uniform vec3 cell_shift = vec3(0.0);
+uniform float shell_depth = 0.5;
+// Carve the fractal out of the shell, instead of keeping it and carving the rest.
+uniform bool carve_fractal = false;
+uniform float iterations : hint_range(0.0, 12.0) = 6.0;
+
+uniform int max_steps = 96;
+// The part of the distance to step: 1 where it is a true bound, less for an estimate.
+uniform float relaxation : hint_range(0.1, 1.0) = 1.0;
+// A level is dropped once its details are smaller than this many pixels.
+uniform float detail_pixels = 2.0;
+// How much sooner detail goes on a surface seen at a grazing angle, where a pixel covers
+// more of it: 0 not at all, 1 by the pixel's whole length along the surface.
+uniform float detail_grazing : hint_range(0.0, 1.0) = 0.5;
+// How close counts as a hit, in pixels.
+uniform float hit_pixels = 0.5;
+
+// 0: march in the shadow pass as in the picture. 1: with shadow_iterations and
+// shadow_steps. 2: do not march, cast the plain mesh's shadow from shell_depth inside.
+uniform int shadow_mode = 1;
+uniform float shadow_iterations = 3.0;
+uniform int shadow_steps = 32;
+// Pushes the caster away from the light, in metres.
+uniform float shadow_push = 0.02;
+
+uniform vec3 color_surface : source_color = vec3(0.7);
+uniform vec3 color_deep : source_color = vec3(0.2);
+uniform vec3 color_trap_a : source_color = vec3(0.6, 0.4, 0.3);
+uniform vec3 color_trap_b : source_color = vec3(0.3, 0.4, 0.5);
+uniform float trap_strength : hint_range(0.0, 1.0) = 0.7;
+uniform float roughness : hint_range(0.0, 1.0) = 0.9;
+uniform float ao_strength : hint_range(0.0, 1.0) = 1.0;
+// How much the occlusion also darkens direct light: a stand-in for shadows too fine for
+// the shadow map.
+uniform float ao_direct : hint_range(0.0, 1.0) = 0.4;
+
+// 1: the number of steps as a heat map, blue (0) to red (max_steps).
+uniform int debug_view = 0;
+
+varying vec3 v_pos;
+varying vec3 v_ray;
+
+float carved_distance(vec3 p, float levels, out float ds, out vec4 trap) {
+	ds = solid_distance(p);
+	vec3 q = p / cell + cell_shift;
+	// A triangle wave: cells of [-1, 1], every other one mirrored.
+	q = abs(mod(q + 1.0, 4.0) - 2.0) - 1.0;
+	// An uneven cell stretches space, by its shortest side at most.
+	float df = fold_distance(q, levels, trap) * min(cell.x, min(cell.y, cell.z));
+	if (carve_fractal) {
+		df = -df;
+	}
+	return max(ds, min(df, ds + shell_depth));
+}
+
+float carved(vec3 p, float levels) {
+	float ds;
+	vec4 trap;
+	return carved_distance(p, levels, ds, trap);
+}
+
+// The levels whose details a pixel `footprint` wide (local units) can show.
+float levels_for(float footprint) {
+	float size = min(cell.x, min(cell.y, cell.z)) * 2.0;
+	return clamp(log(size / (footprint * detail_pixels)) / log(abs(fold_scale)), 0.0, iterations);
+}
+
+vec3 heat(float x) {
+	return clamp(vec3(3.0 * x - 1.0, 2.0 - abs(4.0 * x - 2.0), 1.5 - 3.0 * x), vec3(0.0), vec3(1.0));
+}
+
+void vertex() {
+	v_pos = VERTEX;
+	mat4 inv_mv = inverse(MODELVIEW_MATRIX);
+	if (PROJECTION_MATRIX[2][3] == 0.0) {
+		v_ray = (inv_mv * vec4(0.0, 0.0, -1.0, 0.0)).xyz;
+	} else {
+		v_ray = VERTEX - (inv_mv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	}
+}
+
+void fragment() {
+	vec3 rd = normalize(v_ray);
+	float levels;
+	float eps;
+	int steps = max_steps;
+	// A pixel's width at distance 1, and the distance the ray has come already.
+	float pixel = 0.0;
+	float along = 0.0;
+	if (IN_SHADOW_PASS) {
+		levels = shadow_mode == 0 ? iterations : min(iterations, shadow_iterations);
+		steps = shadow_mode == 0 ? max_steps : shadow_steps;
+		eps = 0.004 * min(cell.x, min(cell.y, cell.z));
+	} else {
+		pixel = 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		along = length(v_ray);
+		// The hull's slope stands for the surface's: it is known before the march.
+		float facing = max(abs(dot(normalize(NORMAL), VIEW)), 0.02);
+		levels = levels_for(pixel * along / pow(facing, detail_grazing));
+		eps = max(pixel * along * hit_pixels, 1e-4);
+	}
+
+	float t = 0.0;
+	float ds = 0.0;
+	vec4 trap = vec4(1.0);
+	int used = 0;
+	bool on_hull = false;
+	if (IN_SHADOW_PASS && shadow_mode == 2) {
+		t = shell_depth;
+	} else {
+		for (int i = 0; i < steps; i++) {
+			vec3 p = v_pos + rd * t;
+			float d = carved_distance(p, levels, ds, trap);
+			used = i + 1;
+			if (d < eps) {
+				// The mesh's facets lie a little inside the true solid, so a ray can start
+				// inside the carved surface: that is the solid's own face.
+				on_hull = i == 0;
+				break;
+			}
+			// Out of the solid: it is convex, or (the torus) the ray's next way in is
+			// another front face, with a fragment of its own.
+			if (ds > max(eps, 5e-4)) {
+				discard;
+			}
+			t += d * relaxation;
+			if (!IN_SHADOW_PASS) {
+				eps = max(pixel * (along + t) * hit_pixels, 1e-4);
+			}
+		}
+	}
+	vec3 hit = v_pos + rd * t;
+	if (IN_SHADOW_PASS) {
+		t += shadow_push;
+	}
+
+	vec3 surf_view = (VIEW_MATRIX * (MODEL_MATRIX * vec4(v_pos + rd * t, 1.0))).xyz;
+	vec4 clip = PROJECTION_MATRIX * vec4(surf_view, 1.0);
+	// Reverse Z: nearer is larger. Never nearer than the mesh, as depth_behind promises.
+	DEPTH = min(clip.z / clip.w, FRAGCOORD.z);
+
+	if (!IN_SHADOW_PASS) {
+		vec3 n;
+		if (on_hull) {
+			n = normalize(NORMAL);
+			// To local space, for the occlusion.
+			n = normalize((vec4(n, 0.0) * (VIEW_MATRIX * MODEL_MATRIX)).xyz);
+		} else {
+			vec2 k = vec2(1.0, -1.0);
+			float e = max(eps, 2e-4);
+			n = normalize(k.xyy * carved(hit + k.xyy * e, levels) + k.yyx * carved(hit + k.yyx * e, levels)
+					+ k.yxy * carved(hit + k.yxy * e, levels) + k.xxx * carved(hit + k.xxx * e, levels) + 1e-12);
+		}
+		// Occlusion from the field: how much closer the surface is than an open one would
+		// be, at four heights over it. SSAO does not see these solids, which are not in the
+		// depth prepass.
+		float occ = 0.0;
+		float w = 1.0;
+		float reach = 0.6 * min(shell_depth, min(cell.x, min(cell.y, cell.z)));
+		for (int i = 1; i <= 4; i++) {
+			float h = reach * float(i * i) / 16.0 + eps;
+			occ += w * max(h - carved(hit + n * h, levels), 0.0) / h;
+			w *= 0.75;
+		}
+		float ao = clamp(1.0 - ao_strength * occ / 2.73, 0.0, 1.0);
+
+		float deep = clamp(-ds / shell_depth, 0.0, 1.0);
+		// The traps mean nothing where no level is left: fade them to the plain colour.
+		float shown = trap_strength * clamp(levels, 0.0, 1.0);
+		vec3 col = mix(color_surface, color_trap_a, shown * smoothstep(0.0, 1.0, 1.0 - trap.w));
+		col = mix(col, color_trap_b, shown * smoothstep(0.75, 1.0, 1.0 - trap.y));
+		// The core is flat: the traps keep some pattern on it.
+		col = mix(col, color_deep, 0.7 * smoothstep(0.1, 1.0, deep));
+
+		ALBEDO = col;
+		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
+		ROUGHNESS = roughness;
+		AO = ao;
+		AO_LIGHT_AFFECT = ao_direct;
+		LIGHT_VERTEX = surf_view;
+		if (debug_view == 1) {
+			ALBEDO = vec3(0.0);
+			SPECULAR = 0.0;
+			EMISSION = heat(float(used) / float(max_steps));
+		}
+	}
+}

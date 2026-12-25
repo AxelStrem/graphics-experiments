@@ -57,7 +57,7 @@ godot --path .
 ```
 
 The menu is a tree: an idea (Baseline, Post-process, Gaussian splats, Neural impostors,
-Neural splats), then its variants, then the test scenes that variant has. Only scenes that
+Neural splats, Ray marching), then its variants, then the test scenes that variant has. Only scenes that
 exist are listed: an effect made for PropShowcase alone shows PropShowcase alone. Esc or
 Backspace goes up a level.
 
@@ -2817,6 +2817,131 @@ godot --path . -s res://Experiments/NeuralSplat/tools/check_parity.gd
 godot --headless --path . -s res://Experiments/NeuralSplat/tools/apply_splats.gd -- --only PropShowcase --force
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/NeuralSplat --out res://Screenshots/neural_splat --bench
 ```
+
+## Ray marching
+
+`Experiments/RayMarch/` carves fractals into plain solids. Each solid's own mesh is drawn
+as usual, but only as a hull. From where a pixel's ray enters it, the shader marches the
+solid's distance field with a fractal cut into it, and hands Godot the albedo, normal and
+depth it finds. Forward+ then culls, lights and shadows the solid like any mesh. All of
+Blockout is drawn this way, the ground included. `Screenshots/raymarch/overview.jpg`
+shows its four shots.
+
+```
+godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only Blockout] [--preset <name>] [--plain-ground] [--force]
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/RayMarch --out res://Screenshots/raymarch
+godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|closeup|steps|shadows|dolly|bench --out <dir>
+```
+
+`apply_raymarch` copies the scene and gives every primitive mesh a `ShaderMaterial`; the
+meshes and their colliders stay. `RayMarchSolid.material_for(mesh, albedo, preset)` makes
+such a material in code.
+
+- **Solids** (`sdf_solids.gdshaderinc`): box, sphere, cylinder and cone, torus, capsule,
+  prism, each with its exact distance. Other meshes are left as they are.
+- **Folds** (`sdf_folds.gdshaderinc`): three families. `MENGER` is the Menger sponge,
+  `KALEIDO` mirrors in diagonal planes, `BOXSPHERE` is the Mandelbox.
+- **Shaders:** `shaders/<solid>_<family>.gdshader`, one small wrapper for each pair, written
+  by `tools/gen_shaders.py`. The code is in `raymarch_body.gdshaderinc`.
+- **Presets** (`presets/*.tres`, `RayMarchPreset`): the family, its scale, offset and
+  rotation, the cell size, how deep it carves, and how the colours come from the mesh's
+  albedo. `sheet.jpg` shows each preset on each solid, a row a preset in the order
+  kaleido, kaleido_rock, kaleido_twist, mandelbox, mandelbox_coral, menger, paving.
+
+What the design rests on:
+
+- **The fractal only carves**, and only a shell `shell_depth` deep. Nothing sticks out of
+  the mesh, and below the shell the solid is whole. Pieces can still end up floating.
+- **Cells are mirrored into each other**, and a whole number of them fits the solid, so the
+  pattern reflects at a box's faces.
+- **Folds that only mirror keep the distance a true bound**, so `MENGER` and `KALEIDO` take
+  full steps. The Mandelbox's sphere fold stretches space, its distance is an estimate, and
+  it takes 0.7 of each step.
+- **Levels fade out** once their detail is smaller than `detail_pixels`.
+- **The solids stay out of the depth prepass** (`depth_prepass_disabled`), or each pixel
+  would march twice. SSAO does not see them; the shader takes its occlusion from the
+  distance field instead.
+
+### What it costs
+
+| GPU ms, 1920x1080, RTX 3090, D3D12 | A Plaza | B Street | C Aerial | Close-up |
+|---|---|---|---|---|
+| Baseline, plain meshes | 1.0 | 1.0 | 1.1 | 1.1 |
+| **The scene as saved** (mixed presets, cheap shadows) | 5.1 | 3.4 | 2.8 | 4.4 |
+| Menger, 4 levels | 3.5 | 2.9 | 2.6 | 2.8 |
+| 6 levels | 3.3 | 2.7 | 2.1 | 4.0 |
+| 8 levels | 3.9 | 2.8 | 2.2 | 4.0 |
+| Kaleidoscopic, 4 levels | 4.2 | 3.8 | 2.8 | 3.5 |
+| 6 levels | 4.7 | 4.2 | 2.2 | 4.3 |
+| 8 levels | 4.8 | 5.0 | 2.2 | 4.6 |
+| Mandelbox, 4 levels | 5.1 | 3.6 | 2.7 | 4.6 |
+| 6 levels | 5.2 | 4.1 | 2.5 | 5.3 |
+| 8 levels | 5.3 | 3.9 | 2.4 | 6.5 |
+| As saved, no shadows cast | 3.5 | 2.5 | 2.3 | 4.3 |
+| As saved, full shadows | 6.5 | 5.1 | 3.6 | 5.7 |
+| As saved, plain mesh's shadows | 3.9 | 2.9 | 1.9 | 4.2 |
+| As saved, in the depth prepass | 6.8 | 4.8 | 2.9 | 7.3 |
+
+The close-up has the camera 25 cm from a building, so that it fills the view. The family rows
+put one preset on every solid but the ground. `closeup.jpg` and `steps.jpg` show the steps
+taken, blue for few and red for the cap of 96.
+
+- **It runs in real time with room to spare on this card:** 2.8 to 5.1 ms for the scene as
+  saved, against about 1 ms for the plain blockout. No upscaling is needed here for speed. A
+  card a third as fast would need roughly 8-15 ms, by simple scaling, not measured.
+- **Levels are cheap at a distance**, because those too small to see are dropped. Close up,
+  going from 4 levels to 8 costs 33-44% more.
+- **The Mandelbox is the dearest family**, 6.5 ms close up at 8 levels.
+- **The depth prepass costs 2-68% more**, so the solids stay out of it.
+- **Cheap shadows cost up to 1.6 ms, full ones up to 3 ms.** The plain mesh's cost 0.2-1.2 ms
+  less than the cheap ones.
+
+The machine's GPU was shared with other programs during the runs, which can multiply a
+frame's time. `bench` therefore times the plain baseline just before and after each burst,
+and keeps the burst only if both were near its undisturbed time (`--floor`). Each number
+is the median of the 2 or 3 bursts that passed; they differ by 0.3 ms in most cases, and by
+1 ms at worst, so small differences in the table mean nothing. `raymarch_bench.json` has
+the spread of each. For the same reason there is no `bench.json` of the flythrough, which
+cannot tell a disturbed frame from a slow one.
+
+### What it looks like in motion
+
+`Screenshots/raymarch/Blockout/bench.mp4` is a 10 s flythrough. The `dolly` mode moves the
+camera 1 cm a frame, and `tools/shimmer.py` compares it with a render supersampled 4x4.
+"Flicker" is the mean change, between frames, of the difference to that reference, in
+levels of 255:
+
+| detail_pixels, detail_grazing | Shot A error / flicker | Shot B error / flicker |
+|---|---|---|
+| 1, 0 | 11.6 / 7.6 | 11.2 / 5.6 |
+| 2, 0 | 12.6 / 7.5 | 13.3 / 5.5 |
+| **2, 0.5** (default) | 13.1 / 7.4 | 14.1 / 5.4 |
+| 2, 1 | 13.8 / 7.2 | 15.0 / 5.2 |
+| 4, 0.5 | 14.8 / 7.0 | 17.1 / 5.1 |
+
+**Fading the detail hardly calms the picture.** The strongest setting takes 7-10% off the
+flicker and loses visible detail. About 4-6% of the pixels still jump by more than 30 levels
+from frame to frame. The likely cause is the hard edges of the holes, which nothing smooths:
+MSAA only works on the edges of triangles. So temporal antialiasing (TAA, FSR 2) is the
+thing to try next.
+
+### Shadows and occlusion
+
+`shadows.jpg` shows Shot A with full shadows, cheap ones (top row), the plain mesh's, and
+with the solids in the depth prepass (bottom row).
+
+- **Cheap** (`shadow_mode` 1, the default): 3 levels and 32 steps. Hard to tell from full.
+- **Full** (0): the shadow pass marches as the picture does.
+- **Plain mesh** (2): does not march. The shadow is cast from `shell_depth` inside the hull.
+  It loses the gaps between the pieces, most visibly under the trees.
+- **In the prepass**, SSAO adds little that the field's own occlusion does not have.
+
+### Limits
+
+- Close up, the bottom of the carving is a bare, dark, flat wall (`closeup.jpg`).
+- A node scaled unevenly gets the wrong amount of detail along some axes.
+- A camera inside a solid sees through it, as with any mesh.
+- Each solid is marched alone, so solids overlap but cannot blend or cut each other.
 
 ## Rebuilding the baseline scenes
 
