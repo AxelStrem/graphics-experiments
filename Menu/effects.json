@@ -172,6 +172,21 @@
 					"title": "Fractal solids",
 					"description": "Boxes, cylinders and spheres carved with Menger, kaleidoscopic and Mandelbox folds, coloured by orbit traps.",
 					"folder": "res://Scenes/Experiments/RayMarch"
+				},
+				{
+					"title": "Kaleidoscope",
+					"description": "The patterns seen through a polyhedron's mirrors, or mirrored at each solid's own surface, in bright palettes.",
+					"folder": "res://Scenes/Experiments/RayMarchKaleidoscope"
+				},
+				{
+					"title": "Glow",
+					"description": "Dark solids with light in their creases, orange and blue.",
+					"folder": "res://Scenes/Experiments/RayMarchGlow"
+				},
+				{
+					"title": "Clockwork, moving",
+					"description": "Brass, chrome and banded solids whose patterns slowly turn and swell.",
+					"folder": "res://Scenes/Experiments/RayMarchClockwork"
 				}
 			]
 		}

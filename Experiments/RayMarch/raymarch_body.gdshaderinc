@@ -1,6 +1,6 @@
 // The ray marching shader's body, shared by every solid and fold family: a wrapper in
 // shaders/ sets shader_type and render_mode, defines one SOLID_* and one FOLD_*, and
-// includes this file.
+// includes this file. With MAPPED too, the material chooses its mapping.
 //
 // The solid's own mesh is drawn as usual. Each fragment marches on from where its ray
 // enters the mesh, through the solid's distance field with a fractal carved into it, and
@@ -14,14 +14,9 @@
 // non-uniform one makes the pixel's footprint, and so the detail, wrong along some axes.
 
 #include "res://Experiments/RayMarch/sdf_solids.gdshaderinc"
+#include "res://Experiments/RayMarch/sdf_mappings.gdshaderinc"
 #include "res://Experiments/RayMarch/sdf_folds.gdshaderinc"
 
-// Half a cell's size along each axis. Cells are mirrored into each other, and
-// RayMarchSolid sizes them so that a whole number fits the solid: each face of a box then
-// lies on a mirror plane, and the pattern reflects at the solid's boundary.
-uniform vec3 cell = vec3(1.0);
-// The solid's centre in cells: 0 is a cell's centre, 1 its face.
-uniform vec3 cell_shift = vec3(0.0);
 uniform float shell_depth = 0.5;
 // Carve the fractal out of the shell, instead of keeping it and carving the rest.
 uniform bool carve_fractal = false;
@@ -55,6 +50,19 @@ uniform vec3 color_deep : source_color = vec3(0.2);
 uniform vec3 color_trap_a : source_color = vec3(0.6, 0.4, 0.3);
 uniform vec3 color_trap_b : source_color = vec3(0.3, 0.4, 0.5);
 uniform float trap_strength : hint_range(0.0, 1.0) = 0.7;
+// 0: the colours above, by the traps. 1: a cosine palette along the orbit's closest distance
+// to the centre. 2: the same palette in flat bands, by the iteration that came closest.
+uniform int color_mode = 0;
+// palette_mid + palette_swing * cos(2 pi (palette_rate * x + palette_phase)), for each of
+// red, green and blue. Linear, not sRGB.
+uniform vec3 palette_mid = vec3(0.5);
+uniform vec3 palette_swing = vec3(0.5);
+uniform vec3 palette_rate = vec3(1.0);
+uniform vec3 palette_phase = vec3(0.0, 0.33, 0.67);
+// Light from the creases and the bottom of the shell; 0 for none.
+uniform vec3 crease_color : source_color = vec3(1.0, 0.35, 0.08);
+uniform float crease_energy = 0.0;
+uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.9;
 uniform float ao_strength : hint_range(0.0, 1.0) = 1.0;
 // How much the occlusion also darkens direct light: a stand-in for shadows too fine for
@@ -69,11 +77,9 @@ varying vec3 v_ray;
 
 float carved_distance(vec3 p, float levels, out float ds, out vec4 trap) {
 	ds = solid_distance(p);
-	vec3 q = p / cell + cell_shift;
-	// A triangle wave: cells of [-1, 1], every other one mirrored.
-	q = abs(mod(q + 1.0, 4.0) - 2.0) - 1.0;
+	vec3 q = into_cell(to_cells(p, ds));
 	// An uneven cell stretches space, by its shortest side at most.
-	float df = fold_distance(q, levels, trap) * min(cell.x, min(cell.y, cell.z));
+	float df = fold_distance(q, levels, trap) * min(cell.x, min(cell.y, cell.z)) * mapping_bound;
 	if (carve_fractal) {
 		df = -df;
 	}
@@ -92,12 +98,21 @@ float levels_for(float footprint) {
 	return clamp(log(size / (footprint * detail_pixels)) / log(abs(fold_scale)), 0.0, iterations);
 }
 
+vec3 palette(float x) {
+	return max(palette_mid + palette_swing * cos(TAU * (palette_rate * x + palette_phase)), vec3(0.0));
+}
+
 vec3 heat(float x) {
 	return clamp(vec3(3.0 * x - 1.0, 2.0 - abs(4.0 * x - 2.0), 1.5 - 3.0 * x), vec3(0.0), vec3(1.0));
 }
 
 void vertex() {
 	v_pos = VERTEX;
+	now_rotation = fold_rotation;
+	if (spin_speed != 0.0) {
+		now_rotation = turn(spin_axis, TIME * spin_speed) * fold_rotation;
+	}
+	now_offset = fold_offset + breathe_amount * sin(TIME * breathe_speed);
 	mat4 inv_mv = inverse(MODELVIEW_MATRIX);
 	if (PROJECTION_MATRIX[2][3] == 0.0) {
 		v_ray = (inv_mv * vec4(0.0, 0.0, -1.0, 0.0)).xyz;
@@ -129,7 +144,7 @@ void fragment() {
 
 	float t = 0.0;
 	float ds = 0.0;
-	vec4 trap = vec4(1.0);
+	vec4 trap = vec4(1.0, 1.0, 0.0, 1.0);
 	int used = 0;
 	bool on_hull = false;
 	if (IN_SHADOW_PASS && shadow_mode == 2) {
@@ -150,7 +165,7 @@ void fragment() {
 			if (ds > max(eps, 5e-4)) {
 				discard;
 			}
-			t += d * relaxation;
+			t += min(d * relaxation, cell_exit(p, rd));
 			if (!IN_SHADOW_PASS) {
 				eps = max(pixel * (along + t) * hit_pixels, 1e-4);
 			}
@@ -189,19 +204,30 @@ void fragment() {
 			occ += w * max(h - carved(hit + n * h, levels), 0.0) / h;
 			w *= 0.75;
 		}
-		float ao = clamp(1.0 - ao_strength * occ / 2.73, 0.0, 1.0);
+		occ = clamp(occ / 2.73, 0.0, 1.0);
+		float ao = 1.0 - ao_strength * occ;
 
 		float deep = clamp(-ds / shell_depth, 0.0, 1.0);
 		// The traps mean nothing where no level is left: fade them to the plain colour.
 		float shown = trap_strength * clamp(levels, 0.0, 1.0);
-		vec3 col = mix(color_surface, color_trap_a, shown * smoothstep(0.0, 1.0, 1.0 - trap.w));
+		vec3 col = mix(color_surface, color_trap_a, shown * smoothstep(0.0, 1.0, 1.0 - min(trap.w, 1.0)));
 		col = mix(col, color_trap_b, shown * smoothstep(0.75, 1.0, 1.0 - trap.y));
+		if (color_mode != 0) {
+			float along_palette = color_mode == 1 ? sqrt(min(trap.w, 4.0)) : trap.z / 6.0;
+			col = mix(color_surface, palette(along_palette), shown);
+		}
 		// The core is flat: the traps keep some pattern on it.
 		col = mix(col, color_deep, 0.7 * smoothstep(0.1, 1.0, deep));
 
 		ALBEDO = col;
 		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
+		METALLIC = metallic;
 		ROUGHNESS = roughness;
+		if (crease_energy > 0.0) {
+			// Faded with the levels, or a far solid would glow where its detail is gone.
+			float glow = smoothstep(0.25, 0.9, occ) * smoothstep(0.05, 0.6, deep) + 0.2 * smoothstep(0.7, 1.0, deep);
+			EMISSION = crease_color * crease_energy * glow * clamp(levels, 0.0, 1.0);
+		}
 		AO = ao;
 		AO_LIGHT_AFFECT = ao_direct;
 		LIGHT_VERTEX = surf_view;

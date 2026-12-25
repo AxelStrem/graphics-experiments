@@ -1,7 +1,7 @@
 extends SceneTree
 ## Copies baseline scenes and gives every primitive mesh a ray marched fractal material.
 ##
-##   godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only A,B] [--out <root>] [--preset <name>] [--plain-ground] [--force]
+##   godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only A,B] [--out <root>] [--theme <name>] [--preset <name>] [--plain-ground] [--force]
 ##
 ## Each scene (default Blockout, the one made of primitives) is copied with
 ## Tools/copy_scene.gd into <root>/<Name>/ (default res://Scenes/Experiments/RayMarch). In
@@ -9,7 +9,8 @@ extends SceneTree
 ## ShaderMaterial as its material_override, saved in the scene. The meshes stay, so the
 ## walker's colliders do too; meshes of other kinds are left alone and listed.
 ##
-## preset_for() picks each solid's preset by its shape and size; --preset puts one on all.
+## A theme (THEMES) gives each solid its preset, by its shape and size. Any but the default,
+## stone, goes to <root><Theme>/<Name>/. --preset puts one preset on all but the ground.
 ## --plain-ground leaves flat slabs wider than 100 m as they are.
 
 const CopyScene := preload("res://Tools/copy_scene.gd")
@@ -17,6 +18,30 @@ const BASELINE := "res://Scenes/Baseline"
 const DEFAULT_OUT := "res://Scenes/Experiments/RayMarch"
 const PRESETS := "res://Experiments/RayMarch/presets"
 const GROUND_SIZE := 100.0
+## Each theme's preset for every kind_of() mesh. The buildings take turns, by their height.
+const THEMES := {
+	"stone": {
+		"ground": "paving", "building": ["menger", "kaleido", "mandelbox"], "slab": "menger",
+		"column": "kaleido_twist", "trunk": "kaleido_rock", "cone": "mandelbox_coral",
+		"sphere": "mandelbox", "torus": "mandelbox", "capsule": "mandelbox_coral", "prism": "menger",
+	},
+	"kaleidoscope": {
+		"ground": "paving", "building": ["rosette", "pinwheel", "reef"], "slab": "pinwheel",
+		"column": "pinwheel", "trunk": "kaleido_rock", "cone": "rosette",
+		"sphere": "pinwheel", "torus": "rosette", "capsule": "reef", "prism": "rosette",
+	},
+	"glow": {
+		"ground": "lava_paving", "building": ["ember", "circuit", "ember"], "slab": "ember",
+		"column": "ember", "trunk": "ember", "cone": "circuit",
+		"sphere": "ember", "torus": "circuit", "capsule": "circuit", "prism": "ember",
+	},
+	# In motion, all but the chrome.
+	"clockwork": {
+		"ground": "paving", "building": ["clockwork", "breathing", "chrome"], "slab": "clockwork",
+		"column": "clockwork", "trunk": "clockwork", "cone": "breathing",
+		"sphere": "chrome", "torus": "clockwork", "capsule": "clockwork", "prism": "breathing",
+	},
+}
 
 
 func _init() -> void:
@@ -24,6 +49,7 @@ func _init() -> void:
 	var only: PackedStringArray = ["Blockout"]
 	var out := DEFAULT_OUT
 	var preset := ""
+	var theme := "stone"
 	var plain_ground := false
 	var force := false
 	var i := 0
@@ -33,6 +59,8 @@ func _init() -> void:
 				only = args[i + 1].split(",", false); i += 1
 			"--out":
 				out = args[i + 1].trim_suffix("/"); i += 1
+			"--theme":
+				theme = args[i + 1]; i += 1
 			"--preset":
 				preset = args[i + 1]; i += 1
 			"--plain-ground":
@@ -40,13 +68,19 @@ func _init() -> void:
 			"--force":
 				force = true
 			_:
-				printerr("usage: godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only A,B] [--out <root>] [--preset <name>] [--plain-ground] [--force]")
+				printerr("usage: godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only A,B] [--out <root>] [--theme <name>] [--preset <name>] [--plain-ground] [--force]")
 				quit(2)
 				return
 		i += 1
+	if not THEMES.has(theme):
+		printerr("apply_raymarch: no theme %s, only %s" % [theme, ", ".join(THEMES.keys())])
+		quit(2)
+		return
+	if theme != "stone":
+		out += theme.to_pascal_case()
 	var errors := 0
 	for scene_name in only:
-		if _apply(scene_name, out, preset, plain_ground, force) != OK:
+		if _apply(scene_name, out, preset, theme, plain_ground, force) != OK:
 			errors += 1
 	quit(1 if errors > 0 else 0)
 
@@ -55,37 +89,41 @@ static func is_ground(mesh: Mesh) -> bool:
 	return mesh is BoxMesh and minf(mesh.size.x, mesh.size.z) > GROUND_SIZE
 
 
-## The preset for a mesh, by name.
-static func preset_for(mesh: Mesh) -> String:
+## What a theme's table calls a mesh.
+static func kind_of(mesh: Mesh) -> String:
 	if is_ground(mesh):
-		return "paving"
+		return "ground"
 	if mesh is BoxMesh:
-		var s: Vector3 = mesh.size
-		if s.y < 3.0:
-			return "menger"
-		# Three looks for the buildings, by their height.
-		return ["menger", "kaleido", "mandelbox"][int(s.y) % 3]
+		return "slab" if mesh.size.y < 3.0 else "building"
 	if mesh is CylinderMesh:
 		if mesh.top_radius < mesh.bottom_radius:
-			return "mandelbox_coral"
-		return "kaleido_twist" if mesh.height > 3.0 else "kaleido_rock"
-	if mesh is SphereMesh or mesh is TorusMesh:
-		return "mandelbox"
+			return "cone"
+		return "column" if mesh.height > 3.0 else "trunk"
+	if mesh is SphereMesh:
+		return "sphere"
+	if mesh is TorusMesh:
+		return "torus"
 	if mesh is CapsuleMesh:
-		return "mandelbox_coral"
-	return "menger"
+		return "capsule"
+	return "prism"
+
+
+## The preset for a mesh, by name.
+static func preset_for(mesh: Mesh, theme := "stone") -> String:
+	var names = THEMES[theme][kind_of(mesh)]
+	return names[int(mesh.size.y) % names.size()] if names is Array else names
 
 
 ## Puts materials on every primitive under `root`; returns the names of the meshes left
 ## as they are. The bench uses it too.
-static func apply_to(root: Node, preset := "", plain_ground := false) -> PackedStringArray:
+static func apply_to(root: Node, preset := "", plain_ground := false, theme := "stone") -> PackedStringArray:
 	var left: PackedStringArray = []
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if plain_ground and is_ground(mi.mesh):
 			left.append(mi.name)
 			continue
-		var name_of := preset if preset != "" and not is_ground(mi.mesh) else preset_for(mi.mesh)
+		var name_of := preset if preset != "" and not is_ground(mi.mesh) else preset_for(mi.mesh, theme)
 		var albedo := Color(0.7, 0.7, 0.7)
 		var old := mi.get_active_material(0) as BaseMaterial3D
 		if old != null:
@@ -98,7 +136,7 @@ static func apply_to(root: Node, preset := "", plain_ground := false) -> PackedS
 	return left
 
 
-func _apply(scene_name: String, out_root: String, preset: String, plain_ground: bool, force: bool) -> Error:
+func _apply(scene_name: String, out_root: String, preset: String, theme: String, plain_ground: bool, force: bool) -> Error:
 	var src := BASELINE.path_join(scene_name)
 	var dst := out_root.path_join(scene_name)
 	if force and DirAccess.dir_exists_absolute(dst):
@@ -112,7 +150,7 @@ func _apply(scene_name: String, out_root: String, preset: String, plain_ground: 
 		printerr("apply_raymarch: cannot load %s" % scene_path)
 		return ERR_CANT_OPEN
 	var root := packed.instantiate()
-	var left := apply_to(root, preset, plain_ground)
+	var left := apply_to(root, preset, plain_ground, theme)
 	var out := PackedScene.new()
 	err = out.pack(root)
 	root.free()

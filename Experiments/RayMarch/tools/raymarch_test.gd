@@ -1,16 +1,25 @@
 extends SceneTree
 ## Looks at and times the ray marched solids in Blockout. Run windowed:
 ##
-##   godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- <mode> [--out <dir>] [--preset <name>] [--seconds <n>] [--floor <ms>]
+##   godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- <mode> [--out <dir>] [--preset <name>] [--theme <name>] [--seconds <n>] [--floor <ms>]
 ##
 ## Modes (default --out res://Screenshots/raymarch):
 ##   sheet     every preset on a box, a sphere, a column, a cone, a torus, a capsule and a
 ##             prism, a row each: sheet.png
+##   sweep     one coefficient at a time, on a box, a sphere and a column:
+##             sweep_<family's preset>.png
+##   kinds     the kinds of mirrors side by side: kinds.png
+##   colors    the ways to colour: colors.png
+##   overstep  how many pixels change when the steps are a quarter as long, for every mapping
+##             and preset; pictures of the worst
 ##   closeup   the camera nearly touching a building, per family, and the step counts:
 ##             closeup_<preset>.png, closeup_<preset>_steps.png
-##   steps     the step count of each Shot_* camera as a heat map: steps_<shot>.png
+##   steps     the step count of each Shot_* camera as a heat map: steps_<shot>.png, in
+##             --theme (one of apply_raymarch.gd's) if given
 ##   shadows   Shot_A in each shadow mode, and with the solids in the depth prepass (which
 ##             gives them SSAO): shadows_<mode>.png, prepass.png
+##   motion    a second of Shot_A in --theme with the camera still, native and with FSR 2:
+##             <out>/motion/<setting>/, for motion.py. Needs --fixed-fps 60 as dolly does
 ##   dolly     frames of each of MOVES (a slow and a fast sideways move, and a solid moving
 ##             past a still camera), for each setting of DOLLY and supersampled 4x4 as the
 ##             references (with all the detail, and with native's): <out>/dolly/<move>_<setting>/. tools/shimmer.py turns them into
@@ -26,6 +35,7 @@ extends SceneTree
 ##             else runs; while the GPU is busy, the bench waits. It goes on until every
 ##             case has 3 such bursts, or for --seconds (default 100), and writes their
 ##             median and how many there were.
+##   looks_bench  the same for every named look and theme: looks_bench.json
 ##   upscale_bench  the same for the scene as saved: native, TAA, FSR 1 and FSR 2 at
 ##             1920x1080, and native and FSR 2 at 3840x2160: upscale_bench.json.
 
@@ -64,6 +74,55 @@ const MOVES := {
 	"A_mover": {"shot": "Shot_A_Plaza", "step": 0.04, "solid": "Blocks/Sphere", "along": Vector3.BACK, "turn": 2.0},
 }
 const DOLLY_FRAMES := 12
+const LOOKS: PackedStringArray = ["rosette", "pinwheel", "reef", "clockwork", "breathing", "chrome", "ember", "circuit"]
+const ALBEDO := Color(0.72, 0.6, 0.45)
+# For `sweep`: a base preset of each family, and the values each coefficient takes in turn.
+const SWEEP := {
+	"menger": {
+		"fold_scale": [2.0, 2.5, 3.0, 4.0],
+		"fold_offset": [Vector3(1, 1, 0.5), Vector3(1, 0.6, 1), Vector3(0.7, 0.7, 1), Vector3(1.2, 1.2, 1)],
+		"fold_rotation": [Vector3(0, 0, 15), Vector3(15, 0, 0), Vector3(20, 20, 0), Vector3(45, 0, 45)],
+		"cell": [0.4, 0.8, 1.25, 2.5],
+		"shell_depth": [0.1, 0.3, 0.7, 1.2],
+		"mapping": [1, 2, 3, 4],
+	},
+	"kaleido": {
+		"fold_scale": [1.5, 1.8, 2.1, 2.8],
+		"fold_offset": [Vector3(1, 1, 0.3), Vector3(1, 0.5, 1), Vector3(1, 0.5, 0.2), Vector3(0.8, 0.8, 0.8)],
+		"fold_rotation": [Vector3(0, 0, 15), Vector3(15, 0, 0), Vector3(0, 30, 0), Vector3(30, 30, 30)],
+		"cell": [0.4, 0.8, 1.5, 2.5],
+		"shell_depth": [0.1, 0.3, 0.6, 1.2],
+		"mapping": [1, 2, 3, 4],
+	},
+	"mandelbox": {
+		"fold_scale": [-2.0, -1.5, 2.2, 3.0],
+		"fold_offset": [Vector3(1.5, 0, 0), Vector3(2, 0, 0), Vector3(4, 0, 0), Vector3(6, 0, 0)],
+		"fold_rotation": [Vector3(0, 0, 15), Vector3(15, 0, 0), Vector3(20, 20, 0), Vector3(45, 0, 45)],
+		"min_radius": [0.2, 0.35, 0.7, 0.9],
+		"cell": [0.4, 0.8, 1.4, 2.5],
+		"shell_depth": [0.1, 0.3, 0.6, 1.2],
+		"mapping": [1, 2, 3, 4],
+	},
+}
+# For `kinds` and `colors`: [label, base preset, what is changed].
+const KINDS := [
+	["A  mirrored grid", "menger", {"fold_rotation": Vector3(0, 0, 15)}],
+	["B  repeated grid, no mirrors between cells", "menger", {"fold_rotation": Vector3(0, 0, 15), "mapping": 1}],
+	["C  wedges round the axis", "menger", {"fold_rotation": Vector3(0, 0, 15), "mapping": 2}],
+	["D  a polyhedron's mirrors", "menger", {"fold_rotation": Vector3(0, 0, 15), "mapping": 3}],
+	["E  mirrored at the surface", "menger", {"fold_rotation": Vector3(0, 0, 15), "mapping": 4}],
+	["F  diagonal mirrors in each level", "kaleido_twist", {}],
+	["G  mirrored in a sphere", "mandelbox", {}],
+	["H  a real mirror, of the sky", "menger", {"metallic": 1.0, "roughness": 0.08, "trap_strength": 0.3}],
+]
+const COLORS := [
+	["traps, from the mesh's colour", "mandelbox", {}],
+	["palette", "mandelbox", {"color_mode": 1}],
+	["palette, faster", "mandelbox", {"color_mode": 1, "palette_rate": Vector3(3, 3, 3)}],
+	["bands by iteration", "mandelbox", {"color_mode": 2}],
+	["glowing creases", "mandelbox", {"crease_energy": 3.0}],
+	["bands, glowing creases", "mandelbox", {"color_mode": 2, "crease_energy": 3.0, "crease_color": Color(0.1, 0.6, 1.0)}],
+]
 # Frames drawn before those: standing still, then moving.
 const DOLLY_STILL := 60
 const DOLLY_LEAD := 20
@@ -76,6 +135,7 @@ const QUIET_BURSTS := 3
 var _mode := "sheet"
 var _out := "res://Screenshots/raymarch"
 var _presets: PackedStringArray = []
+var _theme := "stone"
 var _seconds := 100.0
 var _floor := 1.0
 var _size := Vector2i(960, 540)
@@ -92,6 +152,8 @@ func _initialize() -> void:
 				_out = args[i + 1].trim_suffix("/"); i += 1
 			"--preset":
 				_presets = args[i + 1].split(",", false); i += 1
+			"--theme":
+				_theme = args[i + 1]; i += 1
 			"--seconds":
 				_seconds = float(args[i + 1]); i += 1
 			"--floor":
@@ -115,16 +177,28 @@ func _run() -> void:
 	match _mode:
 		"sheet":
 			await _sheet()
+		"sweep":
+			await _sweep()
+		"kinds":
+			await _kinds()
+		"colors":
+			await _colors()
+		"overstep":
+			await _overstep()
 		"closeup":
 			await _closeup()
 		"steps":
 			await _steps()
 		"shadows":
 			await _shadows()
+		"motion":
+			await _motion()
 		"dolly":
 			await _dolly()
 		"bench":
 			await _bench()
+		"looks_bench":
+			await _looks_bench()
 		"upscale_bench":
 			await _upscale_bench()
 		_:
@@ -165,10 +239,10 @@ func _set_all(under: Node, param: String, value: Variant) -> void:
 
 
 ## Blockout with fractal solids, and a camera nearly touching one of its buildings.
-func _blockout(vp: SubViewport, preset := "") -> Node:
+func _blockout(vp: SubViewport, preset := "", theme := "stone") -> Node:
 	var scene := (load(SCENE) as PackedScene).instantiate()
 	if preset != "none":
-		Apply.apply_to(scene, preset)
+		Apply.apply_to(scene, preset, false, theme)
 	vp.add_child(scene)
 	var cam := Camera3D.new()
 	cam.name = "Shot_Closeup"
@@ -186,15 +260,27 @@ func _sheet() -> void:
 	if names.is_empty():
 		for f in DirAccess.get_files_at(Apply.PRESETS):
 			names.append(f.get_basename())
-	var meshes: Array[Mesh] = []
-	var box := BoxMesh.new(); box.size = Vector3(4, 5, 4); meshes.append(box)
-	var sphere := SphereMesh.new(); sphere.radius = 2.2; sphere.height = 4.4; meshes.append(sphere)
-	var column := CylinderMesh.new(); column.top_radius = 1.0; column.bottom_radius = 1.0; column.height = 5.0; meshes.append(column)
-	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 2.0; cone.height = 5.0; meshes.append(cone)
-	var torus := TorusMesh.new(); torus.inner_radius = 1.0; torus.outer_radius = 2.4; meshes.append(torus)
-	var capsule := CapsuleMesh.new(); capsule.radius = 1.1; capsule.height = 5.0; meshes.append(capsule)
-	var prism := PrismMesh.new(); prism.size = Vector3(4, 4, 4); prism.left_to_right = 0.8; meshes.append(prism)
-	var size := Vector2i(1920, 480)
+	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 2.0; cone.height = 5.0
+	var torus := TorusMesh.new(); torus.inner_radius = 1.0; torus.outer_radius = 2.4
+	var capsule := CapsuleMesh.new(); capsule.radius = 1.1; capsule.height = 5.0
+	var prism := PrismMesh.new(); prism.size = Vector3(4, 4, 4); prism.left_to_right = 0.8
+	var panels := []
+	for n in names:
+		panels.append([n, load("%s/%s.tres" % [Apply.PRESETS, n])])
+	await _panels("sheet.png", panels, 1, Vector2i(1920, 480), Vector3(0, 8, 26).length(), _three_solids() + ([cone, torus, capsule, prism] as Array[Mesh]))
+	print("raymarch_test: rows: ", ", ".join(names))
+
+
+func _three_solids() -> Array[Mesh]:
+	var box := BoxMesh.new(); box.size = Vector3(4, 5, 4)
+	var sphere := SphereMesh.new(); sphere.radius = 2.2; sphere.height = 4.4
+	var column := CylinderMesh.new(); column.top_radius = 1.0; column.bottom_radius = 1.0; column.height = 5.0
+	return [box, sphere, column]
+
+
+## A row of solids on empty ground in Blockout's light: [viewport, the solids' parent, the
+## picture's label].
+func _stage(size: Vector2i, distance: float) -> Array:
 	var vp := _viewport(size)
 	var scene := (load(SCENE) as PackedScene).instantiate()
 	vp.add_child(scene)
@@ -203,29 +289,115 @@ func _sheet() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 26.0
 	scene.add_child(cam)
-	cam.position = Vector3(0, 8, 26)
+	cam.position = Vector3(0, 8, 26).normalized() * distance
 	cam.look_at(Vector3(0, 2.2, 0))
 	cam.make_current()
 	var holder := Node3D.new()
 	scene.add_child(holder)
-	var sheet := Image.create_empty(size.x, size.y * names.size(), false, Image.FORMAT_RGB8)
-	for row in names.size():
-		for c in holder.get_children():
-			c.free()
-		for k in meshes.size():
-			var mi := MeshInstance3D.new()
-			mi.mesh = meshes[k]
-			mi.position = Vector3((k - 3) * 5.6, 2.5, 0)
-			mi.rotation_degrees = Vector3(70 if k == 4 else 0, 30, 0)
-			mi.material_override = RayMarchSolid.material_for(meshes[k], Color(0.72, 0.6, 0.45), load("%s/%s.tres" % [Apply.PRESETS, names[row]]))
-			holder.add_child(mi)
-		for f in 12:
+	var label := Label.new()
+	label.position = Vector2(8, 4)
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color.BLACK)
+	vp.add_child(label)
+	return [vp, holder, label]
+
+
+func _put_solids(holder: Node3D, meshes: Array[Mesh], preset: RayMarchPreset) -> void:
+	for c in holder.get_children():
+		c.free()
+	for k in meshes.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = meshes[k]
+		mi.position = Vector3((k - (meshes.size() - 1) * 0.5) * 5.6, 2.5, 0)
+		mi.rotation_degrees = Vector3(70 if meshes[k] is TorusMesh else 0, 30, 0)
+		mi.material_override = RayMarchSolid.material_for(meshes[k], ALBEDO, preset)
+		holder.add_child(mi)
+
+
+## One picture of many: `panels` are [label, preset], each drawn on every one of `meshes`.
+func _panels(file: String, panels: Array, columns: int, size: Vector2i, distance: float, meshes: Array[Mesh]) -> void:
+	var stage := _stage(size, distance)
+	var sheet := Image.create_empty(size.x * columns, size.y * ceili(panels.size() / float(columns)), false, Image.FORMAT_RGB8)
+	for i in panels.size():
+		stage[2].text = panels[i][0]
+		_put_solids(stage[1], meshes, panels[i][1])
+		for f in 6:
 			await RenderingServer.frame_post_draw
-		var img := vp.get_texture().get_image()
+		var img: Image = stage[0].get_texture().get_image()
 		img.convert(Image.FORMAT_RGB8)
-		sheet.blit_rect(img, Rect2i(Vector2i.ZERO, size), Vector2i(0, row * size.y))
-	sheet.save_png(ProjectSettings.globalize_path(_out).path_join("sheet.png"))
-	print("raymarch_test: sheet.png, rows: ", ", ".join(names))
+		sheet.blit_rect(img, Rect2i(Vector2i.ZERO, size), Vector2i(i % columns, i / columns) * size)
+	stage[0].free()
+	sheet.save_png(ProjectSettings.globalize_path(_out).path_join(file))
+	print("raymarch_test: ", file)
+
+
+## A preset, changed.
+func _with(preset: String, changes: Dictionary) -> RayMarchPreset:
+	var p := (load("%s/%s.tres" % [Apply.PRESETS, preset]) as RayMarchPreset).duplicate() as RayMarchPreset
+	for key: String in changes:
+		p.set(key, changes[key])
+	return p
+
+
+func _sweep() -> void:
+	for base: String in SWEEP:
+		var panels := []
+		for key: String in SWEEP[base]:
+			for value in SWEEP[base][key]:
+				var shown = RayMarchPreset.Mapping.keys()[value].to_lower() if key == "mapping" else value
+				panels.append(["%s: %s %s" % [base, key, shown], _with(base, {key: value})])
+		await _panels("sweep_%s.png" % base, panels, 4, Vector2i(560, 300), 23.0, _three_solids())
+
+
+func _kinds() -> void:
+	var panels := []
+	for k: Array in KINDS:
+		panels.append([k[0], _with(k[1], k[2])])
+	await _panels("kinds.png", panels, 2, Vector2i(960, 480), 21.0, _three_solids())
+
+
+func _colors() -> void:
+	var panels := []
+	for k: Array in COLORS:
+		panels.append([k[0], _with(k[1], k[2])])
+	await _panels("colors.png", panels, 2, Vector2i(960, 480), 21.0, _three_solids())
+
+
+## Where a march of the preset's own steps differs from one of steps so short that they
+## cannot pass over anything: holes and noise from too long a step.
+func _overstep() -> void:
+	var tests := []
+	for m: String in RayMarchPreset.Mapping:
+		for base in ["menger", "kaleido", "mandelbox_coral"]:
+			tests.append(["%s_%s" % [m.to_lower(), base], _with(base, {"mapping": RayMarchPreset.Mapping[m]})])
+	for f in DirAccess.get_files_at(Apply.PRESETS):
+		if not f.begins_with("paving"):
+			tests.append([f.get_basename(), _with(f.get_basename(), {"spin_speed": 0.0, "breathe_rate": 0.0})])
+	var stage := _stage(Vector2i(960, 480), 21.0)
+	for t in tests:
+		var got: Array[Image] = []
+		for short in [false, true]:
+			var p := t[1] as RayMarchPreset
+			if short:
+				p.relaxation *= 0.25
+				p.max_steps = 1000
+			_put_solids(stage[1], _three_solids(), p)
+			# Not to compare the shadows' own cap on steps.
+			_set_all(stage[1], "shadow_steps", 1000)
+			for f in 6:
+				await RenderingServer.frame_post_draw
+			got.append(stage[0].get_texture().get_image())
+		var off := PackedInt32Array([0, 0, 0])
+		for y in got[0].get_height():
+			for x in got[0].get_width():
+				var a := got[0].get_pixel(x, y)
+				var b := got[1].get_pixel(x, y)
+				if maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) > 0.12:
+					off[x * 3 / got[0].get_width()] += 1
+		print("raymarch_test: overstep %-28s pixels off, box %5d sphere %5d column %5d" % [t[0], off[0], off[1], off[2]])
+		if off[0] + off[1] + off[2] > 1500:
+			got[0].save_png(ProjectSettings.globalize_path(_out).path_join("overstep_%s.png" % t[0]))
+			got[1].save_png(ProjectSettings.globalize_path(_out).path_join("overstep_%s_short.png" % t[0]))
 
 
 func _closeup() -> void:
@@ -241,7 +413,7 @@ func _closeup() -> void:
 
 func _steps() -> void:
 	var vp := _viewport(FULL)
-	var scene := _blockout(vp)
+	var scene := _blockout(vp, "", _theme)
 	_set_all(scene, "debug_view", 1)
 	for cam in scene.find_children("Shot_*", "Camera3D", false, false):
 		(cam as Camera3D).make_current()
@@ -270,6 +442,21 @@ func _shadows() -> void:
 	_set_all(scene, "shadow_mode", 1)
 	_put_in_prepass(scene)
 	await _shot(vp, "prepass.png")
+
+
+func _motion() -> void:
+	for view in ["off", "fsr2"]:
+		var dir := ProjectSettings.globalize_path(_out).path_join("motion/%s" % ("native" if view == "off" else view))
+		DirAccess.make_dir_recursive_absolute(dir)
+		var vp := _viewport(_size, view)
+		var scene := _blockout(vp, "", _theme)
+		(scene.get_node("Shot_A_Plaza") as Camera3D).make_current()
+		for f in range(-DOLLY_STILL, 60):
+			await RenderingServer.frame_post_draw
+			if f >= 0:
+				vp.get_texture().get_image().save_png(dir.path_join("%03d.png" % f))
+		vp.free()
+	print("raymarch_test: motion")
 
 
 func _dolly() -> void:
@@ -364,6 +551,22 @@ func _bench() -> void:
 			_put_in_prepass(scene)
 		views.append([c[0], vp, scene])
 	await _time_views(views, shots, "raymarch_bench.json")
+
+
+func _looks_bench() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var cases := [["baseline", "none", "stone"]]
+	for p in LOOKS:
+		cases.append([p, p, "stone"])
+	for t: String in Apply.THEMES:
+		cases.append(["theme_" + t, "", t])
+	var views := []
+	for c in cases:
+		var vp := _viewport(FULL)
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		views.append([c[0], vp, _blockout(vp, c[1], c[2])])
+	await _time_views(views, ["Shot_A_Plaza", "Shot_B_Street", "Shot_C_Aerial", "Shot_Closeup"], "looks_bench.json")
 
 
 ## [name, size, ViewScaling kind, scale]

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+family = 0
+iterations = 3
+cell = 0.5
+shell_depth = 0.06
+base_color = Color(0.13, 0.12, 0.12, 0.9)
+crease_color = Color(1, 0.35, 0.08, 1)
+crease_energy = 2.0

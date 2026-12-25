@@ -2833,25 +2833,30 @@ Blockout is drawn this way, the ground included. `Screenshots/raymarch/overview.
 shows its four shots.
 
 ```
-godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only Blockout] [--preset <name>] [--plain-ground] [--force]
+godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- [--only Blockout] [--theme <name>] [--preset <name>] [--plain-ground] [--force]
 godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/RayMarch --out res://Screenshots/raymarch
-godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|closeup|steps|shadows|dolly|bench|upscale_bench --out <dir>
+godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|kinds|colors|sweep|overstep|closeup|steps|shadows|motion|dolly|bench|looks_bench|upscale_bench --out <dir>
 ```
 
 `apply_raymarch` copies the scene and gives every primitive mesh a `ShaderMaterial`; the
 meshes and their colliders stay. `RayMarchSolid.material_for(mesh, albedo, preset)` makes
-such a material in code.
+such a material in code. `--theme kaleidoscope`, `glow` or `clockwork` makes the scene in
+other looks, in a folder of its own (see Looks); the default, `stone`, is the one described
+here first.
 
 - **Solids** (`sdf_solids.gdshaderinc`): box, sphere, cylinder and cone, torus, capsule,
   prism, each with its exact distance. Other meshes are left as they are.
 - **Folds** (`sdf_folds.gdshaderinc`): three families. `MENGER` is the Menger sponge,
   `KALEIDO` mirrors in diagonal planes, `BOXSPHERE` is the Mandelbox.
+- **Mappings** (`sdf_mappings.gdshaderinc`): the mirrors the cells are seen through (see
+  Looks).
 - **Shaders:** `shaders/<solid>_<family>.gdshader`, one small wrapper for each pair, written
-  by `tools/gen_shaders.py`. The code is in `raymarch_body.gdshaderinc`.
+  by `tools/gen_shaders.py`. The code is in `raymarch_body.gdshaderinc`. These have the
+  mirrored grid only. The `_mapped` ones can take any mapping, and that choice at every step
+  costs 8-15% more.
 - **Presets** (`presets/*.tres`, `RayMarchPreset`): the family, its scale, offset and
   rotation, the cell size, how deep it carves, and how the colours come from the mesh's
-  albedo. `sheet.jpg` shows each preset on each solid, a row a preset in the order
-  kaleido, kaleido_rock, kaleido_twist, mandelbox, mandelbox_coral, menger, paving.
+  albedo. `sheet.jpg` shows each preset on each solid.
 
 What the design rests on:
 
@@ -2908,6 +2913,75 @@ is the median of the 2 or 3 bursts that passed; they differ by 0.3 ms in most ca
 1 ms at worst, so small differences in the table mean nothing. `raymarch_bench.json` has
 the spread of each. For the same reason there is no `bench.json` of the flythrough, which
 cannot tell a disturbed frame from a slow one.
+
+### Looks
+
+`Screenshots/raymarch/themes.jpg` shows Blockout in three more themes, a row each:
+kaleidoscope, glow and clockwork. They are in the menu under Ray marching.
+
+**Kinds of mirrors** (`kinds.jpg`, lettered; `mapping` in a preset). A to E are the same
+fractal, and only the mirrors around it change:
+
+| | What it mirrors | Where it works |
+|---|---|---|
+| A `GRID` | cells mirrored into each other | every solid |
+| B `REPEAT` | nothing: the cells are repeated, and break at their borders | every solid; differs from A only with a rotation in the folds |
+| C `WEDGES` | a kaleidoscope of `sectors` wedges round the y axis | columns and tori best |
+| D `POLYHEDRAL` | a kaleidoscope round the centre, by an icosahedron's (or cube's, tetrahedron's) planes | spheres best; a long column keeps little in its middle |
+| E `SURFACE` | the pattern mirrors at the solid's own surface and follows its curve | box, sphere, straight cylinder, capsule; the others get A |
+| F | diagonal planes inside each level: the `KALEIDO` family | |
+| G | a sphere inside each level: the `BOXSPHERE` family | |
+| H | the surface itself is a mirror (`metallic`), of the sky and not of other solids | flat faces show one flat piece of sky |
+
+C and D are folds made of reflections, not polar coordinates, so nothing is stretched and the
+distance stays true. E stretches a little on round solids, and takes up to 30% shorter steps
+for it.
+
+**Colours** (`colors.jpg`): from the mesh's colour by orbit traps; a cosine palette
+(`PALETTE`); the same in flat bands by iteration (`BANDS`); and light in the creases
+(`crease_energy`), which goes with any of them.
+
+**Coefficients:** `sweep_menger.jpg`, `sweep_kaleido.jpg` and `sweep_mandelbox.jpg` change one
+at a time. Worth knowing:
+
+- Too small a scale closes the holes and leaves a plain solid with a pattern painted on:
+  below about 2.5 for Menger and the Mandelbox, 2 for `KALEIDO` without a rotation. Too large
+  a one leaves loose crumbs.
+- A few degrees of rotation change the character most. In `KALEIDO`, some directions carve
+  nearly everything away.
+- Cells smaller than about 0.5 m look like plain texture from a few metres away.
+
+**The named looks** (`looks.jpg`), each on every solid of Blockout but the ground:
+
+| GPU ms, 1920x1080, RTX 3090, D3D12 | Mirrors, family | A Plaza | B Street | C Aerial | Close-up |
+|---|---|---|---|---|---|
+| Baseline, plain meshes |  | 1.1 | 1.0 | 1.0 | 1.0 |
+| rosette | D, Mandelbox | 6.5 | 4.8 | 2.8 | 8.5 |
+| pinwheel | E, Menger | 4.0 | 3.5 | 2.3 | 3.9 |
+| reef | E, Mandelbox | 5.2 | 4.4 | 2.9 | 6.6 |
+| clockwork, moving | C, Menger | 5.1 | 4.2 | 2.5 | 5.3 |
+| breathing, moving | E, kaleidoscopic | 4.4 | 3.7 | 2.4 | 4.8 |
+| chrome | E + H, Menger | 4.3 | 3.5 | 2.4 | 3.2 |
+| ember | A, Mandelbox | 5.1 | 4.2 | 2.6 | 6.4 |
+| circuit | A, kaleidoscopic | 4.2 | 3.3 | 2.5 | 3.6 |
+| **Theme stone** (as before) | A | 4.9 | 3.2 | 2.5 | 5.3 |
+| **Theme kaleidoscope** | D and E | 5.1 | 4.1 | 2.8 | 4.4 |
+| **Theme glow** | A | 4.3 | 3.4 | 2.3 | 4.0 |
+| **Theme clockwork** | C, E and H | 4.7 | 3.2 | 2.5 | 4.4 |
+
+- **They cost about what the first presets do.** The Mandelbox ones are the dearest, close up
+  above all.
+- The numbers come from `looks_bench`, timed as above. The bursts differ by about 1 ms, and
+  by 3.5 ms at worst (rosette close up), so only the larger differences mean anything.
+- **Motion:** `clockwork` turns its folds 4 degrees a second and `breathing` swells 4 times a
+  minute (`clockwork.mp4`). In a still view 0.2% of the pixels change by more than 30 levels
+  in a frame, with no jumps. An animated look needs `PALETTE`, not `BANDS`: with bands, a
+  whole wall changes colour within a second. FSR 2 left no trails that could be seen.
+- **Holes:** `overstep` compares each mapping and preset with steps a quarter as long. No
+  mapping loses parts of the surface. What differs is fine detail and thin colour bands,
+  most in `pinwheel`.
+- Glowing creases fade out with the levels, so far solids go dark. The light they give falls
+  on nothing around them.
 
 ### What it looks like in motion
 

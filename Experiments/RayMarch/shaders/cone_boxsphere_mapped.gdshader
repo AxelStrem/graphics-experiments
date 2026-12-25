@@ -1,0 +1,8 @@
+// Written by tools/gen_shaders.py; see raymarch_body.gdshaderinc.
+shader_type spatial;
+render_mode depth_prepass_disabled, depth_behind;
+
+#define SOLID_CONE
+#define FOLD_BOXSPHERE
+#define MAPPED
+#include "res://Experiments/RayMarch/raymarch_body.gdshaderinc"
