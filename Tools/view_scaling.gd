@@ -30,10 +30,15 @@ static func apply(viewport: Viewport, kind: String, scale := 1.0) -> void:
 ## FSR 1 has only the one frame, where finer detail would be noise. In memory only.
 static func tell_shaders(root: Node, kind: String, scale := 1.0) -> void:
 	for gi: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
-		var mat := gi.material_override as ShaderMaterial
-		if mat != null and mat.shader != null and mat.shader.get_shader_uniform_list().any(
-				func(u: Dictionary) -> bool: return u.name == "view_scale"):
-			mat.set_shader_parameter("view_scale", scale if kind == "fsr2" else 1.0)
+		var mats: Array[Material] = [gi.material_override]
+		if gi is MeshInstance3D:
+			for s in gi.get_surface_override_material_count():
+				mats.append(gi.get_surface_override_material(s))
+		for m in mats:
+			var mat := m as ShaderMaterial
+			if mat != null and mat.shader != null and mat.shader.get_shader_uniform_list().any(
+					func(u: Dictionary) -> bool: return u.name == "view_scale"):
+				mat.set_shader_parameter("view_scale", scale if kind == "fsr2" else 1.0)
 
 
 ## The viewport's own settings, to hand back to `restore`.

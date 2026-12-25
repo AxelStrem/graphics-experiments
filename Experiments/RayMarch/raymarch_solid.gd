@@ -1,8 +1,9 @@
 @tool
 class_name RayMarchSolid
 extends RefCounted
-## Makes the ray marching material of a primitive mesh: picks the shader of its solid and
-## of the preset's fold family, and fits the preset to the mesh's size.
+## Makes the ray marching material of a primitive mesh, or of any mesh with a baked
+## RayMarchField: picks the shader of its solid and of the preset's fold family, and fits
+## the preset to the mesh's size.
 
 const SHADERS := "res://Experiments/RayMarch/shaders"
 const FAMILIES: PackedStringArray = ["menger", "kaleido", "boxsphere"]
@@ -40,10 +41,46 @@ static func material_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> S
 	var s := describe(mesh)
 	if s.is_empty():
 		return null
-	var look := params_for(mesh, albedo, preset)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("%s/%s_%s%s.gdshader" % [SHADERS, s[0], FAMILIES[preset.family], "_mapped" if look.has("mapping") else ""])
+	var mat := _material(s[0], params_for(mesh, albedo, preset), preset)
 	mat.set_shader_parameter("solid", s[1])
+	return mat
+
+
+## The material of one surface of a mesh with a baked field. Its colours come from `source`,
+## the surface's own material. The preset's cell and shell_depth are best made smaller for a
+## small mesh; the shell is kept to a part of how deep the mesh is.
+static func material_for_field(field: RayMarchField, source: Material, preset: RayMarchPreset) -> ShaderMaterial:
+	var look := _params(null, "mesh", field.solid_box.size * 0.5, field.inside, Color.WHITE, preset)
+	for made_in_the_shader in ["color_surface", "color_trap_a", "color_trap_b", "color_deep"]:
+		look.erase(made_in_the_shader)
+	look.trap_a_hsv = preset.trap_a_hsv
+	look.trap_b_hsv = preset.trap_b_hsv
+	look.deep_hsv = preset.deep_hsv
+	look.tint = preset.tint
+	look.base_color = preset.base_color
+	if source is BaseMaterial3D:
+		if source.albedo_texture != null:
+			look.surface_texture = source.albedo_texture
+		look.surface_tint = source.albedo_color
+		if preset.metallic == 0.0:
+			look.metallic = source.metallic
+			look.roughness = source.roughness
+	look.field_distance = field.distance
+	look.field_color = field.color
+	look.field_from = field.box.position
+	look.field_size = field.box.size
+	look.field_texel = field.texel
+	look.field_middle = field.solid_box.get_center()
+	look.hull_margin = field.texel
+	var mat := _material("mesh", look, preset)
+	# Between its texels the field can change a little faster than a distance does.
+	mat.set_shader_parameter("relaxation", minf(preset.relaxation, 0.9))
+	return mat
+
+
+static func _material(kind: String, look: Dictionary, preset: RayMarchPreset) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("%s/%s_%s%s.gdshader" % [SHADERS, kind, FAMILIES[preset.family], "_mapped" if look.has("mapping") else ""])
 	for key: String in look:
 		mat.set_shader_parameter(key, look[key])
 	mat.set_shader_parameter("carve_fractal", preset.carve_fractal)
@@ -57,9 +94,14 @@ static func material_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> S
 static func params_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> Dictionary:
 	var s := describe(mesh)
 	var half: Vector3 = s[2]
-	var params := _fit(mesh, s[0], half, preset)
+	return _params(mesh, s[0], half, minf(half.x, minf(half.y, half.z)), albedo, preset)
+
+
+## `depth` is how far the solid's deepest point is from its surface.
+static func _params(mesh: Mesh, kind: String, half: Vector3, depth: float, albedo: Color, preset: RayMarchPreset) -> Dictionary:
+	var params := _fit(mesh, kind, half, preset)
 	albedo = albedo.lerp(Color(preset.base_color, albedo.a), preset.base_color.a)
-	params.shell_depth = minf(preset.shell_depth, minf(half.x, minf(half.y, half.z)) * MAX_SHELL)
+	params.shell_depth = minf(preset.shell_depth, depth * MAX_SHELL)
 	params.iterations = float(preset.iterations)
 	params.fold_scale = preset.fold_scale
 	params.fold_offset = preset.fold_offset
@@ -95,7 +137,7 @@ static func params_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> Dic
 static func _fit(mesh: Mesh, kind: String, half: Vector3, preset: RayMarchPreset) -> Dictionary:
 	var target := minf(preset.cell, minf(half.x, minf(half.y, half.z)))
 	var mapping := preset.mapping
-	if mapping == RayMarchPreset.Mapping.SURFACE and (kind in ["torus", "prism"]
+	if mapping == RayMarchPreset.Mapping.SURFACE and (kind in ["torus", "prism", "mesh"]
 			or kind == "cone" and not is_equal_approx(mesh.top_radius, mesh.bottom_radius)):
 		mapping = RayMarchPreset.Mapping.GRID
 	var reach := maxf(half.x, half.z)

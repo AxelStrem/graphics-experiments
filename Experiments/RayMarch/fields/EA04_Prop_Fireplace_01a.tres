@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RayMarchField" format=3]
+
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/EA04_Prop_Fireplace_01a_color.res" id="1_wii06"]
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/EA04_Prop_Fireplace_01a_distance.res" id="2_t8prn"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_field.gd" id="3_dw5hy"]
+
+[resource]
+script = ExtResource("3_dw5hy")
+distance = ExtResource("2_t8prn")
+color = ExtResource("1_wii06")
+box = AABB(-0.5018291, -0.24871325, -0.5824357, 0.9777099, 0.4813341, 1.0228349)
+texel = 0.01504169
+solid_box = AABB(-0.465211, -0.2138342, -0.55235237, 0.9044737, 0.41157597, 0.9626682)
+inside = 0.113403514

@@ -76,10 +76,25 @@ vec3 nearest_copy(vec3 p, vec3 count, vec3 spacing) {
 #else
 // A wrapper in shaders/ defines one SOLID_* before including this, so a shader holds one
 // solid only and nothing branches on its type at every step.
+#ifdef SOLID_MESH
+// A mesh of any shape, from its RayMarchField: the distance on a grid, read between texels,
+// so it is off by up to half a texel, most at edges and in thin parts.
+uniform sampler3D field_distance : filter_linear, repeat_disable;
+uniform vec3 field_from = vec3(-1.0);
+uniform vec3 field_size = vec3(2.0);
+uniform float field_texel = 0.02;
+// The middle of the mesh, which the mappings go round: its origin is often at its foot.
+uniform vec3 field_middle = vec3(0.0);
+#else
 uniform vec4 solid = vec4(1.0);
+#endif
 
 float solid_distance(vec3 p) {
-#ifdef SOLID_BOX
+#ifdef SOLID_MESH
+	vec3 q = clamp(p, field_from, field_from + field_size);
+	// Not texture(): the steps of a march have no derivatives to pick a mipmap by.
+	return textureLod(field_distance, (q - field_from) / field_size, 0.0).r + length(p - q);
+#elif defined(SOLID_BOX)
 	return sd_box(p, solid);
 #elif defined(SOLID_SPHERE)
 	return sd_sphere(p, solid);

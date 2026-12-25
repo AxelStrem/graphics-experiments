@@ -9,6 +9,10 @@ extends SceneTree
 ## ShaderMaterial as its material_override, saved in the scene. The meshes stay, so the
 ## walker's colliders do too; meshes of other kinds are left alone and listed.
 ##
+## The models of PROPS are carved too, by the fields that tools/bake_fields.gd baked of them,
+## with a material for each surface but decals:
+##   -- --only PropShowcase --out res://Scenes/Experiments/RayMarchMesh
+##
 ## A theme (THEMES) gives each solid its preset, by its shape and size. Any but the default,
 ## stone, goes to <root><Theme>/<Name>/. --preset puts one preset on all but the ground.
 ## --plain-ground leaves flat slabs wider than 100 m as they are.
@@ -41,6 +45,21 @@ const THEMES := {
 		"column": "clockwork", "trunk": "clockwork", "cone": "breathing",
 		"sphere": "chrome", "torus": "clockwork", "capsule": "clockwork", "prism": "breathing",
 	},
+}
+
+## The preset for each model with a baked field, its cell and how deep it carves, in metres.
+const PROPS := {
+	"EA04_Prop_Barrel_01a": ["menger", 0.2, 0.05],
+	"EA04_Animal_Bird_01a": ["kaleido", 0.1, 0.03],
+	"EA04_Prop_Skull_01a": ["mandelbox_coral", 0.15, 0.04],
+	"EA04_Prop_Fireplace_01a": ["mandelbox", 0.15, 0.06],
+	"EA04_Prop_cauldron_01a": ["ember", 0.12, 0.03],
+	"EA04_Env_Plants_Cactus_01c": ["kaleido_twist", 0.4, 0.15],
+	"EA04_Env_Rocks_Gray_01b": ["menger", 0.6, 0.35],
+	"EA04_Env_Tree_Trunk_01b": ["kaleido_twist", 0.25, 0.08],
+	"EA04_Env_Stone_Gray_01a": ["mandelbox", 0.3, 0.1],
+	"EA04_Wehicule_Raft_01a": ["menger", 0.25, 0.1],
+	"EA04_Bld_Tower_Main_01a": ["mandelbox", 1.4, 0.6],
 }
 
 
@@ -120,6 +139,8 @@ static func apply_to(root: Node, preset := "", plain_ground := false, theme := "
 	var left: PackedStringArray = []
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
+		if carve_model(mi, preset):
+			continue
 		if plain_ground and is_ground(mi.mesh):
 			left.append(mi.name)
 			continue
@@ -134,6 +155,26 @@ static func apply_to(root: Node, preset := "", plain_ground := false, theme := "
 		else:
 			mi.material_override = mat
 	return left
+
+
+## Carves a model with a baked field: a material for each of its surfaces. False if it has
+## none, or no place in PROPS.
+static func carve_model(mi: MeshInstance3D, preset := "", field: RayMarchField = null) -> bool:
+	if mi.mesh is PrimitiveMesh:
+		return false
+	var title := RayMarchField.name_of(mi.mesh)
+	if field == null:
+		field = RayMarchField.of(mi.mesh)
+	if field == null or not PROPS.has(title):
+		return false
+	var p := (load("%s/%s.tres" % [PRESETS, preset if preset != "" else PROPS[title][0]]) as RayMarchPreset).duplicate() as RayMarchPreset
+	p.cell = PROPS[title][1]
+	p.shell_depth = PROPS[title][2]
+	for s in mi.mesh.get_surface_count():
+		var source := mi.get_active_material(s)
+		if RayMarchField.is_solid(source):
+			mi.set_surface_override_material(s, RayMarchSolid.material_for_field(field, source, p))
+	return true
 
 
 func _apply(scene_name: String, out_root: String, preset: String, theme: String, plain_ground: bool, force: bool) -> Error:
@@ -151,6 +192,14 @@ func _apply(scene_name: String, out_root: String, preset: String, theme: String,
 		return ERR_CANT_OPEN
 	var root := packed.instantiate()
 	var left := apply_to(root, preset, plain_ground, theme)
+	# What changed inside an instanced scene is saved only if it is marked editable.
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if range(mi.get_surface_override_material_count()).any(
+				func(s: int) -> bool: return mi.get_surface_override_material(s) is ShaderMaterial):
+			var up := mi.owner
+			while up != null and up != root:
+				root.set_editable_instance(up, true)
+				up = up.owner
 	var out := PackedScene.new()
 	err = out.pack(root)
 	root.free()
@@ -159,8 +208,24 @@ func _apply(scene_name: String, out_root: String, preset: String, theme: String,
 	if err != OK:
 		printerr("apply_raymarch: cannot save %s (error %d)" % [scene_path, err])
 		return err
+	_drop_inner_references(scene_path)
 	print("apply_raymarch: %s -> %s; left as meshes: %s" % [src, dst, ", ".join(left) if left.size() else "none"])
 	return OK
+
+
+## pack() also writes the meshes and shapes of editable instances, as references into the
+## imported glTF files by ids that a new import may change. The instances bring them anyway.
+func _drop_inner_references(scene_path: String) -> void:
+	var inner := {}
+	var lines: PackedStringArray = []
+	var id_of := RegEx.create_from_string(" id=\"([^\"]+)\"\\]")
+	for line in FileAccess.get_file_as_string(scene_path).split("\n"):
+		if line.begins_with("[ext_resource") and line.contains(".glb::"):
+			inner["ExtResource(\"%s\")" % id_of.search(line).get_string(1)] = true
+		elif not inner.has(line.get_slice(" = ", 1)):
+			lines.append(line)
+	var f := FileAccess.open(scene_path, FileAccess.WRITE)
+	f.store_string("\n".join(lines))
 
 
 func _remove_tree(abs_dir: String) -> void:

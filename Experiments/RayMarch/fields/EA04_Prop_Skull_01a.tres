@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RayMarchField" format=3]
+
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/EA04_Prop_Skull_01a_color.res" id="1_vjceb"]
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/EA04_Prop_Skull_01a_distance.res" id="2_avfru"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_field.gd" id="3_yi5tr"]
+
+[resource]
+script = ExtResource("3_yi5tr")
+distance = ExtResource("2_avfru")
+color = ExtResource("1_vjceb")
+box = AABB(-0.72046924, -0.03573008, -0.6456814, 1.1781448, 0.5355204, 1.2138461)
+texel = 0.017850678
+solid_box = AABB(-0.68431646, -1.4901161e-08, -0.60998005, 1.1058393, 0.46406025, 1.1424434)
+inside = 0.112400025

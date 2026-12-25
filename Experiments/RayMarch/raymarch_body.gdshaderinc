@@ -13,6 +13,10 @@
 //     a prefab's mesh may lie a little outside its solids, by hull_margin at most;
 //   - below the shell the solid is whole, and rays get through at the silhouettes only.
 //
+// SOLID_MESH is a mesh of any shape, whose distance was baked into a texture. That is only
+// roughly the mesh, so where the two differ the mesh is right: its own face is drawn where
+// the carving left it, and wherever the field has nothing because the mesh is too thin.
+//
 // All of it is in the mesh's local space. A uniform scale on the node is fine; a
 // non-uniform one makes the pixel's footprint, and so the detail, wrong along some axes.
 
@@ -47,10 +51,76 @@ uniform float crease_energy = 0.0;
 uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.9;
 
+#ifdef SOLID_MESH
+// The mesh's own texture and colour, for its face, and the same baked through the solid, for
+// what is carved out of it: there the texture where the ray came in would slide over the
+// carving as the camera moves.
+uniform sampler2D surface_texture : source_color, filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 surface_tint : source_color = vec3(1.0);
+uniform sampler3D field_color : source_color, filter_linear, repeat_disable;
+// How the other colours come from it, as RayMarchPreset has them: a turn of the hue, and
+// factors for the saturation and the value. A colour of its own instead, by its alpha.
+uniform vec3 trap_a_hsv = vec3(0.05, 1.3, 0.85);
+uniform vec3 trap_b_hsv = vec3(-0.08, 1.4, 1.1);
+uniform vec3 deep_hsv = vec3(0.02, 1.8, 0.5);
+uniform float tint = 0.12;
+uniform vec4 base_color : source_color = vec4(0.0);
+
+vec3 shifted(vec3 hsv, vec3 by) {
+	hsv = vec3(hsv.x + by.x, clamp(vec2(hsv.y + tint, hsv.z) * by.yz, vec2(0.0), vec2(1.0)));
+	vec3 c = hsv.z * mix(vec3(1.0), clamp(abs(fract(hsv.x + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, vec3(0.0), vec3(1.0)), hsv.y);
+	return pow(c, vec3(2.2));
+}
+
+vec3 to_hsv(vec3 linear) {
+	vec3 c = pow(linear, vec3(1.0 / 2.2));
+	float most = max(c.r, max(c.g, c.b));
+	float range = most - min(c.r, min(c.g, c.b));
+	float hue = 0.0;
+	if (range > 1e-5) {
+		if (most == c.r) {
+			hue = (c.g - c.b) / range;
+		} else if (most == c.g) {
+			hue = 2.0 + (c.b - c.r) / range;
+		} else {
+			hue = 4.0 + (c.r - c.g) / range;
+		}
+	}
+	return vec3(fract(hue / 6.0), range / max(most, 1e-5), most);
+}
+
+// The look's colours at a place where the mesh has the colour `own`.
+void color_by(inout Look look, vec3 own) {
+	look.color_surface = mix(own, base_color.rgb, base_color.a);
+	vec3 hsv = to_hsv(look.color_surface);
+	look.color_trap_a = shifted(hsv, trap_a_hsv);
+	look.color_trap_b = shifted(hsv, trap_b_hsv);
+	look.color_deep = shifted(hsv, deep_hsv);
+}
+#endif
+
+#ifdef SOLID_MESH
+// Whether the mesh is too thin for the field here: there is no inside behind its face. `n`
+// is the face's normal. A ray that only cuts off an edge of a thick part finds none on its
+// way either, but there straight in is different.
+bool too_thin(vec3 p, vec3 n) {
+	for (int i = 1; i <= 4; i++) {
+		if (solid_distance(p - n * field_texel * 0.5 * float(i)) < 0.0) {
+			return false;
+		}
+	}
+	return true;
+}
+#endif
+
 // What the march below asks of the solid; a prefab's shader has its own of each.
 #define LEVELS float
 // How far outside the solid the mesh, and so a ray's start, can be.
+#ifdef SOLID_MESH
+uniform float hull_margin = 0.02;
+#else
 const float hull_margin = 5e-4;
+#endif
 
 float least_cell() {
 	return min(cell.x, min(cell.y, cell.z));
@@ -95,6 +165,45 @@ Look look_at(vec3 p, LEVELS levels, inout float ds, inout vec4 trap) {
 }
 #endif
 
+#ifdef VERTEX_FOLD
+// The cheap comparison, for a finely cut SOLID_MESH: no march through each pixel. Each
+// vertex goes straight in to where the carving leaves something, and the triangles between
+// them stretch.
+varying vec3 v_pos;
+varying float v_deep;
+
+void vertex() {
+	now_rotation = fold_rotation;
+	now_offset = fold_offset;
+	// The field's slope and not NORMAL, which differs between the triangles that meet at an
+	// edge, and would tear them apart.
+	vec2 k = vec2(1.0, -1.0);
+	vec3 n = k.xyy * solid_distance(VERTEX + k.xyy * field_texel) + k.yyx * solid_distance(VERTEX + k.yyx * field_texel)
+			+ k.yxy * solid_distance(VERTEX + k.yxy * field_texel) + k.xxx * solid_distance(VERTEX + k.xxx * field_texel);
+	n = dot(n, n) > 0.0 ? normalize(n) : NORMAL;
+	v_deep = 0.0;
+	for (int i = 0; i < 24; i++) {
+		float d = carved(VERTEX - n * v_deep, iterations);
+		if (d < 1e-3 * shell_depth || v_deep >= shell_depth) {
+			break;
+		}
+		v_deep = min(v_deep + d * 0.9, shell_depth);
+	}
+	VERTEX -= n * v_deep;
+	v_pos = VERTEX;
+}
+
+void fragment() {
+	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	NORMAL = dot(n, VIEW) < 0.0 ? -n : n;
+	Look look = Look(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0, vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0),
+			vec3(0.0), 0.0, metallic, roughness, shell_depth, 0.0, 0.0);
+	color_by(look, texture(surface_texture, UV).rgb * surface_tint);
+	ALBEDO = mix(look.color_surface, look.color_deep, 0.7 * smoothstep(0.1, 1.0, v_deep / shell_depth));
+	METALLIC = metallic;
+	ROUGHNESS = roughness;
+}
+#else
 uniform int max_steps = 96;
 // The part of the distance to step: 1 where it is a true bound, less for an estimate.
 uniform float relaxation : hint_range(0.1, 1.0) = 1.0;
@@ -182,6 +291,9 @@ void fragment() {
 	vec4 trap = vec4(1.0, 1.0, 0.0, 1.0);
 	int used = 0;
 	bool on_hull = false;
+#ifdef SOLID_MESH
+	bool plain = false;
+#endif
 	if (IN_SHADOW_PASS && shadow_mode == 2) {
 		t = whole_shell();
 	} else {
@@ -192,7 +304,11 @@ void fragment() {
 			if (d < eps) {
 				// The mesh's facets lie a little inside the true solid, so a ray can start
 				// inside the carved surface: that is the solid's own face.
-#ifndef PREFAB
+#ifdef SOLID_MESH
+				// Here the face can also be a little way on, as the field has it.
+				on_hull = d <= ds && t < 2.0 * hull_margin;
+				t = on_hull ? 0.0 : t;
+#elif !defined(PREFAB)
 				on_hull = i == 0;
 #endif
 				break;
@@ -200,6 +316,14 @@ void fragment() {
 			// Out of the solid: it is convex, or (a torus, a prefab) the ray's next way in
 			// is another front face, with a fragment of its own.
 			if (ds > max(eps, hull_margin)) {
+#ifdef SOLID_MESH
+				if (too_thin(v_pos, normalize((vec4(NORMAL, 0.0) * (VIEW_MATRIX * MODEL_MATRIX)).xyz))) {
+					plain = true;
+					on_hull = true;
+					t = 0.0;
+					break;
+				}
+#endif
 				discard;
 			}
 			t += min(d * relaxation, cell_exit(p, rd));
@@ -220,11 +344,28 @@ void fragment() {
 
 	if (!IN_SHADOW_PASS) {
 		Look look = look_at(hit, levels, ds, trap);
+#ifdef SOLID_MESH
+		if (on_hull) {
+			ds = 0.0;
+		}
+		vec3 own = texture(surface_texture, UV).rgb * surface_tint;
+		vec3 baked = textureLod(field_color, (hit - field_from) / field_size, 0.0).rgb;
+		color_by(look, on_hull ? own : mix(own, baked, smoothstep(0.0, field_texel, t)));
+#endif
 		vec3 n;
 		if (on_hull) {
 			n = normalize(NORMAL);
 			// To local space, for the occlusion.
 			n = normalize((vec4(n, 0.0) * (VIEW_MATRIX * MODEL_MATRIX)).xyz);
+#ifdef SOLID_MESH
+		} else if (solid_distance(hit) + shell_depth <= carved(hit, levels) + 1e-5) {
+			// The bottom of the shell is the field's own shape, whose slope jumps from texel
+			// to texel: take it over a whole one.
+			vec2 k = vec2(1.0, -1.0);
+			float e = field_texel;
+			n = normalize(k.xyy * solid_distance(hit + k.xyy * e) + k.yyx * solid_distance(hit + k.yyx * e)
+					+ k.yxy * solid_distance(hit + k.yxy * e) + k.xxx * solid_distance(hit + k.xxx * e) + 1e-12);
+#endif
 		} else {
 			vec2 k = vec2(1.0, -1.0);
 			float e = max(eps, 2e-4);
@@ -243,6 +384,11 @@ void fragment() {
 			w *= 0.75;
 		}
 		occ = clamp(occ / 2.73, 0.0, 1.0);
+#ifdef SOLID_MESH
+		if (plain) {
+			occ = 0.0;
+		}
+#endif
 		float ao = 1.0 - ao_strength * occ;
 
 		float deep = clamp(-ds / look.shell_depth, 0.0, 1.0);
@@ -276,3 +422,4 @@ void fragment() {
 		}
 	}
 }
+#endif

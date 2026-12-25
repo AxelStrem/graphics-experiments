@@ -98,6 +98,9 @@ vec3 surface_coords(vec3 p, float ds) {
 
 // The point in cells, before those are folded into one. `ds` is the solid's distance.
 vec3 to_cells(vec3 p, float ds) {
+#ifdef SOLID_MESH
+	p -= field_middle;
+#endif
 	if (mapping == MAPPING_WEDGES) {
 		p = fold_wedges(p, sectors);
 	} else if (mapping == MAPPING_POLYHEDRAL) {
@@ -116,6 +119,9 @@ float cell_exit(vec3 p, vec3 rd) {
 	if (mapping != MAPPING_REPEAT) {
 		return 1e9;
 	}
+#ifdef SOLID_MESH
+	p -= field_middle;
+#endif
 	return repeated_cell_exit(into_cell(p / cell + cell_shift), rd, cell);
 }
 #endif

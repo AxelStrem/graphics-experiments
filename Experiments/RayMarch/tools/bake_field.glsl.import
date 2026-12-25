@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bsx7ed5h7c8n4"
+path="res://.godot/imported/bake_field.glsl-f6b25e545c3bdcdc51fd22fa28a3a616.res"
+
+[deps]
+
+source_file="res://Experiments/RayMarch/tools/bake_field.glsl"
+dest_files=["res://.godot/imported/bake_field.glsl-f6b25e545c3bdcdc51fd22fa28a3a616.res"]
+
+[params]
+

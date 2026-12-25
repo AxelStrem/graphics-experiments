@@ -192,6 +192,11 @@
 					"title": "Citadel of joined solids",
 					"description": "A small map of six prefabs (arch, tower, stairs, hall, dome, bridge), each several solids cut and melted into one distance field.",
 					"folder": "res://Scenes/Experiments/RayMarchCsg"
+				},
+				{
+					"title": "Carved models",
+					"description": "The props carved by the same folds, through distance fields baked from their meshes. The bus and the washing line are too thin for it, and stay plain.",
+					"folder": "res://Scenes/Experiments/RayMarchMesh"
 				}
 			]
 		}

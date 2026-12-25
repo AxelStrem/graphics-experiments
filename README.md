@@ -3150,6 +3150,73 @@ What to know when making one:
 - A prism cannot be in a smooth union: its hull is not grown.
 - Copies must not touch each other.
 
+### Carved models
+
+`Scenes/Experiments/RayMarchMesh/PropShowcase` carves the pack's models with the same folds, in
+the menu as "Carved models". `Screenshots/raymarch_mesh/overview.jpg` shows its shots, and
+`props.jpg` each model in four rows: plain, its baked field alone, carved, and the cheap version
+described below.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- [--only <mesh>,<mesh>] [--texels <n>] [--out <dir>]
+godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- --only PropShowcase --out res://Scenes/Experiments/RayMarchMesh [--force]
+godot --path . -s res://Experiments/RayMarch/tools/mesh_test.gd -- sheet|fields|overstep|steps|closeup|motion|bench [--out <dir>]
+```
+
+- **The solid is a baked distance field** (`RayMarchField`, `fields/`): a 3D texture of 64 or 96
+  texels along the model's longest side, and another with the colour of the model's texture
+  nearest to each texel. The bake runs on the GPU, 0.1 to 3 s a model. All eleven fields take
+  5.6 MB.
+- **The mesh does not have to be closed.** The winding number tells what is inside, so open
+  bottoms and models of several parts will do. What counts is how thick it is.
+- **Where the field and the mesh differ, the mesh is right.** Its own face, normal and texture
+  are drawn wherever the carving left the surface, so silhouettes and flat faces stay sharp.
+  Where the model is too thin for the field, it is drawn plain.
+- **Colour:** the model's texture on its surface, the baked colours in the carving, both with the
+  preset's traps. The texture where the ray came in would slide over the carving as the camera
+  moves.
+- **To carve another model of PropShowcase**, add it to `MESHES` in `bake_fields.gd` and to
+  `PROPS` in `apply_raymarch.gd`, with a preset, a cell size and a depth to suit its size, and run
+  both. For a model of another scene, change `SCENE` in `bake_fields.gd` too.
+
+Which models can be carved. "Thin" is the part of the surface where the solid is less than 2
+texels thick, at 96 texels:
+
+| | Open edges | Thin | |
+|---|---|---|---|
+| Fireplace, cauldron, cactus, rocks, stone, tower | 0-25 | 0-1% | carved |
+| Skull, bird | 0, 32 | 3-4% | carved |
+| Trunk | 0 | 10% | carved |
+| Barrel | 28 | 22% | carved |
+| Raft | 12 | 40% | carved; its thinnest parts stay plain |
+| Bus | 108 | 81% | left plain: a hollow shell of thin panels, open to the outside |
+| Washing line | 6 | 97% | left plain: cloth and rope |
+
+| GPU ms, 1920x1080, RTX 3090, D3D12 | A Overview | B Raft | C Bus | D Low | Close-up |
+|---|---|---|---|---|---|
+| Plain meshes | 1.1 | 1.1 | 1.1 | 1.0 | 1.1 |
+| Fields marched, not carved | 1.5 | 1.8 | 2.1 | 2.2 | 2.2 |
+| **The scene as saved** | 2.3 | 3.0 | 3.5 | 3.2 | 9.9 |
+| As saved, plain mesh's shadows | 1.8 | 2.4 | 3.1 | 2.8 | 9.1 |
+| Vertices pushed in, 0.85 million triangles | 6.3 | 3.5 | 4.3 | 6.0 | 1.9 |
+| The same, 6.2 million triangles | 72 | 33 | 43 | 73 | 16 |
+
+- **It costs 1 to 2.5 ms more than the plain scene** in the four shots. Close to the tower, whose
+  Mandelbox fills the view (`closeup.jpg`), it takes 9.9 ms.
+- **Pushing vertices in is no cheaper**, except close up. The same folds move the vertices of a
+  finely cut mesh, straight inwards. At 6.2 million triangles, as `props.jpg` shows it, it is
+  still ragged and has no holes, and costs 11 to 31 times as much in the four shots. At 0.85
+  million it is coarser than that, and still costs more than the marching there.
+- **48 texels are nearly as good as 96** (`fields.jpg`): the fractal itself is not baked, so only
+  the thin parts gain from more. The field is off by at most half a texel at the points checked.
+- Each number is the median of 3 bursts, timed as above. They differ by up to 0.9 ms, by 1.4 ms
+  close up and for the 0.85 million triangles, and by 13 ms for the 6.2 million.
+- With steps a quarter as long, 0.05-0.55% of the pixels change, so the march misses next to
+  nothing.
+
+Limits: thin parts, such as the bird's legs and the skull's horns, are carved right through and
+come apart. The walker collides with the uncarved model. Decals stay whole over the carving.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:

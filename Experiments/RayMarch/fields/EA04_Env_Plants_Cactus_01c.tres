@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RayMarchField" format=3]
+
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/EA04_Env_Plants_Cactus_01c_color.res" id="1_w4gbl"]
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/EA04_Env_Plants_Cactus_01c_distance.res" id="2_gnnng"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_field.gd" id="3_hnah8"]
+
+[resource]
+script = ExtResource("3_hnah8")
+distance = ExtResource("2_gnnng")
+color = ExtResource("1_w4gbl")
+box = AABB(-1.2334583, -0.12927485, -1.1126873, 2.327681, 4.396731, 2.3923388)
+texel = 0.06465781
+solid_box = AABB(-1.1033839, 4.0769577e-05, -0.9657632, 2.0675323, 4.1380997, 2.0984905)
+inside = 0.28000325
