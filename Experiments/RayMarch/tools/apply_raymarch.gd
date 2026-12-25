@@ -229,14 +229,14 @@ func _apply(scene_name: String, out_root: String, preset: String, theme: String,
 	if err != OK:
 		printerr("apply_raymarch: cannot save %s (error %d)" % [scene_path, err])
 		return err
-	_drop_inner_references(scene_path)
+	drop_inner_references(scene_path)
 	print("apply_raymarch: %s -> %s; left as meshes: %s" % [src, dst, ", ".join(left) if left.size() else "none"])
 	return OK
 
 
 ## pack() also writes the meshes and shapes of editable instances, as references into the
 ## imported glTF files by ids that a new import may change. The instances bring them anyway.
-func _drop_inner_references(scene_path: String) -> void:
+static func drop_inner_references(scene_path: String) -> void:
 	var inner := {}
 	var lines: PackedStringArray = []
 	var id_of := RegEx.create_from_string(" id=\"([^\"]+)\"\\]")

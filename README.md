@@ -3278,7 +3278,7 @@ the menu as "Carved models". `Screenshots/raymarch_mesh/overview.jpg` shows its 
 described below.
 
 ```
-godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- [--only <mesh>,<mesh>] [--texels <n>] [--out <dir>]
+godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- [--mesh <file> | --only <mesh>,<mesh>] [--texels <n>] [--out <dir>]
 godot --headless --path . -s res://Experiments/RayMarch/tools/apply_raymarch.gd -- --only PropShowcase --out res://Scenes/Experiments/RayMarchMesh [--force]
 godot --path . -s res://Experiments/RayMarch/tools/mesh_test.gd -- sheet|fields|overstep|steps|closeup|motion|bench [--out <dir>]
 ```
@@ -3297,7 +3297,7 @@ godot --path . -s res://Experiments/RayMarch/tools/mesh_test.gd -- sheet|fields|
   moves.
 - **To carve another model of PropShowcase**, add it to `MESHES` in `bake_fields.gd` and to
   `PROPS` in `apply_raymarch.gd`, with a preset, a cell size and a depth to suit its size, and run
-  both. For a model of another scene, change `SCENE` in `bake_fields.gd` too.
+  both. Any other mesh of the project is baked with `--mesh <file>`, for a `FractalObject` (below).
 
 Which models can be carved. "Thin" is the part of the surface where the solid is less than 2
 texels thick, at 96 texels:
@@ -3336,6 +3336,55 @@ texels thick, at 96 texels:
 
 Limits: thin parts, such as the bird's legs and the skull's horns, are carved right through and
 come apart. The walker collides with the uncarved model. Decals stay whole over the carving.
+
+### A fractal object for other games
+
+`FractalObject` (`fractal_object.gd`) is a node, a `MeshInstance3D` that carves itself: a mesh, a
+preset, and for a mesh that is not a primitive its baked field. It goes into any Forward+ scene
+beside ordinary meshes, and into other Godot projects as an addon.
+`Scenes/Experiments/RayMarchObject/RuinsVista` is RuinsVista with a few before the gate, in the menu
+as "Fractal objects in an ordinary scene": one floats and turns, one is a box you can push, three
+share a preset with different seeds, one carves itself as you come near, and one is a carved model.
+`Screenshots/raymarch_object/` has its shots, `demo.mp4`, and `meet.jpg`, where plain bars go
+through a carved box and shade it.
+
+```
+python Experiments/RayMarch/tools/export_addon.py <project> [--stock]
+godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- --mesh <file> [--texels <n>]
+godot --headless --path . -s res://Experiments/RayMarch/tools/build_object_demo.gd
+godot --path . -s res://Experiments/RayMarch/tools/object_test.gd -- check|intensity|meet|motion|bench [--out <dir>]
+```
+
+- **The export** writes `<project>/addons/fractal_object/`: the node, shaders, presets, the baker,
+  an example scene and a README (`addon_README.md`), with every path pointed there. The code is
+  kept here only, so change it here and export again. In a project with nothing else in it, the
+  example runs on the fork's build without errors.
+- **`--stock`** leaves out `depth_prepass_disabled` and `depth_behind`, which only our fork has, so
+  each pixel is marched twice (see "In the depth prepass" under What it costs). That copy also runs
+  on the fork's build. **It has not been run on a stock Godot**, as none was at hand. By the
+  engine's history, the other things it uses came by 4.5.
+- **The mesh's own materials are not touched.** The carved ones go to the renderer alone, so no
+  scene saves them.
+- **`intensity`** goes from the plain mesh to all of the preset (`intensity.jpg`), and is cheap to
+  animate. At 0 the mesh is drawn as if the node were not there.
+- **`pattern_seed`** tells objects of one preset apart, if that has a `drift_seed`. It does not
+  depend on where the object stands, so a moving one keeps its pattern.
+- **`collider`** makes one of the plain mesh: a shape of the physics body above it, or a body of
+  its own that moves with the node.
+
+| GPU ms, 1920x1080, RTX 3090, D3D12 | A Wide | B Gate | C Aerial | E Fractals | F Skull | G Near |
+|---|---|---|---|---|---|---|
+| Without the objects | 1.3 | 1.2 | 1.2 | 1.2 | 1.3 | 1.5 |
+| As plain meshes | 1.2 | 1.1 | 1.1 | 1.2 | 1.3 | 1.3 |
+| **Carved** | 1.5 | 2.0 | 1.1 | 2.2 | 2.8 | 2.0 |
+
+All seven objects together cost 0.5 to 1.6 ms close by, and 0.3 ms or less from afar. The GPU was
+busy with other programs, so each number is the fastest frame of 63 bursts; the first two rows,
+which should be the same or rise, show that they are good to about 0.2 ms (`object_bench.json`).
+
+Limits: Forward+ only, and even scale only. Collisions are with the plain shape. A camera inside
+sees through it. The primitives take one colour and no texture. FSR 2 knows how the object
+moves but not how its pattern does, so a pattern in motion smears.
 
 ## Rebuilding the baseline scenes
 

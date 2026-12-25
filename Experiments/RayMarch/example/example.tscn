@@ -1,0 +1,122 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/fractal_object.gd" id="object"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/example/turn_and_float.gd" id="turn"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/example/carve_when_near.gd" id="near"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/example/push_when_touched.gd" id="push"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/ember.tres" id="ember"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/kaleido.tres" id="kaleido"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/menger.tres" id="menger"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/overgrown.tres" id="overgrown"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_material"]
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+tonemap_mode = 2
+glow_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="sand"]
+albedo_color = Color(0.6, 0.55, 0.45, 1)
+
+[sub_resource type="StandardMaterial3D" id="red"]
+albedo_color = Color(0.65, 0.3, 0.22, 1)
+
+[sub_resource type="BoxMesh" id="floor_mesh"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="BoxShape3D" id="floor_shape"]
+size = Vector3(40, 1, 40)
+
+[sub_resource type="TorusMesh" id="torus"]
+material = SubResource("sand")
+inner_radius = 0.6
+outer_radius = 1.4
+
+[sub_resource type="BoxMesh" id="box"]
+material = SubResource("red")
+size = Vector3(1.2, 1.2, 1.2)
+
+[sub_resource type="SphereMesh" id="sphere"]
+material = SubResource("sand")
+radius = 0.9
+height = 1.8
+
+[sub_resource type="CylinderMesh" id="column"]
+material = SubResource("sand")
+top_radius = 0.6
+bottom_radius = 0.6
+height = 3.0
+
+[node name="Example" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8, 0.36, -0.48, 0, 0.8, 0.6, 0.6, -0.48, 0.64, 0, 6, 0)
+shadow_enabled = true
+
+[node name="Camera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.966, 0.259, 0, -0.259, 0.966, 0, 3.2, 7.5)
+fov = 60.0
+
+[node name="Floor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+material_override = SubResource("sand")
+mesh = SubResource("floor_mesh")
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("floor_shape")
+
+[node name="Floating" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4, 1.7, 0)
+script = ExtResource("turn")
+degrees_a_second = Vector3(25, 40, 0)
+
+[node name="Fractal" type="MeshInstance3D" parent="Floating"]
+mesh = SubResource("torus")
+script = ExtResource("object")
+preset = ExtResource("ember")
+cell = 0.4
+shell_depth = 0.15
+collider = true
+
+[node name="Falling" type="RigidBody3D" parent="."]
+transform = Transform3D(0.8, -0.6, 0, 0.6, 0.8, 0, 0, 0, 1, -0.6, 3, 0.6)
+mass = 20.0
+script = ExtResource("push")
+
+[node name="Fractal" type="MeshInstance3D" parent="Falling"]
+mesh = SubResource("box")
+script = ExtResource("object")
+preset = ExtResource("menger")
+cell = 0.6
+shell_depth = 0.3
+collider = true
+
+[node name="Still" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.9, -0.5)
+mesh = SubResource("sphere")
+script = ExtResource("object")
+preset = ExtResource("overgrown")
+cell = 0.5
+shell_depth = 0.3
+collider = true
+
+[node name="CarvedWhenNear" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 1.5, -0.5)
+mesh = SubResource("column")
+script = ExtResource("near")
+plain_from = 12.0
+full_from = 5.0
+preset = ExtResource("kaleido")
+cell = 0.4
+shell_depth = 0.25
+collider = true

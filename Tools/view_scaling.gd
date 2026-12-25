@@ -30,6 +30,10 @@ static func apply(viewport: Viewport, kind: String, scale := 1.0) -> void:
 ## FSR 1 has only the one frame, where finer detail would be noise. In memory only.
 static func tell_shaders(root: Node, kind: String, scale := 1.0) -> void:
 	for gi: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if gi is FractalObject:
+			# Its materials are not in its properties.
+			gi.view_scale = scale if kind == "fsr2" else 1.0
+			continue
 		var mats: Array[Material] = [gi.material_override]
 		if gi is MeshInstance3D:
 			for s in gi.get_surface_override_material_count():

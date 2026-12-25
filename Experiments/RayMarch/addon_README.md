@@ -1,0 +1,58 @@
+# Fractal object
+
+A node, `FractalObject`, that carves a fractal into a mesh. The mesh is drawn as usual, but
+each pixel then marches on into a distance field with the fractal in it, and hands Godot the
+colour, normal and depth it finds. So it is lit, casts and takes shadows, and meets other
+meshes as any mesh does. It can move, turn, be scaled evenly, and be pushed by physics.
+
+Written by `Experiments/RayMarch/tools/export_addon.py` of the project "Graphics Experiments".
+Exporting again overwrites every file here but the fields you baked, so copy a preset before
+you change it.
+
+{{BUILD}}
+
+## Use
+
+1. Copy the folder to `addons/fractal_object/` and open the project in the editor once, or run
+   `godot --headless --path . --import`. There is no plugin to switch on.
+2. Add a `FractalObject` node. Give it a mesh (box, sphere, cylinder, cone, torus, capsule or
+   prism) and one of `presets/`. The mesh's `StandardMaterial3D` gives the colour.
+3. For an object much smaller than 3 m, lower `cell` and `shell_depth` under Size.
+
+`example/example.tscn` shows a floating one, one that falls, a still one, and one that is
+carved as the camera comes near.
+
+| Property | What it does |
+| --- | --- |
+| `preset` | The fractal, a `RayMarchPreset`. After changing one in code, call its `emit_changed()`. |
+| `field` | The baked field, for any other mesh. |
+| `intensity` | 0 is the plain mesh in its own materials, 1 fully carved. Meant to be animated. |
+| `pattern_seed` | Makes objects of one preset differ, if the preset has a `drift_seed` (`vertigo`, `overgrown`, `ruins`). |
+| `cell`, `shell_depth` | The size of the pattern's cells and the depth of the carving, in metres. 0: the preset's. |
+| `shadows` | `CHEAP` is hard to tell from `FULL`. `PLAIN` casts the plain mesh's. |
+| `view_scale` | Set it to the viewport's `scaling_3d_scale` when using FSR 2. |
+| `collider` | A collider of the plain mesh. Under a physics body it is a shape of that body. |
+
+## Any other mesh
+
+Bake its distance field first, in a window (`--headless` has no GPU):
+
+```
+godot --path . -s res://addons/fractal_object/tools/bake_fields.gd -- --mesh res://models/statue.glb [--texels 96]
+```
+
+and give the node the file it writes, `fields/statue.tres`, as its `field`. The script also goes
+on a `MeshInstance3D` that is already in a model or scene. The mesh need not be closed, but it
+has to be thick: parts thinner than two texels stay plain.
+
+## Limits
+
+- Forward+ only.
+- Even scale only. An uneven one gets the wrong amount of detail along some axes.
+- Collisions are with the plain shape, not with the carving.
+- A camera inside sees through it, as with any mesh.
+- A texture shows on a mesh with a field only. The shapes with a formula take one colour.
+- SSAO does not see it on the fork's build. The shader makes its own occlusion.
+- FSR 2 and TAA know how the object moves, but not how its pattern does: a pattern in motion
+  smears.
+- The first one of its kind to come into view has to compile its shader, which can take a moment.

@@ -1,0 +1,293 @@
+@tool
+class_name FractalObject
+extends MeshInstance3D
+## A mesh with a fractal carved into it, to put into any 3D scene. Give it a mesh and a
+## preset: a box, sphere, cylinder, cone, torus, capsule or prism works as it is, and any
+## other mesh with a field that tools/bake_fields.gd baked of it. It can move, turn and be
+## scaled evenly, and is lit, casts shadows and meets other meshes as a mesh does.
+##
+## The mesh's own materials stay as they are, for its colours, and are what is drawn at an
+## intensity of 0. The carved ones are handed to the renderer alone, so no scene saves them.
+
+## How the carving casts its shadow: marched as in the picture, marched with less detail,
+## or as the plain mesh's, which is the cheapest.
+enum Shadows { FULL, CHEAP, PLAIN }
+
+## What to carve. After changing a preset in code, call its emit_changed().
+@export var preset: RayMarchPreset:
+	set(value):
+		_follow(preset, value)
+		preset = value
+		_queue_build()
+## The mesh's baked field; not needed for the shapes above.
+@export var field: RayMarchField:
+	set(value):
+		field = value
+		_queue_build()
+## From the plain mesh (0) to all of the preset (1). Made to be animated: it changes a few
+## numbers of the material, and builds nothing.
+@export_range(0.0, 1.0) var intensity := 1.0:
+	set(value):
+		value = clampf(value, 0.0, 1.0)
+		if value != intensity:
+			intensity = value
+			_show_intensity()
+## Makes objects of one preset differ, if the preset has a drift_seed.
+@export_range(0.0, 1.0) var pattern_seed := 0.0:
+	set(value):
+		pattern_seed = value
+		_set_all("drift_own_seed", value)
+
+@export_group("Size")
+## Half a cell's size in the mesh's own metres, instead of the preset's. The presets are made
+## for solids of a few metres: a small one wants less. 0 for the preset's own.
+@export_range(0.0, 10.0, 0.01, "or_greater") var cell := 0.0:
+	set(value):
+		cell = value
+		_queue_build()
+## How deep it carves, in the same way.
+@export_range(0.0, 10.0, 0.01, "or_greater") var shell_depth := 0.0:
+	set(value):
+		shell_depth = value
+		_queue_build()
+
+@export_group("Rendering")
+@export var shadows := Shadows.CHEAP:
+	set(value):
+		shadows = value
+		_set_all("shadow_mode", value)
+## With FSR 2, the viewport's scaling_3d_scale, so that detail is drawn for the finished
+## picture. Else 1.
+@export_range(0.1, 1.0) var view_scale := 1.0:
+	set(value):
+		view_scale = value
+		_set_all("view_scale", value)
+
+@export_group("Collision")
+## Makes a collider of the plain mesh when the game runs. Under a physics body it becomes a
+## shape of that body, and else a body of its own, which moves with this node.
+@export var collider := false:
+	set(value):
+		collider = value
+		_queue_build()
+## The layer of its own body.
+@export_flags_3d_physics var collision_layer := 1
+
+var _built_mesh: Mesh
+# For each surface its material, or null if that stays plain; what intensity changes in it,
+# by parameter: [at 0, at 1].
+var _carved: Array[ShaderMaterial] = []
+var _ranges: Array[Dictionary] = []
+var _collision: Node3D
+var _queued := false
+var _preset_seen := 0
+
+
+func _init() -> void:
+	# set_mesh() has no signal of its own, but this one comes with it.
+	property_list_changed.connect(func() -> void:
+		if mesh != _built_mesh:
+			_queue_build())
+
+
+func _enter_tree() -> void:
+	# The inspector does not tell a resource that it changed it.
+	set_process(Engine.is_editor_hint())
+	build()
+
+
+func _exit_tree() -> void:
+	_drop_collider()
+
+
+func _notification(what: int) -> void:
+	# The materials go before the renderer's instance does, which must not ask for them then.
+	if what == NOTIFICATION_PREDELETE:
+		for s in _carved.size():
+			RenderingServer.instance_set_surface_override_material(get_instance(), s, RID())
+
+
+func _process(_delta: float) -> void:
+	if Engine.is_editor_hint() and _preset_hash() != _preset_seen:
+		_queue_build()
+
+
+func _get_configuration_warnings() -> PackedStringArray:
+	if mesh != null and preset == null:
+		return ["Give it a RayMarchPreset: it is drawn as the plain mesh."]
+	if mesh != null and field == null and RayMarchSolid.describe(mesh).is_empty():
+		return ["This mesh is not one of the shapes with a formula. Bake a field of it with tools/bake_fields.gd: until then it is drawn plain."]
+	return []
+
+
+## Makes the materials and the collider. Called by itself when something they are made of
+## has changed, at the end of that frame; call it to have them at once.
+func build() -> void:
+	_queued = false
+	_follow(_built_mesh, mesh)
+	_built_mesh = mesh
+	_preset_seen = _preset_hash()
+	# The renderer has the old ones until _show_intensity() gives it others.
+	var old := _carved
+	_carved = []
+	_ranges = []
+	if mesh != null and preset != null:
+		var fitted := preset
+		if cell > 0.0 or shell_depth > 0.0:
+			fitted = preset.duplicate() as RayMarchPreset
+			fitted.cell = cell if cell > 0.0 else preset.cell
+			fitted.shell_depth = shell_depth if shell_depth > 0.0 else preset.shell_depth
+		for s in mesh.get_surface_count():
+			_carve(get_active_material(s), fitted)
+		_set_all("drift_own_seed", pattern_seed)
+		_set_all("shadow_mode", shadows)
+		_set_all("view_scale", view_scale)
+	_show_intensity()
+	old.clear()
+	_make_collider()
+	update_configuration_warnings()
+
+
+## The carved material of a surface, or null: for a parameter this node does not have.
+func get_carved_material(surface := 0) -> ShaderMaterial:
+	return _carved[surface] if surface < _carved.size() else null
+
+
+## The plain mesh as a shape, for a body. A concave one is exact, but only for bodies that
+## physics does not move.
+func make_shape(concave := false) -> Shape3D:
+	if mesh is BoxMesh:
+		var box := BoxShape3D.new()
+		box.size = mesh.size
+		return box
+	if mesh is SphereMesh and not mesh.is_hemisphere and is_equal_approx(mesh.height, 2.0 * mesh.radius):
+		var sphere := SphereShape3D.new()
+		sphere.radius = mesh.radius
+		return sphere
+	if mesh is CapsuleMesh:
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = mesh.radius
+		capsule.height = mesh.height
+		return capsule
+	if mesh is CylinderMesh and is_equal_approx(mesh.top_radius, mesh.bottom_radius):
+		var cylinder := CylinderShape3D.new()
+		cylinder.radius = mesh.top_radius
+		cylinder.height = mesh.height
+		return cylinder
+	return mesh.create_trimesh_shape() if concave else mesh.create_convex_shape()
+
+
+func _carve(source: Material, fitted: RayMarchPreset) -> void:
+	var mat: ShaderMaterial = null
+	var own := source as BaseMaterial3D
+	var albedo := own.albedo_color if own != null else Color(0.7, 0.7, 0.7)
+	if field == null:
+		mat = RayMarchSolid.material_for(mesh, albedo, fitted)
+	elif RayMarchField.is_solid(source):
+		mat = RayMarchSolid.material_for_field(field, source, fitted)
+	_carved.append(mat)
+	if mat == null:
+		_ranges.append({})
+		return
+	var plain := {"shell_depth": 0.0, "trap_strength": 0.0, "crease_energy": 0.0,
+			"metallic": own.metallic if own != null else 0.0, "roughness": own.roughness if own != null else 1.0}
+	if field == null:
+		for color in ["color_surface", "color_trap_a", "color_trap_b", "color_deep"]:
+			plain[color] = albedo
+	else:
+		plain.base_color = Color(fitted.base_color, 0.0)
+		plain.tint = 0.0
+		for hsv in ["trap_a_hsv", "trap_b_hsv", "deep_hsv"]:
+			plain[hsv] = Vector3(0, 1, 1)
+	var ranges := {"ao_strength": [0.0, 1.0]}
+	for key: String in plain:
+		var full: Variant = mat.get_shader_parameter(key)
+		if full != null:
+			ranges[key] = [plain[key], full]
+	_ranges.append(ranges)
+
+
+func _show_intensity() -> void:
+	var on := intensity > 0.0 and _carved.any(func(m: ShaderMaterial) -> bool: return m != null)
+	# The node's own override would hide the carved materials. It is their source.
+	RenderingServer.instance_geometry_set_material_override(get_instance(), _rid_of(null if on else material_override))
+	if mesh == null:
+		return
+	for s in mesh.get_surface_count():
+		var mat := get_carved_material(s) if on else null
+		if mat != null:
+			for key: String in _ranges[s]:
+				mat.set_shader_parameter(key, lerp(_ranges[s][key][0], _ranges[s][key][1], intensity))
+		var drawn: Material = mat
+		if drawn == null:
+			drawn = get_active_material(s) if on else get_surface_override_material(s)
+		RenderingServer.instance_set_surface_override_material(get_instance(), s, _rid_of(drawn))
+
+
+func _set_all(parameter: String, value: Variant) -> void:
+	for mat in _carved:
+		if mat != null:
+			mat.set_shader_parameter(parameter, value)
+
+
+func _make_collider() -> void:
+	_drop_collider()
+	if not collider or mesh == null or not is_inside_tree() or Engine.is_editor_hint():
+		return
+	var parent := get_parent() as CollisionObject3D
+	var shape := CollisionShape3D.new()
+	shape.shape = make_shape(not parent is RigidBody3D and not parent is CharacterBody3D)
+	if parent != null:
+		shape.transform = transform
+		_collision = shape
+		# The parent may still be adding its children.
+		parent.add_child.call_deferred(shape)
+		return
+	var body := AnimatableBody3D.new()
+	# This node moves it.
+	body.sync_to_physics = false
+	body.collision_layer = collision_layer
+	body.add_child(shape)
+	_collision = body
+	add_child(body, false, Node.INTERNAL_MODE_BACK)
+
+
+func _drop_collider() -> void:
+	if is_instance_valid(_collision):
+		_collision.queue_free()
+	_collision = null
+
+
+func _queue_build() -> void:
+	if is_inside_tree() and not _queued:
+		_queued = true
+		_build_queued.call_deferred()
+
+
+func _build_queued() -> void:
+	if _queued and is_inside_tree():
+		build()
+
+
+## Builds again when a resource says that it changed, instead of when `before` does.
+func _follow(before: Resource, now: Resource) -> void:
+	if before == now:
+		return
+	if before != null and before.changed.is_connected(_queue_build):
+		before.changed.disconnect(_queue_build)
+	if now != null and not now.changed.is_connected(_queue_build):
+		now.changed.connect(_queue_build)
+
+
+func _preset_hash() -> int:
+	if preset == null or not Engine.is_editor_hint():
+		return 0
+	var values := []
+	for p in preset.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			values.append(preset.get(p.name))
+	return values.hash()
+
+
+static func _rid_of(material: Material) -> RID:
+	return material.get_rid() if material != null else RID()

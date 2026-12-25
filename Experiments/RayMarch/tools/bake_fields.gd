@@ -2,9 +2,14 @@ extends SceneTree
 ## Bakes meshes into the distance and colour fields that the ray marching shaders carve
 ## (RayMarchField), on the GPU. Run windowed, --headless has none:
 ##
-##   godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- [--only <mesh>,<mesh>] [--texels <n>] [--out <dir>]
+##   godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- [--mesh <file> | --only <mesh>,<mesh>] [--texels <n>] [--out <dir>]
 ##
-## By default the meshes of MESHES, those of PropShowcase that are thick enough, each with
+## --mesh takes any mesh of the project: a mesh's own file (.tres, .res, .obj), or a model or
+## scene (.glb, .gltf, .fbx, .blend, .tscn), of which it bakes every mesh. The field is called
+## as the file, with the node's name after it if there are several meshes. --texels is the
+## number of texels along the mesh's longest side, 64 if not given.
+##
+## Without --mesh, the meshes of MESHES, those of PropShowcase that are thick enough, each with
 ## its number of texels along its longest side, into Experiments/RayMarch/fields/. For each it
 ## prints the field's size, how far the interpolated field is from the exact distance at
 ## random points near the surface, and how much of the surface it misses because the solid is
@@ -43,6 +48,7 @@ var _pipeline: RID
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var only: PackedStringArray = []
+	var file := ""
 	var out := RayMarchField.DIR
 	var texels := 0
 	var i := 0
@@ -50,15 +56,21 @@ func _init() -> void:
 		match args[i]:
 			"--only":
 				only = args[i + 1].split(",", false); i += 1
+			"--mesh":
+				file = args[i + 1]; i += 1
 			"--texels":
 				texels = int(args[i + 1]); i += 1
 			"--out":
 				out = args[i + 1].trim_suffix("/"); i += 1
 			_:
-				printerr("usage: godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- [--only <mesh>,<mesh>] [--texels <n>] [--out <dir>]")
+				printerr("usage: godot --path . -s res://Experiments/RayMarch/tools/bake_fields.gd -- [--mesh <file> | --only <mesh>,<mesh>] [--texels <n>] [--out <dir>]")
 				quit(2)
 				return
 		i += 1
+	if file == "" and not ResourceLoader.exists(SCENE):
+		printerr("bake_fields: say which mesh to bake, with --mesh <file>")
+		quit(2)
+		return
 	_rd = RenderingServer.create_local_rendering_device()
 	if _rd == null:
 		printerr("bake_fields: no rendering device; run it without --headless")
@@ -67,6 +79,51 @@ func _init() -> void:
 	_shader = _rd.shader_create_from_spirv(BakeShader.get_spirv())
 	_pipeline = _rd.compute_pipeline_create(_shader)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+	var errors := _bake_file(file, texels if texels > 0 else 64, out) if file != "" else _bake_table(only, texels, out)
+	_rd.free_rid(_pipeline)
+	_rd.free_rid(_shader)
+	_rd.free()
+	quit(1 if errors else 0)
+
+
+## Bakes the meshes of a file; returns how many could not be.
+func _bake_file(file: String, texels: int, out: String) -> int:
+	var from := load(file) if ResourceLoader.exists(file) else null
+	var holder: Node = null
+	if from is Mesh:
+		holder = MeshInstance3D.new()
+		holder.mesh = from
+	elif from is PackedScene:
+		holder = from.instantiate()
+	else:
+		printerr("bake_fields: %s is no mesh, model or scene of this project (a new file has to be imported first)" % file)
+		return 1
+	var nodes := holder.find_children("*", "MeshInstance3D", true, false)
+	if holder is MeshInstance3D:
+		nodes.push_front(holder)
+	var meshes := {}
+	for mi: MeshInstance3D in nodes:
+		if mi.mesh != null and not meshes.has(mi.mesh):
+			meshes[mi.mesh] = mi
+	var base := file.get_file().get_basename()
+	var errors := 0
+	var titles := {}
+	for mi: MeshInstance3D in meshes.values():
+		var title := base if meshes.size() == 1 else "%s_%s" % [base, String(mi.name).validate_filename()]
+		if titles.has(title):
+			title += "_%d" % titles.size()
+		titles[title] = true
+		if _bake(mi, title, texels, out) != OK:
+			errors += 1
+	if meshes.is_empty():
+		printerr("bake_fields: no mesh in %s" % file)
+		errors += 1
+	holder.free()
+	return errors
+
+
+## Bakes the meshes of MESHES, or `only` those; returns how many could not be.
+func _bake_table(only: PackedStringArray, texels: int, out: String) -> int:
 	var errors := 0
 	var scene := (load(SCENE) as PackedScene).instantiate()
 	var done := {}
@@ -82,10 +139,7 @@ func _init() -> void:
 		if not done.has(title):
 			printerr("bake_fields: no mesh %s in %s" % [title, SCENE])
 			errors += 1
-	_rd.free_rid(_pipeline)
-	_rd.free_rid(_shader)
-	_rd.free()
-	quit(1 if errors else 0)
+	return errors
 
 
 func _bake(mi: MeshInstance3D, title: String, texels: int, out: String) -> Error:
@@ -118,6 +172,9 @@ func _bake(mi: MeshInstance3D, title: String, texels: int, out: String) -> Error
 		for k in index.size() / 3:
 			surfaces.append(s)
 
+	if corners.is_empty():
+		printerr("bake_fields: %s has no opaque surface" % title)
+		return ERR_INVALID_DATA
 	var solid := AABB(corners[0], Vector3.ZERO)
 	for c in corners:
 		solid = solid.expand(c)
