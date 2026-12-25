@@ -40,47 +40,54 @@ static func material_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> S
 	var s := describe(mesh)
 	if s.is_empty():
 		return null
-	var half: Vector3 = s[2]
-	var least := minf(half.x, minf(half.y, half.z))
-	var fit := _fit(mesh, s[0], half, preset)
-	albedo = albedo.lerp(Color(preset.base_color, albedo.a), preset.base_color.a)
+	var look := params_for(mesh, albedo, preset)
 	var mat := ShaderMaterial.new()
-	mat.shader = load("%s/%s_%s%s.gdshader" % [SHADERS, s[0], FAMILIES[preset.family], "_mapped" if fit.has("mapping") else ""])
+	mat.shader = load("%s/%s_%s%s.gdshader" % [SHADERS, s[0], FAMILIES[preset.family], "_mapped" if look.has("mapping") else ""])
 	mat.set_shader_parameter("solid", s[1])
-	for key: String in fit:
-		mat.set_shader_parameter(key, fit[key])
-	mat.set_shader_parameter("shell_depth", minf(preset.shell_depth, least * MAX_SHELL))
+	for key: String in look:
+		mat.set_shader_parameter(key, look[key])
 	mat.set_shader_parameter("carve_fractal", preset.carve_fractal)
-	mat.set_shader_parameter("iterations", float(preset.iterations))
 	mat.set_shader_parameter("max_steps", preset.max_steps)
 	mat.set_shader_parameter("relaxation", preset.relaxation)
-	mat.set_shader_parameter("fold_scale", preset.fold_scale)
-	mat.set_shader_parameter("fold_offset", preset.fold_offset)
-	mat.set_shader_parameter("fold_rotation", Basis.from_euler(preset.fold_rotation * (PI / 180.0)))
-	mat.set_shader_parameter("fold_min_radius2", preset.min_radius * preset.min_radius)
-	mat.set_shader_parameter("color_surface", albedo)
-	mat.set_shader_parameter("color_trap_a", _shifted(albedo, preset.trap_a_hsv, preset.tint))
-	mat.set_shader_parameter("color_trap_b", _shifted(albedo, preset.trap_b_hsv, preset.tint))
-	mat.set_shader_parameter("color_deep", _shifted(albedo, preset.deep_hsv, preset.tint))
-	mat.set_shader_parameter("trap_strength", preset.trap_strength)
-	mat.set_shader_parameter("metallic", preset.metallic)
-	mat.set_shader_parameter("roughness", preset.roughness)
-	mat.set_shader_parameter("color_mode", preset.color_mode)
-	if preset.color_mode != RayMarchPreset.ColorMode.TRAPS:
-		mat.set_shader_parameter("palette_mid", preset.palette_mid)
-		mat.set_shader_parameter("palette_swing", preset.palette_swing)
-		mat.set_shader_parameter("palette_rate", preset.palette_rate)
-		mat.set_shader_parameter("palette_phase", preset.palette_phase)
-	if preset.crease_energy > 0.0:
-		mat.set_shader_parameter("crease_color", preset.crease_color)
-		mat.set_shader_parameter("crease_energy", preset.crease_energy)
-	if preset.spin_speed != 0.0:
-		mat.set_shader_parameter("spin_speed", deg_to_rad(preset.spin_speed))
-		mat.set_shader_parameter("spin_axis", preset.spin_axis)
-	if preset.breathe_rate != 0.0:
-		mat.set_shader_parameter("breathe_speed", preset.breathe_rate * TAU / 60.0)
-		mat.set_shader_parameter("breathe_amount", preset.breathe_amount)
 	return mat
+
+
+## The shader parameters of the preset fitted to the mesh: its cells, folds and colours. A
+## prefab's shader has them once for each group.
+static func params_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> Dictionary:
+	var s := describe(mesh)
+	var half: Vector3 = s[2]
+	var params := _fit(mesh, s[0], half, preset)
+	albedo = albedo.lerp(Color(preset.base_color, albedo.a), preset.base_color.a)
+	params.shell_depth = minf(preset.shell_depth, minf(half.x, minf(half.y, half.z)) * MAX_SHELL)
+	params.iterations = float(preset.iterations)
+	params.fold_scale = preset.fold_scale
+	params.fold_offset = preset.fold_offset
+	params.fold_rotation = Basis.from_euler(preset.fold_rotation * (PI / 180.0))
+	params.fold_min_radius2 = preset.min_radius * preset.min_radius
+	params.color_surface = albedo
+	params.color_trap_a = _shifted(albedo, preset.trap_a_hsv, preset.tint)
+	params.color_trap_b = _shifted(albedo, preset.trap_b_hsv, preset.tint)
+	params.color_deep = _shifted(albedo, preset.deep_hsv, preset.tint)
+	params.trap_strength = preset.trap_strength
+	params.metallic = preset.metallic
+	params.roughness = preset.roughness
+	params.color_mode = preset.color_mode
+	if preset.color_mode != RayMarchPreset.ColorMode.TRAPS:
+		params.palette_mid = preset.palette_mid
+		params.palette_swing = preset.palette_swing
+		params.palette_rate = preset.palette_rate
+		params.palette_phase = preset.palette_phase
+	if preset.crease_energy > 0.0:
+		params.crease_color = preset.crease_color
+		params.crease_energy = preset.crease_energy
+	if preset.spin_speed != 0.0:
+		params.spin_speed = deg_to_rad(preset.spin_speed)
+		params.spin_axis = preset.spin_axis
+	if preset.breathe_rate != 0.0:
+		params.breathe_speed = preset.breathe_rate * TAU / 60.0
+		params.breathe_amount = preset.breathe_amount
+	return params
 
 
 ## The mapping's shader parameters: the cells sized so that a whole number fits between its

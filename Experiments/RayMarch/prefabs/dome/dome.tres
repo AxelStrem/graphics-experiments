@@ -1,0 +1,151 @@
+[gd_resource type="Resource" script_class="RayMarchPrefab" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_csg_solid.gd" id="1_b0fns"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_group.gd" id="2_8pm7h"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/rosette.tres" id="3_tl03q"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/ember.tres" id="4_ycqxu"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/chrome.tres" id="5_65jbs"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_prefab.gd" id="6_e06m7"]
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_isgek"]
+radius = 1.4
+height = 6.4
+
+[sub_resource type="Resource" id="Resource_kpb83"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("CapsuleMesh_isgek")
+position = Vector3(0, 0, -5.8)
+smoothness = 0.3
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_aksti"]
+radius = 1.4
+height = 6.4
+
+[sub_resource type="Resource" id="Resource_3y2vf"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("CapsuleMesh_aksti")
+position = Vector3(0, 0, 5.8)
+smoothness = 0.3
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_m8gl8"]
+radius = 1.4
+height = 6.4
+
+[sub_resource type="Resource" id="Resource_78j6s"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("CapsuleMesh_m8gl8")
+position = Vector3(-5.8, 0, 2.5352605e-07)
+smoothness = 0.3
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_n2h2b"]
+radius = 1.4
+height = 6.4
+
+[sub_resource type="Resource" id="Resource_glxf0"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("CapsuleMesh_n2h2b")
+position = Vector3(5.8, 0, -2.5352605e-07)
+smoothness = 0.3
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_r0kbd"]
+top_radius = 1.6
+bottom_radius = 1.6
+height = 3.0
+rings = 0
+
+[sub_resource type="Resource" id="Resource_qb8j0"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("CylinderMesh_r0kbd")
+position = Vector3(0, 6, 0)
+
+[sub_resource type="SphereMesh" id="SphereMesh_a8cr1"]
+radius = 6.0
+height = 12.0
+
+[sub_resource type="Resource" id="Resource_8hswi"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("SphereMesh_a8cr1")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ljdin"]
+top_radius = 6.6
+bottom_radius = 6.6
+height = 1.4
+rings = 0
+
+[sub_resource type="Resource" id="Resource_u2u7l"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("CylinderMesh_ljdin")
+position = Vector3(0, 0.4, 0)
+smoothness = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_sktwr"]
+radius = 5.2
+height = 10.4
+
+[sub_resource type="Resource" id="Resource_chplf"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("SphereMesh_sktwr")
+operation = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_ie7hq"]
+size = Vector3(15, 8, 15)
+
+[sub_resource type="Resource" id="Resource_noo6n"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("BoxMesh_ie7hq")
+position = Vector3(0, 3.7, 0)
+operation = 2
+
+[sub_resource type="Resource" id="Resource_u3au6"]
+script = ExtResource("2_8pm7h")
+preset = ExtResource("3_tl03q")
+albedo = Color(0.72, 0.6, 0.45, 1)
+solids = Array[ExtResource("1_b0fns")]([SubResource("Resource_8hswi"), SubResource("Resource_u2u7l"), SubResource("Resource_chplf"), SubResource("Resource_noo6n")])
+shell_depth = 0.35
+
+[sub_resource type="TorusMesh" id="TorusMesh_0xnhg"]
+inner_radius = 1.55
+outer_radius = 2.25
+
+[sub_resource type="Resource" id="Resource_kpmmx"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("TorusMesh_0xnhg")
+position = Vector3(0, 5.65, 0)
+
+[sub_resource type="Resource" id="Resource_cp6io"]
+script = ExtResource("2_8pm7h")
+preset = ExtResource("4_ycqxu")
+albedo = Color(0.62, 0.62, 0.64, 1)
+solids = Array[ExtResource("1_b0fns")]([SubResource("Resource_kpmmx")])
+
+[sub_resource type="SphereMesh" id="SphereMesh_43pi4"]
+radius = 1.3
+height = 2.6
+
+[sub_resource type="Resource" id="Resource_76l03"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("SphereMesh_43pi4")
+position = Vector3(0, 1.7, 0)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_itrpm"]
+top_radius = 1.6
+bottom_radius = 1.6
+height = 0.7
+rings = 0
+
+[sub_resource type="Resource" id="Resource_8onva"]
+script = ExtResource("1_b0fns")
+mesh = SubResource("CylinderMesh_itrpm")
+position = Vector3(0, 0.05, 0)
+smoothness = 1.0
+
+[sub_resource type="Resource" id="Resource_vqx6e"]
+script = ExtResource("2_8pm7h")
+preset = ExtResource("5_65jbs")
+albedo = Color(0.62, 0.62, 0.64, 1)
+solids = Array[ExtResource("1_b0fns")]([SubResource("Resource_76l03"), SubResource("Resource_8onva")])
+
+[resource]
+script = ExtResource("6_e06m7")
+groups = Array[ExtResource("2_8pm7h")]([SubResource("Resource_u3au6"), SubResource("Resource_cp6io"), SubResource("Resource_vqx6e")])
+cutters = Array[ExtResource("1_b0fns")]([SubResource("Resource_kpb83"), SubResource("Resource_3y2vf"), SubResource("Resource_78j6s"), SubResource("Resource_glxf0"), SubResource("Resource_qb8j0")])

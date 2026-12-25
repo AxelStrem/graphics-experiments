@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://Experiments/RayMarch/prefabs/arch/arch.gdshader" id="1_l1d2s"]
+[ext_resource type="ArrayMesh" path="res://Experiments/RayMarch/prefabs/arch/arch_hull.res" id="2_4564e"]
+[ext_resource type="Shape3D" path="res://Experiments/RayMarch/prefabs/arch/arch_collider.res" id="3_61epq"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_354qk"]
+render_priority = 0
+shader = ExtResource("1_l1d2s")
+shader_parameter/hull_margin = 0.3121267685890198
+shader_parameter/cut0_size = Vector4(1.6, 2, 2, 0)
+shader_parameter/cut0_at = Vector3(0, 1.5, 0)
+shader_parameter/cut1_size = Vector4(2, 1.6, 1.6, 0)
+shader_parameter/cut1_at = Vector3(0, 3.5, 0)
+shader_parameter/cut1_turn = Basis(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08)
+shader_parameter/g0_s0_size = Vector4(4.5, 4, 1.2, 0)
+shader_parameter/g0_s0_at = Vector3(0, 3.7, 0)
+shader_parameter/g0_s1_size = Vector4(4, 1.1, 1.1, 0)
+shader_parameter/g0_s1_at = Vector3(0, 3.7, 0)
+shader_parameter/g0_s1_copies = Vector3(2, 1, 1)
+shader_parameter/g0_s1_spacing = Vector3(9, 1, 1)
+shader_parameter/g0_s1_round = 0.8
+shader_parameter/g0_s2_size = Vector4(4.7, 0.4, 1.5, 0)
+shader_parameter/g0_s2_at = Vector3(0, 7.4, 0)
+shader_parameter/g0_shell_depth = 0.7
+shader_parameter/g0_iterations = 6.0
+shader_parameter/g0_cell = Vector3(1.125, 1.3333334, 1.2)
+shader_parameter/g0_cell_shift = Vector3(1, 0, 0)
+shader_parameter/g0_fold_scale = 3.0
+shader_parameter/g0_fold_offset = Vector3(1, 1, 1)
+shader_parameter/g0_fold_rotation = Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
+shader_parameter/g0_color_surface = Color(0.72, 0.6, 0.45, 1)
+shader_parameter/g0_color_deep = Color(0.36, 0.2559312, 0.03923999, 1)
+shader_parameter/g0_color_trap_a = Color(0.61200005, 0.5551146, 0.218178, 1)
+shader_parameter/g0_color_trap_b = Color(0.79200006, 0.28461313, 0.243144, 1)
+shader_parameter/g0_trap_strength = 0.7
+shader_parameter/g0_color_mode = 0
+shader_parameter/g0_palette_mid = null
+shader_parameter/g0_palette_swing = null
+shader_parameter/g0_palette_rate = null
+shader_parameter/g0_palette_phase = null
+shader_parameter/g0_crease_color = null
+shader_parameter/g0_crease_energy = null
+shader_parameter/g0_metallic = 0.0
+shader_parameter/g0_roughness = 0.9
+shader_parameter/g1_s0_size = Vector4(2.15, 0.39999998, 0, 0)
+shader_parameter/g1_s0_at = Vector3(0, 3.5, 0)
+shader_parameter/g1_s0_turn = Basis(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08)
+shader_parameter/g1_s0_copies = Vector3(1, 1, 2)
+shader_parameter/g1_s0_spacing = Vector3(1, 1, 2.4)
+shader_parameter/g1_s1_size = Vector4(3, 1.5, 2.5, 0)
+shader_parameter/g1_s1_at = Vector3(0, 2, 0)
+shader_parameter/g1_shell_depth = 0.23999998569488523
+shader_parameter/g1_iterations = 6.0
+shader_parameter/g1_cell = Vector3(0.3299943, 0.39999998, 0.3299943)
+shader_parameter/g1_cell_shift = Vector3(1.2725934, 0, 0)
+shader_parameter/g1_fold_scale = 3.0
+shader_parameter/g1_fold_offset = Vector3(1, 1, 1)
+shader_parameter/g1_fold_rotation = Basis(0.9848077, -0.17364818, 0, 0.17364818, 0.9848077, 0, 0, 0, 1)
+shader_parameter/g1_color_surface = Color(0.77699995, 0.57699996, 0.3, 1)
+shader_parameter/g1_color_deep = Color(0.38849998, 0.27222687, 0, 1)
+shader_parameter/g1_color_trap_a = Color(0.66045, 0.58528525, 0.03033484, 1)
+shader_parameter/g1_color_trap_b = Color(0.85469997, 0.08607921, 0, 1)
+shader_parameter/g1_trap_strength = 0.5
+shader_parameter/g1_color_mode = 0
+shader_parameter/g1_palette_mid = null
+shader_parameter/g1_palette_swing = null
+shader_parameter/g1_palette_rate = null
+shader_parameter/g1_palette_phase = null
+shader_parameter/g1_crease_color = null
+shader_parameter/g1_crease_energy = null
+shader_parameter/g1_metallic = 0.85
+shader_parameter/g1_roughness = 0.38
+shader_parameter/g1_spin_speed = 0.06981317007977318
+shader_parameter/g1_spin_axis = Vector3(0, 0, 1)
+shader_parameter/g1_sectors = 12.0
+shader_parameter/max_steps = 96
+shader_parameter/relaxation = 1.0
+shader_parameter/detail_pixels = null
+shader_parameter/detail_grazing = null
+shader_parameter/hit_pixels = null
+shader_parameter/view_scale = null
+shader_parameter/shadow_mode = null
+shader_parameter/shadow_iterations = null
+shader_parameter/shadow_steps = null
+shader_parameter/shadow_push = null
+shader_parameter/ao_strength = null
+shader_parameter/ao_direct = null
+shader_parameter/debug_view = null
+
+[node name="Arch" type="StaticBody3D" unique_id=740150972]
+
+[node name="Hull" type="MeshInstance3D" parent="." unique_id=2112788805]
+material_override = SubResource("ShaderMaterial_354qk")
+mesh = ExtResource("2_4564e")
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=1842468945]
+shape = ExtResource("3_61epq")

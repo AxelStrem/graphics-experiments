@@ -1,0 +1,103 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://Experiments/RayMarch/prefabs/tower/tower.gdshader" id="1_re5oc"]
+[ext_resource type="ArrayMesh" path="res://Experiments/RayMarch/prefabs/tower/tower_hull.res" id="2_3f86b"]
+[ext_resource type="Shape3D" path="res://Experiments/RayMarch/prefabs/tower/tower_collider.res" id="3_xt0xx"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jmhun"]
+render_priority = 0
+shader = ExtResource("1_re5oc")
+shader_parameter/hull_margin = 0.7760206351280213
+shader_parameter/g0_s0_size = Vector4(6, 3.2, 2.5, 0)
+shader_parameter/g0_s0_at = Vector3(0, 5.7, 0)
+shader_parameter/g0_s1_size = Vector4(0.9, 3.9, 3.9, 0)
+shader_parameter/g0_s1_at = Vector3(0, 0.6, 0)
+shader_parameter/g0_s1_round = 1.2
+shader_parameter/g0_s2_size = Vector4(1.1, 3.2, 3.2, 0)
+shader_parameter/g0_s2_at = Vector3(0, 12.1, 0)
+shader_parameter/g0_s2_round = 1.0
+shader_parameter/g0_s3_size = Vector4(1, 2.5, 2.5, 0)
+shader_parameter/g0_s3_at = Vector3(0, 13.2, 0)
+shader_parameter/g0_s4_size = Vector4(4.5, 0.6, 0.45, 0)
+shader_parameter/g0_s4_at = Vector3(0, 13.2, 0)
+shader_parameter/g0_s5_size = Vector4(4.5, 0.6, 0.45, 0)
+shader_parameter/g0_s5_at = Vector3(0, 13.2, 0)
+shader_parameter/g0_s5_turn = Basis(0.49999997, 0, -0.86602545, 0, 1, 0, 0.86602545, 0, 0.49999997)
+shader_parameter/g0_s6_size = Vector4(4.5, 0.6, 0.45, 0)
+shader_parameter/g0_s6_at = Vector3(0, 13.2, 0)
+shader_parameter/g0_s6_turn = Basis(-0.50000006, 0, -0.8660254, 0, 1, 0, 0.8660254, 0, -0.50000006)
+shader_parameter/g0_s7_size = Vector4(4.5, 1, 0.25, 0)
+shader_parameter/g0_s7_at = Vector3(0, 7, 0)
+shader_parameter/g0_s7_turn = Basis(0.7071068, 0, -0.7071068, 0, 1, 0, 0.7071068, 0, 0.7071068)
+shader_parameter/g0_s8_size = Vector4(4.5, 1, 0.25, 0)
+shader_parameter/g0_s8_at = Vector3(0, 7, 0)
+shader_parameter/g0_s8_turn = Basis(-0.7071068, 0, -0.7071068, 0, 1, 0, 0.7071068, 0, -0.7071068)
+shader_parameter/g0_s9_size = Vector4(0.8, 1.4, 1.2, 0)
+shader_parameter/g0_s9_at = Vector3(0, 1.1, 3.4)
+shader_parameter/g0_shell_depth = 0.45
+shader_parameter/g0_iterations = 9.0
+shader_parameter/g0_cell = Vector3(1.6, 1.5, 1.6)
+shader_parameter/g0_cell_shift = Vector3(1, 1, 1)
+shader_parameter/g0_fold_scale = 1.6
+shader_parameter/g0_fold_offset = Vector3(1, 1, 1)
+shader_parameter/g0_fold_rotation = Basis(0.81915206, -0.57357645, 0, 0.5198368, 0.74240386, -0.42261827, 0.24240388, 0.34618863, 0.90630776)
+shader_parameter/g0_color_surface = Color(0.72, 0.6, 0.45, 1)
+shader_parameter/g0_color_deep = Color(0.36, 0.2559312, 0.03923999, 1)
+shader_parameter/g0_color_trap_a = Color(0.61200005, 0.5551146, 0.218178, 1)
+shader_parameter/g0_color_trap_b = Color(0.79200006, 0.28461313, 0.243144, 1)
+shader_parameter/g0_trap_strength = 0.7
+shader_parameter/g0_color_mode = 0
+shader_parameter/g0_palette_mid = null
+shader_parameter/g0_palette_swing = null
+shader_parameter/g0_palette_rate = null
+shader_parameter/g0_palette_phase = null
+shader_parameter/g0_crease_color = null
+shader_parameter/g0_crease_energy = null
+shader_parameter/g0_metallic = 0.0
+shader_parameter/g0_roughness = 0.9
+shader_parameter/g1_s0_size = Vector4(1.2, 0, 0, 0)
+shader_parameter/g1_s0_at = Vector3(0, 13.3, 0)
+shader_parameter/g1_shell_depth = 0.5
+shader_parameter/g1_iterations = 8.0
+shader_parameter/g1_cell = Vector3(1.2, 1.2, 1.2)
+shader_parameter/g1_cell_shift = Vector3(0, 0, 0)
+shader_parameter/g1_fold_scale = 3.0
+shader_parameter/g1_fold_offset = Vector3(2, 2, 2)
+shader_parameter/g1_fold_rotation = Basis(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258)
+shader_parameter/g1_color_surface = Color(0.206, 0.188, 0.19, 1)
+shader_parameter/g1_color_deep = Color(0.103, 0.064893745, 0.064551994, 1)
+shader_parameter/g1_color_trap_a = Color(0.1751, 0.13681099, 0.12789439, 1)
+shader_parameter/g1_color_trap_b = Color(0.2266, 0.16081119, 0.1996997, 1)
+shader_parameter/g1_trap_strength = 0.4
+shader_parameter/g1_color_mode = 0
+shader_parameter/g1_palette_mid = null
+shader_parameter/g1_palette_swing = null
+shader_parameter/g1_palette_rate = null
+shader_parameter/g1_palette_phase = null
+shader_parameter/g1_crease_color = Color(1, 0.35, 0.08, 1)
+shader_parameter/g1_crease_energy = 4.0
+shader_parameter/g1_metallic = 0.0
+shader_parameter/g1_roughness = 0.9
+shader_parameter/g1_fold_min_radius2 = 0.25
+shader_parameter/max_steps = 96
+shader_parameter/relaxation = 0.7
+shader_parameter/detail_pixels = null
+shader_parameter/detail_grazing = null
+shader_parameter/hit_pixels = null
+shader_parameter/view_scale = null
+shader_parameter/shadow_mode = null
+shader_parameter/shadow_iterations = null
+shader_parameter/shadow_steps = null
+shader_parameter/shadow_push = null
+shader_parameter/ao_strength = null
+shader_parameter/ao_direct = null
+shader_parameter/debug_view = null
+
+[node name="Tower" type="StaticBody3D" unique_id=810307034]
+
+[node name="Hull" type="MeshInstance3D" parent="." unique_id=1032286994]
+material_override = SubResource("ShaderMaterial_jmhun")
+mesh = ExtResource("2_3f86b")
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=2079542967]
+shape = ExtResource("3_xt0xx")

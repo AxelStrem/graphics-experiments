@@ -1,0 +1,187 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_88gh2"]
+[ext_resource type="Shader" path="res://Experiments/RayMarch/shaders/box_menger.gdshader" id="2_gblqp"]
+[ext_resource type="PackedScene" path="res://Experiments/RayMarch/prefabs/arch/arch.tscn" id="3_ly5g5"]
+[ext_resource type="PackedScene" path="res://Experiments/RayMarch/prefabs/tower/tower.tscn" id="4_oohn4"]
+[ext_resource type="PackedScene" path="res://Experiments/RayMarch/prefabs/hall/hall.tscn" id="5_ao16f"]
+[ext_resource type="PackedScene" path="res://Experiments/RayMarch/prefabs/dome/dome.tscn" id="6_t4mcw"]
+[ext_resource type="PackedScene" path="res://Experiments/RayMarch/prefabs/bridge/bridge.tscn" id="7_cj8m0"]
+[ext_resource type="PackedScene" path="res://Experiments/RayMarch/prefabs/stairs/stairs.tscn" id="8_ncwsw"]
+
+[sub_resource type="Sky" id="Sky_ju66r"]
+sky_material = ExtResource("1_88gh2")
+
+[sub_resource type="Environment" id="Environment_i30hn"]
+background_mode = 2
+sky = SubResource("Sky_ju66r")
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.62, 0.66, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+tonemap_exposure = 0.85
+tonemap_white = 3.29
+ssao_enabled = true
+ssao_radius = 2.0
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.8
+glow_bloom = 0.05
+glow_hdr_threshold = 1.3
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_om8qo"]
+render_priority = 0
+shader = ExtResource("2_gblqp")
+shader_parameter/solid = Vector4(1000, 0.5, 1000, 0)
+shader_parameter/cell = Vector3(0.5, 0.5, 0.5)
+shader_parameter/cell_shift = Vector3(1, 0, 1)
+shader_parameter/sectors = null
+shader_parameter/mirror_folds = null
+shader_parameter/mirror_normal = null
+shader_parameter/mapping_bound = null
+shader_parameter/fold_scale = 3.0
+shader_parameter/fold_offset = Vector3(1, 1, 1)
+shader_parameter/fold_rotation = Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
+shader_parameter/fold_min_radius2 = 0.25
+shader_parameter/spin_speed = null
+shader_parameter/spin_axis = null
+shader_parameter/breathe_speed = null
+shader_parameter/breathe_amount = null
+shader_parameter/shell_depth = 0.06
+shader_parameter/carve_fractal = false
+shader_parameter/iterations = 3.0
+shader_parameter/color_surface = Color(0.62, 0.62, 0.6, 1)
+shader_parameter/color_deep = Color(0.2998048, 0.31, 0.22504003, 1)
+shader_parameter/color_trap_a = Color(0.4957064, 0.527, 0.422688, 1)
+shader_parameter/color_trap_b = Color(0.68200004, 0.6122196, 0.5366241, 1)
+shader_parameter/trap_strength = 0.7
+shader_parameter/color_mode = 0
+shader_parameter/palette_mid = null
+shader_parameter/palette_swing = null
+shader_parameter/palette_rate = null
+shader_parameter/palette_phase = null
+shader_parameter/crease_color = null
+shader_parameter/crease_energy = null
+shader_parameter/metallic = 0.0
+shader_parameter/roughness = 0.9
+shader_parameter/max_steps = 96
+shader_parameter/relaxation = 1.0
+shader_parameter/detail_pixels = null
+shader_parameter/detail_grazing = null
+shader_parameter/hit_pixels = null
+shader_parameter/view_scale = null
+shader_parameter/shadow_mode = null
+shader_parameter/shadow_iterations = null
+shader_parameter/shadow_steps = null
+shader_parameter/shadow_push = null
+shader_parameter/ao_strength = null
+shader_parameter/ao_direct = null
+shader_parameter/debug_view = null
+
+[sub_resource type="BoxMesh" id="BoxMesh_vaqt5"]
+size = Vector3(2000, 1, 2000)
+
+[sub_resource type="Curve3D" id="Curve3D_s73fl"]
+_data = {
+"points": PackedVector3Array(0, 0.13333333, 3, 0, -0.13333333, -3, 0, 3, 42, 0.8333333, 0.066666685, 4.5, -0.8333333, -0.066666685, -4.5, 0, 2.2, 24, 2.3333333, -0.06666664, 1.5, -2.3333333, 0.06666664, -1.5, -5, 2.6, 15, 2.1166668, 0.06666664, 1.1666666, -2.1166668, -0.06666664, -1.1666666, -14, 2.6, 15, 0.6166668, 0.06666664, 3.3333333, -0.6166668, -0.06666664, -3.3333333, -17.7, 2.2, 8, -0.45000014, -0.033333343, 3.6666667, 0.45000014, 0.033333343, -3.6666667, -17.7, 2.2, -5, -1.7833334, 0.033333343, 1.5, 1.7833334, -0.033333343, -1.5, -15, 2.4, -14, -2.5, -0.0333333, -0.36666664, 2.5, 0.0333333, 0.36666664, -7, 2, -14, -2.3333333, 0, 0, 2.3333333, 0, 0, 0, 2.6, -11.8, -2.1666667, -0.15000002, 1.1999999, 2.1666667, 0.15000002, -1.1999999, 7, 2, -14, -1.6666666, -0.5, -0.16666667, 1.6666666, 0.5, 0.16666667, 13, 3.5, -19, -0.6666667, -0.2166667, -4, 0.6666667, 0.2166667, 4, 17, 5, -13, 0.6666667, -0.33333334, -4.3333335, -0.6666667, 0.33333334, 4.3333335, 17, 4.8, 5, 2.3333333, -0.7833333, -1.6666666, -2.3333333, 0.7833333, 1.6666666, 13, 7, 13, 3.3333333, -0.5833333, 0.33333334, -3.3333333, 0.5833333, -0.33333334, 3, 9.5, 15, 1.6666666, -0.16666667, 0.6666667, -1.6666666, 0.16666667, -0.6666667, -7, 10.5, 11),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 16
+
+[node name="Citadel" type="Node3D" unique_id=922998827]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1856490053]
+environment = SubResource("Environment_i30hn")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1714805167]
+transform = Transform3D(0.8660254, 0.38302222, -0.32139382, 0, 0.64278764, 0.76604444, 0.5, -0.66341394, 0.5566704, 0, 0, 0)
+light_color = Color(1, 0.945, 0.855, 1)
+light_energy = 1.25
+light_angular_distance = 1.3
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 2.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 200.0
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1758461742]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+material_override = SubResource("ShaderMaterial_om8qo")
+mesh = SubResource("BoxMesh_vaqt5")
+
+[node name="Prefabs" type="Node3D" parent="." unique_id=599201805]
+
+[node name="Arch" parent="Prefabs" unique_id=740150972 instance=ExtResource("3_ly5g5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 22)
+
+[node name="Arch2" parent="Prefabs" unique_id=956898348 instance=ExtResource("3_ly5g5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -34)
+
+[node name="Tower" parent="Prefabs" unique_id=810307034 instance=ExtResource("4_oohn4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, 22)
+
+[node name="Tower2" parent="Prefabs" unique_id=907729510 instance=ExtResource("4_oohn4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, 22)
+
+[node name="Tower3" parent="Prefabs" unique_id=1370305046 instance=ExtResource("4_oohn4")]
+transform = Transform3D(0.76604444, 0, 0.6427876, 0, 1, 0, -0.6427876, 0, 0.76604444, -24, 0, -26)
+
+[node name="Tower4" parent="Prefabs" unique_id=241465274 instance=ExtResource("4_oohn4")]
+transform = Transform3D(0.64278764, 0, -0.76604444, 0, 1, 0, 0.76604444, 0, 0.64278764, 26, 0, -24)
+
+[node name="Hall" parent="Prefabs" unique_id=1766175677 instance=ExtResource("5_ao16f")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 0)
+
+[node name="Dome" parent="Prefabs" unique_id=725081451 instance=ExtResource("6_t4mcw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -14)
+
+[node name="Bridge" parent="Prefabs" unique_id=24704133 instance=ExtResource("7_cj8m0")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 17, 0, 0)
+
+[node name="Stairs" parent="Prefabs" unique_id=1006998638 instance=ExtResource("8_ncwsw")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 17, 0, 13.4)
+
+[node name="Stairs2" parent="Prefabs" unique_id=1686655005 instance=ExtResource("8_ncwsw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0, -13.4)
+
+[node name="Shot_A_Gate" type="Camera3D" parent="." unique_id=922368827]
+transform = Transform3D(0.95103407, 0.052152608, 0.3046544, 0, 0.985662, -0.16873166, -0.30908608, 0.16046956, 0.93739814, 5, 1.9, 38)
+fov = 65.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_B_Hall" type="Camera3D" parent="." unique_id=854821045]
+transform = Transform3D(0.97588396, 0.017462403, 0.21759023, 0, 0.9967951, -0.079996414, -0.21828982, 0.07806722, 0.9727564, -17.6, 1.75, 9.2)
+near = 0.1
+far = 1500.0
+
+[node name="Shot_C_Aerial" type="Camera3D" parent="." unique_id=1379391430]
+transform = Transform3D(0.776114, -0.3037872, 0.5525942, 0, 0.8763093, 0.4817488, -0.6305926, -0.37389198, 0.68011594, 38, 34, 46)
+fov = 50.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_D_Bridge" type="Camera3D" parent="." unique_id=537998736]
+transform = Transform3D(0.67267275, -0.019902296, -0.73967236, 0, 0.99963814, -0.026897175, 0.73994005, 0.018092997, 0.6724294, 6, 1.9, 7.5)
+fov = 70.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_E_Dome" type="Camera3D" parent="." unique_id=434607059]
+transform = Transform3D(0.9985264, 0.009285, 0.05346753, 0, 0.9852543, -0.17109612, -0.054267745, 0.17084399, 0.9838025, 0.5, 1.8, -4.8)
+near = 0.1
+far = 1500.0
+
+[node name="BenchPath" type="Path3D" parent="." unique_id=797070362]
+curve = SubResource("Curve3D_s73fl")
+metadata/bench_seconds = 24.0
+
+[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=507914129]
+rotation_mode = 4
+loop = false
+
+[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=1904980335]
+fov = 60.0
+near = 0.1
+far = 1500.0

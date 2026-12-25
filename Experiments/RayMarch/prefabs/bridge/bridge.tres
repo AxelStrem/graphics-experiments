@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="RayMarchPrefab" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_csg_solid.gd" id="1_bcxlm"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_group.gd" id="2_753lc"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/mandelbox.tres" id="3_5610l"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/kaleido.tres" id="4_bir1v"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/ember.tres" id="5_olp7e"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_prefab.gd" id="6_reuuv"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_l35hr"]
+size = Vector3(18, 3.3, 4.4)
+
+[sub_resource type="Resource" id="Resource_bumk2"]
+script = ExtResource("1_bcxlm")
+mesh = SubResource("BoxMesh_l35hr")
+position = Vector3(0, 1.35, 0)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4hylf"]
+top_radius = 2.1
+bottom_radius = 2.1
+height = 6.0
+rings = 0
+
+[sub_resource type="Resource" id="Resource_2yanf"]
+script = ExtResource("1_bcxlm")
+mesh = SubResource("CylinderMesh_4hylf")
+position = Vector3(0, 0.2, 0)
+rotation_degrees = Vector3(90, 0, 0)
+operation = 1
+smoothness = 0.4
+copies = Vector3i(3, 1, 1)
+spacing = Vector3(5.4, 0, 0)
+
+[sub_resource type="Resource" id="Resource_tb5nx"]
+script = ExtResource("2_753lc")
+preset = ExtResource("3_5610l")
+albedo = Color(0.72, 0.6, 0.45, 1)
+solids = Array[ExtResource("1_bcxlm")]([SubResource("Resource_bumk2"), SubResource("Resource_2yanf")])
+shell_depth = 0.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_6lwrq"]
+size = Vector3(18, 1.4, 0.4)
+
+[sub_resource type="Resource" id="Resource_aynly"]
+script = ExtResource("1_bcxlm")
+mesh = SubResource("BoxMesh_6lwrq")
+position = Vector3(0, 3.3, 0)
+copies = Vector3i(1, 1, 2)
+spacing = Vector3(0, 0, 4.2)
+
+[sub_resource type="Resource" id="Resource_dsapy"]
+script = ExtResource("2_753lc")
+preset = ExtResource("4_bir1v")
+albedo = Color(0.62, 0.62, 0.64, 1)
+solids = Array[ExtResource("1_bcxlm")]([SubResource("Resource_aynly")])
+
+[sub_resource type="SphereMesh" id="SphereMesh_ffk43"]
+radius = 0.45
+height = 0.9
+
+[sub_resource type="Resource" id="Resource_hkua0"]
+script = ExtResource("1_bcxlm")
+mesh = SubResource("SphereMesh_ffk43")
+position = Vector3(0, 4.2, 0)
+copies = Vector3i(4, 1, 2)
+spacing = Vector3(5.4, 0, 4.2)
+
+[sub_resource type="Resource" id="Resource_cmlr1"]
+script = ExtResource("2_753lc")
+preset = ExtResource("5_olp7e")
+albedo = Color(0.62, 0.62, 0.64, 1)
+solids = Array[ExtResource("1_bcxlm")]([SubResource("Resource_hkua0")])
+
+[resource]
+script = ExtResource("6_reuuv")
+groups = Array[ExtResource("2_753lc")]([SubResource("Resource_tb5nx"), SubResource("Resource_dsapy"), SubResource("Resource_cmlr1")])

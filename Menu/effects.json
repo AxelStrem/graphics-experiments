@@ -187,6 +187,11 @@
 					"title": "Clockwork, moving",
 					"description": "Brass, chrome and banded solids whose patterns slowly turn and swell.",
 					"folder": "res://Scenes/Experiments/RayMarchClockwork"
+				},
+				{
+					"title": "Citadel of joined solids",
+					"description": "A small map of six prefabs (arch, tower, stairs, hall, dome, bridge), each several solids cut and melted into one distance field.",
+					"folder": "res://Scenes/Experiments/RayMarchCsg"
 				}
 			]
 		}

@@ -3090,7 +3090,65 @@ with the solids in the depth prepass (bottom row).
 - Close up, the bottom of the carving is a bare, dark, flat wall (`closeup.jpg`).
 - A node scaled unevenly gets the wrong amount of detail along some axes.
 - A camera inside a solid sees through it, as with any mesh.
-- Each solid is marched alone, so solids overlap but cannot blend or cut each other.
+- Each of these solids is marched alone, so they overlap but cannot blend or cut each other.
+  Prefabs, below, are for that.
+
+### Prefabs of several solids
+
+`Scenes/Experiments/RayMarchCsg/Citadel` is a small map of six prefabs, in the menu as
+"Citadel of joined solids". `Screenshots/raymarch_csg/overview.jpg` shows it, and `prefabs.jpg`
+each prefab before and after the carving. In a prefab several solids are cut out of each other
+and melted together, then marched as one, in one mesh.
+
+```
+godot --headless --path . -s res://Experiments/RayMarch/tools/gen_prefabs.gd -- [--only a,b] [--define]
+godot --headless --path . -s res://Experiments/RayMarch/tools/build_csg_map.gd
+godot --path . -s res://Experiments/RayMarch/tools/csg_test.gd -- sheet|overstep|steps|closeup|bench [--out <dir>]
+```
+
+- **What a prefab is** (`RayMarchPrefab`, `prefabs/<name>/<name>.tres`): up to 4 groups. A
+  group (`RayMarchGroup`) has one preset, one colour and a list of solids. A solid
+  (`RayMarchCsgSolid`) is a primitive mesh with a place, an operation (union, subtraction,
+  intersection), a `smoothness` that rounds the join, and `copies` in a row or grid. `cutters`
+  cut every group, and `blend` rounds the joins between groups.
+- **To change one**, edit its `.tres` and run `gen_prefabs`, which writes the shader, the hull,
+  the collider and `<name>.tscn` beside it. The first six are defined in
+  `tools/prefab_library.gd`; `--define` writes their `.tres` again, over any edits.
+- **The shader is written for each prefab**, a line for each solid. A loop over a list of
+  solids took 1.6 times as long, 2.4 times without a fractal. Sizes, places and coefficients
+  are uniforms and can be changed live, though the hull and collider need `gen_prefabs`.
+- **Cuts come before the carving**, so the cut faces are carved too. Copies count as one
+  solid: the hall's 15 columns cost what one does.
+- **The hull is made by Godot's CSG nodes.** A bounding box would not do: the camera is often
+  inside it, in an arch or a hall. Smooth joins bulge out by up to a quarter of their
+  smoothness, so the hull is grown for them, and rays may start a little outside the solid
+  (`hull_margin`). `gen_prefabs` measures how far, and fails if a solid reaches out of its hull.
+- **The collider is the uncarved solids**, with sharp joins. `collider_only` adds what is not
+  drawn, such as the ramp over the stairs, whose steps the walker cannot climb.
+
+| GPU ms, 1920x1080, RTX 3090, D3D12 | A Gate | B Hall | C Aerial | D Bridge | E Dome | Close-up |
+|---|---|---|---|---|---|---|
+| Plain meshes | 1.2 | 1.2 | 1.1 | 1.2 | 1.3 | 1.0 |
+| Solids marched, not carved | 4.9 | 5.2 | 2.9 | 3.2 | 5.7 | 5.2 |
+| **The scene as saved** | 8.2 | 10.9 | 4.5 | 6.2 | 10.4 | 10.4 |
+| As saved, plain mesh's shadows | 5.6 | 8.3 | 3.5 | 4.0 | 7.5 | 7.8 |
+
+- **It costs about twice what Blockout does**, 4.5-11 ms, and still runs in real time on this
+  card. The dearest views are inside the hall and close to a wall.
+- **Marching the joined solids is half to two thirds of it**, before any fractal.
+- **Shadows cost 1-3 ms more than the plain mesh's.**
+- Each number is the median of 3 bursts, timed as above. They differ by up to 1.4 ms, and by
+  2.1 ms for A as saved.
+- Leaving the fractals out while a ray is still outside the solids saves 5-14%.
+
+What to know when making one:
+
+- The cells are fitted to a group's first solid, and so is the depth of the carving. Put the
+  solid that shows most first. For walls thinner than it, set the group's `shell_depth`.
+- One group with a Mandelbox preset shortens the steps of the whole prefab to 0.7.
+- The `SURFACE` mapping is for single solids; a group gets the grid instead.
+- A prism cannot be in a smooth union: its hull is not grown.
+- Copies must not touch each other.
 
 ## Rebuilding the baseline scenes
 

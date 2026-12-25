@@ -1,0 +1,95 @@
+[gd_resource type="Resource" script_class="RayMarchPrefab" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_csg_solid.gd" id="1_xqbsu"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_group.gd" id="2_vjpmv"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/menger.tres" id="3_vquim"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/clockwork.tres" id="4_1oqcj"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_prefab.gd" id="5_htp70"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_2htpn"]
+size = Vector3(3.2, 4, 4)
+
+[sub_resource type="Resource" id="Resource_jcbv8"]
+script = ExtResource("1_xqbsu")
+mesh = SubResource("BoxMesh_2htpn")
+position = Vector3(0, 1.5, 0)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_i1ryb"]
+top_radius = 1.6
+bottom_radius = 1.6
+height = 4.0
+rings = 0
+
+[sub_resource type="Resource" id="Resource_r7jys"]
+script = ExtResource("1_xqbsu")
+mesh = SubResource("CylinderMesh_i1ryb")
+position = Vector3(0, 3.5, 0)
+rotation_degrees = Vector3(90, 0, 0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_qjujs"]
+size = Vector3(9, 8, 2.4)
+
+[sub_resource type="Resource" id="Resource_dg0di"]
+script = ExtResource("1_xqbsu")
+mesh = SubResource("BoxMesh_qjujs")
+position = Vector3(0, 3.7, 0)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_oj5sy"]
+top_radius = 1.1
+bottom_radius = 1.1
+height = 8.0
+rings = 0
+
+[sub_resource type="Resource" id="Resource_qdcaa"]
+script = ExtResource("1_xqbsu")
+mesh = SubResource("CylinderMesh_oj5sy")
+position = Vector3(0, 3.7, 0)
+smoothness = 0.8
+copies = Vector3i(2, 1, 1)
+spacing = Vector3(9, 0, 0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ewts4"]
+size = Vector3(9.4, 0.8, 3)
+
+[sub_resource type="Resource" id="Resource_gd8am"]
+script = ExtResource("1_xqbsu")
+mesh = SubResource("BoxMesh_ewts4")
+position = Vector3(0, 7.4, 0)
+
+[sub_resource type="Resource" id="Resource_w3rtl"]
+script = ExtResource("2_vjpmv")
+preset = ExtResource("3_vquim")
+albedo = Color(0.72, 0.6, 0.45, 1)
+solids = Array[ExtResource("1_xqbsu")]([SubResource("Resource_dg0di"), SubResource("Resource_qdcaa"), SubResource("Resource_gd8am")])
+
+[sub_resource type="TorusMesh" id="TorusMesh_rsrl6"]
+inner_radius = 1.75
+outer_radius = 2.55
+
+[sub_resource type="Resource" id="Resource_7xc56"]
+script = ExtResource("1_xqbsu")
+mesh = SubResource("TorusMesh_rsrl6")
+position = Vector3(0, 3.5, 0)
+rotation_degrees = Vector3(90, 0, 0)
+copies = Vector3i(1, 1, 2)
+spacing = Vector3(0, 0, 2.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_d40cx"]
+size = Vector3(6, 3, 5)
+
+[sub_resource type="Resource" id="Resource_yt3oq"]
+script = ExtResource("1_xqbsu")
+mesh = SubResource("BoxMesh_d40cx")
+position = Vector3(0, 2, 0)
+operation = 1
+
+[sub_resource type="Resource" id="Resource_g80b6"]
+script = ExtResource("2_vjpmv")
+preset = ExtResource("4_1oqcj")
+albedo = Color(0.75, 0.55, 0.3, 1)
+solids = Array[ExtResource("1_xqbsu")]([SubResource("Resource_7xc56"), SubResource("Resource_yt3oq")])
+
+[resource]
+script = ExtResource("5_htp70")
+groups = Array[ExtResource("2_vjpmv")]([SubResource("Resource_w3rtl"), SubResource("Resource_g80b6")])
+cutters = Array[ExtResource("1_xqbsu")]([SubResource("Resource_jcbv8"), SubResource("Resource_r7jys")])

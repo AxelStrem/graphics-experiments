@@ -1,0 +1,136 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"plain": {
+			"A_Gate": {
+				"ms": 1.17,
+				"quiet_bursts": 3,
+				"spread": 0.28
+			},
+			"B_Hall": {
+				"ms": 1.17,
+				"quiet_bursts": 3,
+				"spread": 0.11
+			},
+			"C_Aerial": {
+				"ms": 1.1,
+				"quiet_bursts": 3,
+				"spread": 0.2
+			},
+			"Closeup": {
+				"ms": 1.03,
+				"quiet_bursts": 3,
+				"spread": 0.12
+			},
+			"D_Bridge": {
+				"ms": 1.15,
+				"quiet_bursts": 3,
+				"spread": 0.03
+			},
+			"E_Dome": {
+				"ms": 1.25,
+				"quiet_bursts": 3,
+				"spread": 0.23
+			}
+		},
+		"saved": {
+			"A_Gate": {
+				"ms": 8.15,
+				"quiet_bursts": 3,
+				"spread": 2.13
+			},
+			"B_Hall": {
+				"ms": 10.88,
+				"quiet_bursts": 3,
+				"spread": 1.37
+			},
+			"C_Aerial": {
+				"ms": 4.46,
+				"quiet_bursts": 3,
+				"spread": 0.75
+			},
+			"Closeup": {
+				"ms": 10.43,
+				"quiet_bursts": 3,
+				"spread": 1.05
+			},
+			"D_Bridge": {
+				"ms": 6.17,
+				"quiet_bursts": 3,
+				"spread": 0.42
+			},
+			"E_Dome": {
+				"ms": 10.43,
+				"quiet_bursts": 3,
+				"spread": 0.72
+			}
+		},
+		"saved_shadow_mesh": {
+			"A_Gate": {
+				"ms": 5.63,
+				"quiet_bursts": 3,
+				"spread": 0.41
+			},
+			"B_Hall": {
+				"ms": 8.34,
+				"quiet_bursts": 3,
+				"spread": 0.33
+			},
+			"C_Aerial": {
+				"ms": 3.45,
+				"quiet_bursts": 3,
+				"spread": 0.52
+			},
+			"Closeup": {
+				"ms": 7.76,
+				"quiet_bursts": 3,
+				"spread": 0.87
+			},
+			"D_Bridge": {
+				"ms": 3.97,
+				"quiet_bursts": 3,
+				"spread": 0.24
+			},
+			"E_Dome": {
+				"ms": 7.54,
+				"quiet_bursts": 3,
+				"spread": 1.06
+			}
+		},
+		"uncarved": {
+			"A_Gate": {
+				"ms": 4.86,
+				"quiet_bursts": 3,
+				"spread": 1.1
+			},
+			"B_Hall": {
+				"ms": 5.2,
+				"quiet_bursts": 3,
+				"spread": 0.66
+			},
+			"C_Aerial": {
+				"ms": 2.92,
+				"quiet_bursts": 3,
+				"spread": 0.73
+			},
+			"Closeup": {
+				"ms": 5.18,
+				"quiet_bursts": 3,
+				"spread": 0.33
+			},
+			"D_Bridge": {
+				"ms": 3.19,
+				"quiet_bursts": 3,
+				"spread": 0.42
+			},
+			"E_Dome": {
+				"ms": 5.71,
+				"quiet_bursts": 3,
+				"spread": 0.61
+			}
+		}
+	},
+	"size": "1920x1080"
+}

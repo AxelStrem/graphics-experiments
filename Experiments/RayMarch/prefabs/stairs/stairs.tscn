@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://Experiments/RayMarch/prefabs/stairs/stairs.gdshader" id="1_loooc"]
+[ext_resource type="ArrayMesh" path="res://Experiments/RayMarch/prefabs/stairs/stairs_hull.res" id="2_u2mqi"]
+[ext_resource type="Shape3D" path="res://Experiments/RayMarch/prefabs/stairs/stairs_collider.res" id="3_hu4yo"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kakrm"]
+render_priority = 0
+shader = ExtResource("1_loooc")
+shader_parameter/hull_margin = 0.0010181615352630616
+shader_parameter/g0_s0_size = Vector4(2, 1.65, 2.25, 0)
+shader_parameter/g0_s0_at = Vector3(0, 1.35, 2.25)
+shader_parameter/g0_s1_size = Vector4(2.5, 1.55, 0.375, 0)
+shader_parameter/g0_s1_at = Vector3(0, 1.8499999, 0.075)
+shader_parameter/g0_s2_size = Vector4(2.5, 1.4, 0.6, 0)
+shader_parameter/g0_s2_at = Vector3(0, 2, 0.3)
+shader_parameter/g0_s3_size = Vector4(2.5, 1.25, 0.825, 0)
+shader_parameter/g0_s3_at = Vector3(0, 2.15, 0.525)
+shader_parameter/g0_s4_size = Vector4(2.5, 1.1, 1.05, 0)
+shader_parameter/g0_s4_at = Vector3(0, 2.3, 0.74999994)
+shader_parameter/g0_s5_size = Vector4(2.5, 0.95, 1.275, 0)
+shader_parameter/g0_s5_at = Vector3(0, 2.45, 0.97499996)
+shader_parameter/g0_s6_size = Vector4(2.5, 0.8, 1.5, 0)
+shader_parameter/g0_s6_at = Vector3(0, 2.6, 1.2)
+shader_parameter/g0_s7_size = Vector4(2.5, 0.65, 1.725, 0)
+shader_parameter/g0_s7_at = Vector3(0, 2.75, 1.4250001)
+shader_parameter/g0_s8_size = Vector4(2.5, 0.5, 1.95, 0)
+shader_parameter/g0_s8_at = Vector3(0, 2.9, 1.6500001)
+shader_parameter/g0_s9_size = Vector4(2.5, 0.35, 2.175, 0)
+shader_parameter/g0_s9_at = Vector3(0, 3.05, 1.875)
+shader_parameter/g0_shell_depth = 0.1
+shader_parameter/g0_iterations = 3.0
+shader_parameter/g0_cell = Vector3(0.5, 0.55, 0.45)
+shader_parameter/g0_cell_shift = Vector3(1, 0, 0)
+shader_parameter/g0_fold_scale = 3.0
+shader_parameter/g0_fold_offset = Vector3(1, 1, 1)
+shader_parameter/g0_fold_rotation = Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
+shader_parameter/g0_color_surface = Color(0.62, 0.62, 0.64, 1)
+shader_parameter/g0_color_deep = Color(0.2433344, 0.23288001, 0.32, 1)
+shader_parameter/g0_color_trap_a = Color(0.46912527, 0.43703607, 0.544, 1)
+shader_parameter/g0_color_trap_b = Color(0.554928, 0.62648255, 0.704, 1)
+shader_parameter/g0_trap_strength = 0.7
+shader_parameter/g0_color_mode = 0
+shader_parameter/g0_palette_mid = null
+shader_parameter/g0_palette_swing = null
+shader_parameter/g0_palette_rate = null
+shader_parameter/g0_palette_phase = null
+shader_parameter/g0_crease_color = null
+shader_parameter/g0_crease_energy = null
+shader_parameter/g0_metallic = 0.0
+shader_parameter/g0_roughness = 0.9
+shader_parameter/g1_s0_size = Vector4(0.25, 0.8, 2.8, 0)
+shader_parameter/g1_s0_at = Vector3(0, 1.65, 2.1)
+shader_parameter/g1_s0_turn = Basis(1, 0, 0, 0, 0.83205026, -0.5547002, 0, 0.5547002, 0.83205026)
+shader_parameter/g1_s0_copies = Vector3(2, 1, 1)
+shader_parameter/g1_s0_spacing = Vector3(4.1, 1, 1)
+shader_parameter/g1_s1_size = Vector4(3, 3, 2.375, 0)
+shader_parameter/g1_s1_at = Vector3(0, 2.7, 2.125)
+shader_parameter/g1_shell_depth = 0.15
+shader_parameter/g1_iterations = 9.0
+shader_parameter/g1_cell = Vector3(0.25, 0.26666668, 0.25454545)
+shader_parameter/g1_cell_shift = Vector3(0, 0, 0)
+shader_parameter/g1_fold_scale = 1.6
+shader_parameter/g1_fold_offset = Vector3(1, 1, 1)
+shader_parameter/g1_fold_rotation = Basis(0.81915206, -0.57357645, 0, 0.5198368, 0.74240386, -0.42261827, 0.24240388, 0.34618863, 0.90630776)
+shader_parameter/g1_color_surface = Color(0.72, 0.6, 0.45, 1)
+shader_parameter/g1_color_deep = Color(0.36, 0.2559312, 0.03923999, 1)
+shader_parameter/g1_color_trap_a = Color(0.61200005, 0.5551146, 0.218178, 1)
+shader_parameter/g1_color_trap_b = Color(0.79200006, 0.28461313, 0.243144, 1)
+shader_parameter/g1_trap_strength = 0.7
+shader_parameter/g1_color_mode = 0
+shader_parameter/g1_palette_mid = null
+shader_parameter/g1_palette_swing = null
+shader_parameter/g1_palette_rate = null
+shader_parameter/g1_palette_phase = null
+shader_parameter/g1_crease_color = null
+shader_parameter/g1_crease_energy = null
+shader_parameter/g1_metallic = 0.0
+shader_parameter/g1_roughness = 0.9
+shader_parameter/max_steps = 96
+shader_parameter/relaxation = 1.0
+shader_parameter/detail_pixels = null
+shader_parameter/detail_grazing = null
+shader_parameter/hit_pixels = null
+shader_parameter/view_scale = null
+shader_parameter/shadow_mode = null
+shader_parameter/shadow_iterations = null
+shader_parameter/shadow_steps = null
+shader_parameter/shadow_push = null
+shader_parameter/ao_strength = null
+shader_parameter/ao_direct = null
+shader_parameter/debug_view = null
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_kcutg"]
+points = PackedVector3Array(1.8, 0.25, 2.704164, 1.8, -0.25, 2.704164, 1.8, 0.25, -2.7041636, -1.8, 0.25, 2.704164, -1.8, -0.25, 2.704164, 1.8, -0.25, -2.7041636, -1.8, 0.25, -2.7041636, -1.8, -0.25, -2.7041636)
+
+[node name="Stairs" type="StaticBody3D" unique_id=1006998638]
+
+[node name="Hull" type="MeshInstance3D" parent="." unique_id=645851546]
+material_override = SubResource("ShaderMaterial_kakrm")
+mesh = ExtResource("2_u2mqi")
+
+[node name="Collision" type="CollisionShape3D" parent="." unique_id=1403046159]
+shape = ExtResource("3_hu4yo")
+
+[node name="Ramp" type="CollisionShape3D" parent="." unique_id=1085937390]
+transform = Transform3D(1, 0, 0, 0, 0.83205026, 0.5547002, 0, -0.5547002, 0.83205026, 0, 1.2919874, 1.938675)
+shape = SubResource("ConvexPolygonShape3D_kcutg")
