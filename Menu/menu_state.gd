@@ -12,3 +12,5 @@ static var menu_branch: Array[int] = []
 static var view_setting := 0
 ## Whether the lights of the scenes cast shadows, kept from scene to scene as well.
 static var shadows := true
+## Which of the play scene's display modes is on (display_modes.gd), kept likewise.
+static var display_mode := 0

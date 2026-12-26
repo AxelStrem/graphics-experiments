@@ -5,10 +5,12 @@ extends Node
 ##
 ## Run directly with a scene path: godot --path . res://Menu/play.tscn -- <scene.tscn>
 ## [--screenshot <file.png>], which saves a frame once the scene has settled and quits.
-## --view <n> starts with the nth of VIEW_SETTINGS, --no-shadows with the shadows off.
+## --view <n> starts with the nth of VIEW_SETTINGS, --no-shadows with the shadows off,
+## --mode <n> with the nth display mode (display_modes.gd), counted from 0 as well.
 
 const State := preload("res://Menu/menu_state.gd")
 const ViewScaling := preload("res://Tools/view_scaling.gd")
+const DisplayModes := preload("res://Menu/display_modes.gd")
 const PlayerScript := preload("res://Menu/player.gd")
 const MENU_SCENE := "res://Menu/main_menu.tscn"
 ## Bodies under a node whose name holds one of these do not block the walker: grass
@@ -36,6 +38,7 @@ var _keys_text := ""
 var _own_view: Dictionary
 ## The scene's lights that cast shadows as it was made: the only ones the H key touches.
 var _shadow_lights: Array[Light3D] = []
+var _display: DisplayModes
 
 
 func _ready() -> void:
@@ -51,6 +54,9 @@ func _ready() -> void:
 		_set_view(clampi(int(OS.get_cmdline_user_args()[view_arg + 1]), 0, VIEW_SETTINGS.size() - 1))
 	if OS.get_cmdline_user_args().has("--no-shadows"):
 		State.shadows = false
+	var mode_arg := OS.get_cmdline_user_args().find("--mode")
+	if mode_arg >= 0 and mode_arg + 1 < OS.get_cmdline_user_args().size():
+		State.display_mode = clampi(int(OS.get_cmdline_user_args()[mode_arg + 1]), 0, DisplayModes.MODES.size() - 1)
 	_build_overlay()
 	var packed: PackedScene = load(path) if path != "" and ResourceLoader.exists(path) else null
 	if packed == null:
@@ -85,11 +91,13 @@ func _ready() -> void:
 		player.copy_lens(reference)
 		_spawn = reference.global_transform
 	player.camera.make_current()
+	_display = DisplayModes.new(_scene, player.camera)
+	_display.apply(State.display_mode)
 	player.global_position = _spawn.origin
 	print("play: %s, %d collider(s) added, %d shot(s)" % [path, added, _shots.size()])
 
 	_keys_text = "WASD move   mouse look   wheel speed   Shift run   Space jump   F fly (Space/Ctrl up/down)\n" \
-			+ "1-%d jump to the scene's shots   R respawn   U upscaling   H shadows   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
+			+ "1-%d jump to the scene's shots   R respawn   U upscaling   H shadows   V display mode   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# The colliders added above are in the physics space only after a physics frame.
 	player.set_physics_process(false)
@@ -106,6 +114,8 @@ func _ready() -> void:
 ## The window outlives this scene, and the menu wants it as it was.
 func _exit_tree() -> void:
 	ViewScaling.restore(get_viewport(), _own_view)
+	if _display != null:
+		_display.restore()
 
 
 func _set_view(setting: int) -> void:
@@ -139,9 +149,10 @@ func _process(_delta: float) -> void:
 		return
 	if player.global_position.y < _spawn.origin.y - 300.0:
 		_respawn()
-	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s%s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
+	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s%s%s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
 			"FLYING" if player.flying else "walking", player.speed_scale, VIEW_SETTINGS[State.view_setting][0],
-			"" if State.shadows else "   shadows off", _keys_text]
+			"" if State.shadows else "   shadows off",
+			"" if State.display_mode == 0 else "   showing " + DisplayModes.MODES[State.display_mode][0], _keys_text]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -160,6 +171,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_view((State.view_setting + 1) % VIEW_SETTINGS.size())
 		elif event.keycode == KEY_H:
 			_set_shadows(not State.shadows)
+		elif event.keycode == KEY_V:
+			State.display_mode = (State.display_mode + 1) % DisplayModes.MODES.size()
+			_display.apply(State.display_mode)
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			var i: int = event.keycode - KEY_1
 			if i < _shots.size():

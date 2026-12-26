@@ -74,7 +74,23 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | R | back to the start |
 | U | go through the ways to draw the 3D view: native, FSR 1 at 0.77, 0.67, 0.5, 0.4 and 0.33 of the size, FSR 2 at 1.0 and 0.67. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
 | H | shadows off and on again, for every light of the scene that casts them. Kept from scene to scene; `--no-shadows` after a scene's path starts with them off. It does not reach shadows baked into splats (GaussianSplatShadowBaked, GaussianSplatShadowBoth, the trained splats), nor the ray marched shaders' own ambient occlusion, which can darken direct light too |
+| V | go through the display modes, below. Kept from scene to scene; `--mode <n>` after a scene's path starts with the nth, from 0 |
 | Esc | free the mouse (click to take it again); Esc again goes back to the menu |
+
+The display modes (`Menu/display_modes.gd`). Post-processes are off in all but the first, as
+they would draw over them. Splats are not meshes and write no depth or normals, so they
+show in the normal picture and unshaded alone.
+
+| Mode | Shows | Leaves out |
+| --- | --- | --- |
+| 0 normal picture | the scene as it is | |
+| 1 wireframe | the meshes' edges | of ray marched objects and impostors, only the hulls and quads they are drawn on |
+| 2 normals | the engine's normals, in view space, normal maps included | ray marched objects and impostors: they skip the pass these are written in |
+| 3 normals from depth | normals rebuilt from the depth buffer, ray marched surfaces and impostors too | smoothing and normal maps: every facet shows |
+| 4 depth | near white, far black, logarithmic from 5 cm to 1 km | transparent things |
+| 5 unshaded | the colours without light | light baked into splats stays |
+| 6 lighting only | light and shadow on white | ray marched objects and impostors, but for their shadows |
+| 7 overdraw | how many layers are drawn at each pixel | of ray marched objects and impostors, only the hulls and quads |
 
 The walker starts under the scene's first `Shot_*` camera, standing on whatever is
 below it, with that camera's lens. The scene is loaded as it is and not changed on disk.
