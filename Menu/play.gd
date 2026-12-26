@@ -80,7 +80,7 @@ func _ready() -> void:
 	player.global_position = _spawn.origin
 	print("play: %s, %d collider(s) added, %d shot(s)" % [path, added, _shots.size()])
 
-	_keys_text = "WASD move   mouse look   Shift run   Space jump   F fly (Space/Ctrl up/down)\n" \
+	_keys_text = "WASD move   mouse look   wheel speed   Shift run   Space jump   F fly (Space/Ctrl up/down)\n" \
 			+ "1-%d jump to the scene's shots   R respawn   U upscaling   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# The colliders added above are in the physics space only after a physics frame.
@@ -125,8 +125,8 @@ func _process(_delta: float) -> void:
 		return
 	if player.global_position.y < _spawn.origin.y - 300.0:
 		_respawn()
-	_overlay.text = "%s   %d fps   %s   %s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
-			"FLYING" if player.flying else "walking", VIEW_SETTINGS[State.view_setting][0], _keys_text]
+	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
+			"FLYING" if player.flying else "walking", player.speed_scale, VIEW_SETTINGS[State.view_setting][0], _keys_text]
 
 
 func _unhandled_input(event: InputEvent) -> void:

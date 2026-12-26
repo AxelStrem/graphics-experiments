@@ -117,10 +117,10 @@ Tree shown_at(float footprint, vec3 rd) {
 #ifdef TREE_BROAD
 	less = min(less, max(levels_most - levels_least, 0.0));
 	float levels = levels_most - less;
-	return Tree(rd, levels, pow(leaf_growth, less), 0.0);
+	return Tree(rd, levels, pow(leaf_growth, less), 0.0, FAR);
 #else
 	float coat = clamp(2.5 * footprint / needle_size - 0.3, 0.0, 1.0);
-	return Tree(rd, 1.0, 1.0, coat);
+	return Tree(rd, 1.0, 1.0, coat, FAR);
 #endif
 }
 
@@ -196,19 +196,23 @@ void fragment() {
 		along = length(v_ray);
 		tree = shown_at(pixel * now_away / s, rd);
 	}
+	// The least distance that counts as a hit, however small a pixel is there.
+	float least = detail_levels > 0.0 && !IN_SHADOW_PASS ? 2e-5 : 2e-4;
 	// Where the ray leaves the box.
 	vec3 safe = mix(rd, vec3(1e-6), lessThan(abs(rd), vec3(1e-6)));
 #ifdef INSIDE
 	// From the camera, or where it comes into the box.
 	from = v_pos - rd * along;
+	// The camera's near plane (Z is reversed), in local units.
+	float near_plane = PROJECTION_MATRIX[3][2] / (1.0 + PROJECTION_MATRIX[2][2]) / length(MODEL_MATRIX[0].xyz);
 	vec3 to_front = (-sign(safe) * hull_half - from) / safe;
-	float start = max(max(to_front.x, max(to_front.y, to_front.z)), 0.05);
+	float start = max(max(to_front.x, max(to_front.y, to_front.z)), detail_levels > 0.0 ? min(near_plane, 0.05) : 0.05);
 	from += rd * start;
 	along = start;
 #endif
 	vec3 to_back = (sign(safe) * hull_half - from) / safe;
 	float last = min(to_back.x, min(to_back.y, to_back.z));
-	float eps = IN_SHADOW_PASS ? 0.003 * s : max(pixel * along * hit_pixels, 2e-4 * s);
+	float eps = IN_SHADOW_PASS ? 0.003 * s : max(pixel * along * hit_pixels, least * s);
 	// The wind's bend stretches space by this much at most.
 	float shorter = relaxation / (1.0 + 2.4 * length(now_wind.xy) / tree_height + 2.0 * wind_wave);
 
@@ -235,21 +239,29 @@ void fragment() {
 			if (t > last) {
 				discard;
 			}
-			eps = IN_SHADOW_PASS ? eps : max(pixel * (along + t) * hit_pixels, 2e-4 * s);
+			eps = IN_SHADOW_PASS ? eps : max(pixel * (along + t) * hit_pixels, least * s);
+		}
+		if (!IN_SHADOW_PASS) {
+			tree.fine = pixel * (along + t) / s;
 		}
 		d = carved(from + rd * t, tree, trap, bark);
+		// How far it goes on into the next part of space: not past the finest needles there.
+		float over = 3e-3 * s;
+		if (detail_levels > 0.0 && !IN_SHADOW_PASS) {
+			over = clamp(0.01 * (along + t), 0.1 * over, over);
+		}
 		used = i + 1;
 		// A ray that creeps along the leaves counts as a hit sooner and sooner: the few that need
 		// very many steps would cost more than all the others, which wait for them.
 		if (d < eps * (1.0 + creep * max(float(i) - 0.25 * float(steps), 0.0))) {
 			break;
 		}
-		t += min(d * shorter, trap.z + max(eps, 3e-3 * s));
+		t += min(d * shorter, trap.z + max(eps, over));
 		if (t > last) {
 			discard;
 		}
 		if (!IN_SHADOW_PASS) {
-			eps = max(pixel * (along + t) * hit_pixels, 2e-4 * s);
+			eps = max(pixel * (along + t) * hit_pixels, least * s);
 		}
 	}
 	// Out of steps, with nothing here.
@@ -277,7 +289,7 @@ void fragment() {
 		vec4 unused;
 		vec4 nowhere;
 		vec2 k = vec2(1.0, -1.0);
-		float e = max(eps, 5e-4 * s);
+		float e = max(eps, detail_levels > 0.0 ? least * s : 5e-4 * s);
 		vec3 n = normalize(k.xyy * carved(hit + k.xyy * e, tree, unused, nowhere) + k.yyx * carved(hit + k.yyx * e, tree, unused, nowhere)
 				+ k.yxy * carved(hit + k.yxy * e, tree, unused, nowhere) + k.xxx * carved(hit + k.xxx * e, tree, unused, nowhere) + 1e-12);
 		vec3 at = to_tree(hit);
@@ -332,6 +344,12 @@ void fragment() {
 			SPECULAR = 0.0;
 			float x = float(used) / float(max_steps);
 			EMISSION = clamp(vec3(3.0 * x - 1.0, 2.0 - abs(4.0 * x - 2.0), 1.5 - 3.0 * x), vec3(0.0), vec3(1.0));
+		} else if (debug_view == 2) {
+			// How far the camera is, in metres, and the kind of surface, for tools/close_test.gd to aim by.
+			ALBEDO = vec3(0.0);
+			SPECULAR = 0.0;
+			BACKLIGHT = vec3(0.0);
+			EMISSION = vec3(length(surf_view), trap.x, 1.0);
 		}
 	}
 }

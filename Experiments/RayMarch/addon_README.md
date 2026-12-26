@@ -66,6 +66,12 @@ distances at which it is open and shut. `life_sway` and `life_rate` are how far 
 The collider is the stem or body alone, and a camera may go into the box. Nothing needs baking. Use a sun
 with `light_angular_distance` 0: a blurred one leaves dots in the shadows of small things.
 
+## Detail up close
+
+Trees and plants grow finer needles, leaflets, teeth, veins and buds as the camera comes within a metre or so.
+`detail_levels` in the preset is how many levels of them there are; 0 turns them off, which is up to
+1.8 times cheaper from 5 cm. Give the camera a `near` of about 0.02 to come that close.
+
 ## Any other mesh
 
 Bake its distance field first, in a window (`--headless` has no GPU):

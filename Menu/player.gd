@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## own capsule and camera, so it needs no scene file. The origin is at the feet.
 ##
 ## WASD move, mouse look, Shift run, Space jump (up while flying), Ctrl down while
-## flying, F toggles flying with no collision. The play scene handles Esc.
+## flying, F toggles flying with no collision, the mouse wheel sets how fast it moves. The play
+## scene handles Esc.
 
 const WALK_SPEED := 4.5
 const RUN_SPEED := 9.0
@@ -12,8 +13,17 @@ const FLY_FAST_SPEED := 40.0
 const JUMP_SPEED := 5.0
 const MOUSE_SENSITIVITY := 0.0025
 const EYE_HEIGHT := 1.65
+## What a notch of the wheel does to the speed, and how slow and fast it gets: slow enough to
+## look at a needle of a tree from a few centimetres.
+const SPEED_NOTCH := 1.25
+const SPEED_LEAST := 0.02
+const SPEED_MOST := 4.0
+## Near enough for that too. Depth is stored as a reversed float, so the far view loses nothing.
+const NEAR := 0.02
 
 var flying := false
+## Set by the wheel, for walking and flying alike.
+var speed_scale := 1.0
 var camera: Camera3D
 
 var _pitch := 0.0
@@ -38,7 +48,7 @@ func _init() -> void:
 ## Copies the lens of one of the scene's own cameras, so that the view matches its shots.
 func copy_lens(from: Camera3D) -> void:
 	camera.fov = from.fov
-	camera.near = minf(from.near, 0.1)
+	camera.near = minf(from.near, NEAR)
 	camera.far = from.far
 	camera.attributes = from.attributes
 	camera.environment = from.environment
@@ -68,6 +78,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotation.y -= event.relative.x * MOUSE_SENSITIVITY
 		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENSITIVITY, -1.5, 1.5)
 		camera.rotation.x = _pitch
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var by := SPEED_NOTCH if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / SPEED_NOTCH
+		speed_scale = clampf(speed_scale * by, SPEED_LEAST, SPEED_MOST)
+		# Back to exactly 1 after as many notches the other way.
+		if is_equal_approx(speed_scale, 1.0):
+			speed_scale = 1.0
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F:
 		set_flying(not flying)
 
@@ -81,13 +98,13 @@ func _physics_process(delta: float) -> void:
 		# Fly where the camera looks.
 		var dir := camera.global_basis * Vector3(input.x, 0.0, input.y)
 		dir.y += float(Input.is_key_pressed(KEY_SPACE)) - float(Input.is_key_pressed(KEY_CTRL))
-		velocity = dir.limit_length(1.0) * (FLY_FAST_SPEED if fast else FLY_SPEED)
+		velocity = dir.limit_length(1.0) * (FLY_FAST_SPEED if fast else FLY_SPEED) * speed_scale
 		global_position += velocity * delta
 		return
 	var dir := global_basis * Vector3(input.x, 0.0, input.y)
 	dir.y = 0.0
 	dir = dir.limit_length(1.0)
-	var speed := RUN_SPEED if fast else WALK_SPEED
+	var speed := (RUN_SPEED if fast else WALK_SPEED) * speed_scale
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 	if is_on_floor():

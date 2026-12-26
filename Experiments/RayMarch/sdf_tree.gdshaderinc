@@ -20,6 +20,8 @@ struct Tree {
 	float leaf;
 	// From 0, needles one by one, to 1, a plain coat round the twig (TREE_FIR).
 	float coat;
+	// A pixel's width at the place itself, for the levels of sdf_detail.gdshaderinc; FAR for none.
+	float fine;
 };
 
 uniform float trunk_length = 2.6;
@@ -61,6 +63,8 @@ vec4 hash4(uint n) {
 	n ^= n >> 16u;
 	return unpackUnorm4x8(n);
 }
+
+#include "res://Experiments/RayMarch/sdf_detail.gdshaderinc"
 
 // The number that all of a tree is drawn from: `which` is one of several of a preset.
 uint seed_of(int preset_seed, uint which) {
@@ -143,7 +147,7 @@ float leaves_wedge(vec2 p, vec2 rd, vec4 wide) {
 // One leaf of a cluster round a twig along y from 0 to `len`: cells along the twig, slanted as
 // the leaves stand, and wedges round it. A cell holds one leaf, so its neighbours are never
 // looked at: `way_out` ends the step at its sides.
-float leaves(vec3 p, vec3 rd, float len, float size, uint id, inout float way_out, out vec2 look) {
+float leaves(vec3 p, vec3 rd, float len, float size, float fine, uint id, inout float way_out, out vec2 look) {
 	look = vec2(0.0);
 	float gap = leaf_gap * size / leaf_size;
 	float most = max(floor(len / gap), 0.0);
@@ -175,7 +179,22 @@ float leaves(vec3 p, vec3 rd, float len, float size, uint id, inout float way_ou
 	float half_width = leaf_width * size * 3.1 * u * (1.0 - u) * (1.35 - 0.7 * u);
 	look.y = abs(p.z) / (leaf_width * size);
 	vec3 off = vec3(p.x - u * size, p.y, max(abs(p.z) - half_width, 0.0) * 0.7);
-	return (length(off) - 0.004 * size) * 0.85;
+	float leaf = (length(off) - 0.004 * size) * 0.85;
+	float stands = LEAF_CELLS * LEAF_VEINS * size;
+	if (level_shown(0.0, LEAF_VEINS * size, fine) <= 0.0) {
+		return leaf;
+	}
+	if (leaf > 2.0 * stands) {
+		return leaf - stands;
+	}
+	float vein;
+	float tint;
+	vec2 detail = leaf_detail(p.xz, size, fine, whorl + uint(which), vein, tint);
+	// Sharp teeth bring the edge nearer than it looks along the leaf.
+	off.z = max(abs(p.z) - half_width + detail.x, 0.0) * 0.6;
+	look.x = clamp(look.x + 0.35 * (tint - 0.5), 0.0, 1.0);
+	look.y = mix(look.y, 0.05, 0.7 * vein);
+	return (length(off) - 0.004 * size - detail.y) * 0.75;
 }
 
 #ifdef TREE_BROAD
@@ -337,7 +356,7 @@ float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
 				in_leaves = min(in_leaves, near);
 			} else {
 				vec2 look;
-				float leaf = leaves(at.p, at.rd, at.len * twig, size, at.id, at.way_out, look);
+				float leaf = leaves(at.p, at.rd, at.len * twig, size, tree.fine, at.id, at.way_out, look);
 				if (leaf < in_leaves) {
 					in_leaves = leaf;
 					of_leaf = look;
@@ -389,8 +408,10 @@ float tree_turn() {
 	return float(now_seed % 628u) * 0.01;
 }
 
-// Needles round a twig along x from 0 to `len`; y and z across it.
-float needles(vec3 p, float len, float size, float coat, float seed) {
+// Needles round a twig along x from 0 to `len`; y and z across it. `tip` is 1 at the tip of a needle
+// that grows on a needle.
+float needles(vec3 p, float len, float size, float coat, float fine, float seed, out float tip) {
+	tip = 0.0;
 	float x = clamp(p.x, 0.0, len);
 	float across = length(p.yz);
 	// The coat that they are from afar.
@@ -410,6 +431,14 @@ float needles(vec3 p, float len, float size, float coat, float seed) {
 	const vec2 out_along = vec2(0.669, 0.743);
 	float at = clamp(dot(q.xy, out_along), 0.0, size);
 	float needle = length(vec3(q.xy - out_along * at, q.z)) - 0.035 * size * (1.2 - at / size);
+	if (coat <= 0.0) {
+		float of_twigs;
+		float twigs = needle_twigs(vec3(dot(q.xy, out_along), q.y * out_along.x - q.x * out_along.y, q.z), size, fine, seed + n, of_twigs);
+		if (twigs < needle) {
+			needle = twigs;
+			tip = of_twigs;
+		}
+	}
 	return mix(needle * 0.8, plain, coat);
 }
 
@@ -478,10 +507,12 @@ float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
 	if (to_next > 0.0) {
 		way_out = min(way_out, max(max(to_next * SLANT.y, 0.1 * gap), (abs(q.y) - 1.4 * twig_droop * side - 0.6 * size) * FLAT));
 	}
-	float on_twig = needles(t, twig_len, size, tree.coat, g.z * TAU);
+	float twig_tip;
+	float on_twig = needles(t, twig_len, size, tree.coat, tree.fine, g.z * TAU, twig_tip);
 	// Along the outer half of the branch too.
 	float bare = 0.25 * reach;
-	float on_branch = needles(vec3(q.x - bare, q.y, q.z), reach - bare + 0.03, size, tree.coat, h.w * TAU);
+	float branch_tip;
+	float on_branch = needles(vec3(q.x - bare, q.y, q.z), reach - bare + 0.03, size, tree.coat, tree.fine, h.w * TAU, branch_tip);
 	float green = min(on_twig, on_branch) * FLAT;
 	float twig_wood = (length(vec3(t.x - clamp(t.x, 0.0, twig_len), t.yz)) - 0.0035) * FLAT;
 	wood = min(wood * FLAT, twig_wood);
@@ -493,6 +524,7 @@ float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
 		trap.x = 1.0;
 		// Darker inside, lighter at the tips of the twigs and of the branch.
 		trap.yw = vec2(g.w, clamp(max(q.x / reach, t.x / max(twig_len, 0.01)), 0.0, 1.0));
+		trap.w += 0.5 * (on_twig < on_branch ? twig_tip : branch_tip);
 		d = green;
 	}
 	trap.z = way_out;

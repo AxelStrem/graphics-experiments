@@ -23,7 +23,7 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"petal_bend", "petal_cup", "petal_full", "stalk_height", "stalk_radius", "middle_size",
 		"stem_color", "stem_tip_color", "leaf_color", "leaf_tip_color", "leaf_other_color", "leaf_other", "body_color", "body_tip_color",
 		"through_color", "through_energy", "life_roughness", "glow_color", "glow_energy", "glow_spots", "glow_rest",
-		"shadow_push", "ao_reach"]
+		"shadow_push", "ao_reach", "detail_levels"]
 
 @export var kind := Kind.FERN
 ## The box it needs. Its real size is the mesh's.
@@ -37,6 +37,10 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 @export var life_rate := 1.0
 ## The part of it that stops a player, for a collider: its radius and height; 0 for none.
 @export var solid_part := Vector2.ZERO
+
+## Ever finer leaflets, teeth, veins, cells and buds for a camera a step away or less: how many
+## levels of them (sdf_detail.gdshaderinc). 0 for none.
+@export_range(0, 4) var detail_levels := 3.0
 
 @export_group("Opening")
 ## It is as open as open_most with the camera open_near metres away, and as open_least from

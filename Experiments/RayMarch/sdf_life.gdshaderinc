@@ -57,6 +57,8 @@ vec4 hash4(uint n) {
 	return unpackUnorm4x8(n);
 }
 
+#include "res://Experiments/RayMarch/sdf_detail.gdshaderinc"
+
 float smooth_min(float a, float b, float k) {
 	float h = max(k - abs(a - b), 0.0) / max(k, 1e-6);
 	return min(a, b) - h * h * k * 0.25;
@@ -91,6 +93,23 @@ float egg_outline(vec2 p, float from, float to, float long) {
 // An outline made as thick as `thick` to both sides of its plane.
 float plate(float outline, float off, float thick) {
 	return length(vec2(max(outline, 0.0), off)) - thick;
+}
+
+// The same for a leaf from the origin to (long, 0), with teeth, veins and cells close by. `vein` is
+// 1 on a vein, and `tint` a random number of the cell.
+float leaf_plate(vec2 p, float long, float outline, float off, float thick, float fine, uint id, out float vein, out float tint) {
+	vein = 0.0;
+	tint = 0.5;
+	float leaf = plate(outline, off, thick);
+	float most = LEAF_CELLS * LEAF_VEINS * long;
+	if (level_shown(0.0, LEAF_VEINS * long, fine) <= 0.0) {
+		return leaf;
+	}
+	if (leaf > 2.0 * most) {
+		return leaf - most;
+	}
+	vec2 detail = leaf_detail(p, long, fine, id, vein, tint);
+	return plate(outline + detail.x, off, thick + detail.y) * 0.8;
 }
 
 #if defined(LIFE_FERN) || defined(LIFE_TENDRIL) || defined(LIFE_CREATURE)
@@ -243,8 +262,8 @@ uniform float leaflet_lean = 0.35;
 uniform float leaflet_droop = 0.6;
 
 // A frond in its spine's frame: x off its plane, y along, z across; all in its lengths, as
-// `footprint`, a pixel's width, is.
-float frond(vec3 q, float footprint, float own, inout vec4 trap, out vec4 at) {
+// `footprint`, a pixel's width, and `near`, its width at the place itself, are.
+float frond(vec3 q, float footprint, float near, float own, inout vec4 trap, out vec4 at) {
 	at = q.yxzx;
 	float thin = max(leaf_thick, 0.35 * footprint);
 	float d = length(q.xz) - max(mix(arm_radius.x, arm_radius.y, q.y), 0.3 * footprint);
@@ -282,6 +301,7 @@ float frond(vec3 q, float footprint, float own, inout vec4 trap, out vec4 at) {
 	float small = 0.62 * wide;
 	float fine = 1.0 - smoothstep(0.25, 0.6, footprint / small);
 	float outline = whole;
+	float ribs = 0.0;
 	if (fine > 0.0 && whole < small) {
 		float across = abs(p.y);
 		float place = clamp(floor((p.x - across * 0.45) / small), 0.0, floor(long / small));
@@ -294,6 +314,31 @@ float frond(vec3 q, float footprint, float own, inout vec4 trap, out vec4 at) {
 		// The midrib that joins them.
 		leaf = min(leaf, length(vec2(p.x - on * long, p.y)) - 0.1 * wide);
 		trap.z = min(trap.z, length(vec2(max(0.5 * small * slope.x - abs(e.y), 0.0) + 0.05 * small, max(abs(off) - 2.0 * thin, 0.0))));
+		// And again on each of those, for a camera close by: the same row in the leaflet's own frame.
+		float deep = 0.0;
+		for (float level = 0.0; level < 4.0 && leaf < 0.5 * half_wide && abs(off) < 2.0 * thin + half_wide; level++) {
+			float next = 0.62 * half_wide;
+			float shown = level_shown(level, next, near);
+			if (shown <= 0.0) {
+				break;
+			}
+			float beyond = abs(e.y);
+			float most = max(floor(reach / next) - 1.0, 0.0);
+			float spot = (clamp(floor((e.x - beyond * 0.45) / next), 0.0, most) + 0.5) * next;
+			float v = min(spot / reach, 1.0);
+			float rib = length(vec2(e.x - clamp(e.x, 0.0, reach), e.y)) - 0.09 * half_wide;
+			deep = max(deep, shown * (1.0 - smoothstep(0.0, 0.16 * half_wide, beyond)));
+			vec2 g = vec2(beyond, e.x - spot);
+			e = vec2(dot(g, slope), dot(g, vec2(-slope.y, slope.x)));
+			// As far as the leaflet it grows on is wide there, and pointed.
+			reach = max(half_wide * 4.0 * v * (1.0 - v) / slope.x, 0.5 * next);
+			half_wide = min(0.45 * next, 0.45 * reach);
+			// The smaller, the thinner, and no wider for that, or they would grow into one lump.
+			float finer = min(thin, 0.1 * next);
+			leaf = mix(leaf, min(leaf_outline(e, reach, half_wide) + finer, rib), shown);
+			thin = mix(thin, finer, shown);
+		}
+		ribs = deep;
 		outline = mix(whole, leaf, fine);
 	}
 	// The hanging tips are sheared: where they hang most, this much nearer.
@@ -302,7 +347,7 @@ float frond(vec3 q, float footprint, float own, inout vec4 trap, out vec4 at) {
 		d = blade;
 		trap.x = LEAF;
 		trap.y = fract(own + 0.37 * h.z);
-		at = vec4(q.y, p.x / long, p.y / wide, fine);
+		at = vec4(q.y, p.x / long, p.y / wide * (1.0 - ribs), fine);
 	}
 	return d;
 }
@@ -310,7 +355,7 @@ float frond(vec3 q, float footprint, float own, inout vec4 trap, out vec4 at) {
 
 #ifdef LIFE_TENDRIL
 // An arm of length 1 with leaves by turns to its left and right.
-float tendril(vec3 q, float footprint, float own, inout vec4 trap, out vec4 at) {
+float tendril(vec3 q, float footprint, float near, float own, inout vec4 trap, out vec4 at) {
 	float thick = mix(arm_radius.x, arm_radius.y, sqrt(q.y));
 	// Its tip ends in a bead.
 	thick += 1.6 * arm_radius.y * smoothstep(0.96, 0.995, q.y);
@@ -329,13 +374,16 @@ float tendril(vec3 q, float footprint, float own, inout vec4 trap, out vec4 at) 
 		vec2 p = vec2(abs(q.z), q.y - place);
 		p = vec2(dot(p, slope), dot(p, vec2(-slope.y, slope.x)));
 		float off = q.x - 1.2 * p.x * p.x / max(long, 1e-3) * 0.5 + 0.3 * abs(p.y);
-		float leaf = plate(leaf_outline(p, long, long * leaf_width), off, max(leaf_thick, 0.35 * footprint)) * 0.85;
+		float vein;
+		float tint;
+		float leaf = leaf_plate(p, long, leaf_outline(p, long, long * leaf_width), off, max(leaf_thick, 0.35 * footprint), near,
+				uint(number) + uint(q.z > 0.0), vein, tint) * 0.85;
 		trap.z = 0.5 * leaf_gap + abs(q.z);
 		if (leaf < d) {
 			d = leaf;
 			trap.x = LEAF;
-			trap.y = h.y;
-			at = vec4(q.y, p.x / max(long, 1e-3), p.y / max(long * leaf_width, 1e-3), 1.0);
+			trap.y = clamp(h.y + 0.5 * (tint - 0.5), 0.0, 1.0);
+			at = vec4(q.y, p.x / max(long, 1e-3), p.y / max(long * leaf_width, 1e-3) * (1.0 - 0.8 * vein), 1.0);
 		}
 	}
 	return d;
@@ -448,7 +496,7 @@ uniform vec2 vine_radius = vec2(0.045, 0.012);
 uniform float vine_wander = 0.08;
 uniform float vine_off = 0.02;
 
-float vine(vec3 p, float footprint, out vec4 trap, out vec4 at) {
+float vine(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	vec2 inner = clamp(p.xz, -column.xy, column.xy);
 	vec2 out_of = p.xz - inner;
 	float away = length(out_of);
@@ -519,11 +567,13 @@ float vine(vec3 p, float footprint, out vec4 trap, out vec4 at) {
 			float off = (lift - nod * q.x - 0.25 * abs(q.y)) / sqrt(1.0 + nod * nod);
 			// Broad at the stalk: two leaves side by side make a heart.
 			float outline = leaf_outline(vec2(q.x, abs(q.y) - 0.35 * long * leaf_width), long, long * leaf_width);
-			float d = plate(outline, off, max(leaf_thick, 0.35 * footprint)) * 0.85;
+			float vein;
+			float tint;
+			float d = leaf_plate(q, long, outline, off, max(leaf_thick, 0.35 * footprint), near, uint(int(leaf) + 4096), vein, tint) * 0.85;
 			if (d < best) {
 				best = d;
-				trap = vec4(LEAF, g.w, 0.0, t);
-				at = vec4(along / climb, q.x / long, q.y / (1.35 * long * leaf_width), 1.0);
+				trap = vec4(LEAF, clamp(g.w + 0.5 * (tint - 0.5), 0.0, 1.0), 0.0, t);
+				at = vec4(along / climb, q.x / long, q.y / (1.35 * long * leaf_width) * (1.0 - 0.8 * vein), 1.0);
 			}
 		}
 		limit = min(limit, (1.0 - abs(on - leaf)) * leaf_gap + 0.1 * leaf_gap);
@@ -617,7 +667,7 @@ float buds_shown(float level, float size, float along, float footprint) {
 	return clamp(bud_levels - level, 0.0, 1.0) * (1.0 - smoothstep(0.25, 0.7, footprint / (size * bud_size * 0.7 * max(along, 0.05))));
 }
 
-float buds(vec3 p, float footprint, out vec4 trap, out vec4 at) {
+float buds(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	p /= cone_length;
 	trap = vec4(BODY, 0.0, FAR, 0.0);
 	// at.z is how near a bud's tip the place is, and 0 between the buds, where it is dark.
@@ -650,9 +700,16 @@ float buds(vec3 p, float footprint, out vec4 trap, out vec4 at) {
 		float d = of_bud - 0.05 * size;
 		float cores = core;
 		float top = 1.0 - along;
-		for (float level = 1.0; level < 4.0; level++) {
+		for (float level = 1.0; level < 12.0; level++) {
 			float here = buds_shown(level, size, along, footprint);
+			// Those beyond `bud_levels` come in by the pixel at the place itself; each is only half as
+			// large as the last, so there are two of them for one of detail_levels.
+			here = max(here, level_shown(0.5 * (level - ceil(bud_levels)), size * bud_size * max(along, 0.05), near) * step(ceil(bud_levels), level));
 			if (here <= 0.0) {
+				break;
+			}
+			if (level >= bud_levels && d > bud_size * size) {
+				d -= 0.4 * bud_size * size;
 				break;
 			}
 			cores = min(cores, bud_cone(q, along) * size + 0.35 * bud_size * max(along, 0.0) * size);
@@ -698,7 +755,7 @@ uniform float stalk_height = 0.05;
 uniform float stalk_radius = 0.03;
 uniform float middle_size = 0.05;
 
-float rosette(vec3 p, float footprint, out vec4 trap, out vec4 at) {
+float rosette(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	float lean = life_sway * 0.4 * sin(now_life.z);
 	p.x -= lean * p.y * p.y;
 	vec3 q = p - vec3(0.0, stalk_height, 0.0);
@@ -761,9 +818,25 @@ float rosette(vec3 p, float footprint, out vec4 trap, out vec4 at) {
 			float thick = max(petal_thick * long * (0.45 + 0.55 * smoothstep(0.0, -0.8 * wide, outline)), 0.35 * footprint);
 			off += petal_cup * e.z * e.z / long;
 			float petal = (length(vec2(max(outline + thick, 0.0), off)) - thick) * 0.85;
+			// Veins from its foot to its tip, and cells between them.
+			float vein = 0.0;
+			float veins = 0.3 * wide;
+			if (petal - LEAF_CELLS * veins < d && level_shown(0.0, veins, near) > 0.0) {
+				if (petal > 2.0 * LEAF_CELLS * veins) {
+					petal -= LEAF_CELLS * veins;
+				} else {
+					float tint;
+					float high = leaf_cells(e.z / veins, veins, along, near, uint(ring) * 16u + uint(mod(number, petal_count)), vein, tint);
+					// Not where the edge turns round to its other side.
+					petal -= 0.8 * high;
+					petal *= 0.8;
+					vein = 0.5 * vein + 0.7 * (tint - 0.5);
+				}
+			}
 			if (petal < d) {
 				d = petal;
-				trap = vec4(LEAF, h.z, FAR, order);
+				// Its colours use no random number, but this.
+				trap = vec4(LEAF, vein, FAR, order);
 				at = vec4(t, e.z / wide, off / thick, wide / long);
 			}
 		}
@@ -776,16 +849,17 @@ float rosette(vec3 p, float footprint, out vec4 trap, out vec4 at) {
 
 // What life_distance() gives: the distance at `p`. In `trap`: which kind of surface is nearest, a
 // random number of its own, how far any other part is at least, and the place from the root, 0,
-// to the tip, 1. In `at` the place on the part, for its colours. `footprint` is a pixel's width.
-float life_distance(vec3 p, float footprint, out vec4 trap, out vec4 at) {
+// to the tip, 1. In `at` the place on the part, for its colours. `footprint` is a pixel's width for
+// all of the thing, and `near` its width at the place itself, for sdf_detail.gdshaderinc; FAR for none.
+float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	trap = vec4(0.0, 0.0, FAR, 0.0);
 	at = vec4(0.0);
 #ifdef LIFE_VINE
-	return vine(p, footprint, trap, at);
+	return vine(p, footprint, near, trap, at);
 #elif defined(LIFE_BUDS)
-	return buds(p, footprint, trap, at);
+	return buds(p, footprint, near, trap, at);
 #elif defined(LIFE_ROSETTE)
-	return rosette(p, footprint, trap, at);
+	return rosette(p, footprint, near, trap, at);
 #else
 	float best = FAR;
 	float turning = atan(p.z, p.x) / TAU * arm_count;
@@ -820,9 +894,9 @@ float life_distance(vec3 p, float footprint, out vec4 trap, out vec4 at) {
 			vec4 of_trap = vec4(FLESH, h.x, FAR, along);
 			vec4 of_at;
 #ifdef LIFE_FERN
-			float d = frond(q, footprint / size, h.x, of_trap, of_at) * size;
+			float d = frond(q, footprint / size, near / size, h.x, of_trap, of_at) * size;
 #elif defined(LIFE_TENDRIL)
-			float d = tendril(q, footprint / size, h.x, of_trap, of_at) * size;
+			float d = tendril(q, footprint / size, near / size, h.x, of_trap, of_at) * size;
 #else
 			float d = creature_arm(q, footprint / size, h.x, of_at) * size;
 #endif

@@ -66,10 +66,10 @@ uniform int debug_view = 0;
 varying vec3 v_pos;
 varying vec3 v_ray;
 
-float carved(vec3 p, float footprint, out vec4 trap, out vec4 at) {
+float carved(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	float s = life_scale * max(grown, 1e-3);
 	p.y += hull_half.y;
-	float d = life_distance(p / s, footprint, trap, at) * s;
+	float d = life_distance(p / s, footprint, near, trap, at) * s;
 	trap.z *= s;
 	return d;
 }
@@ -137,6 +137,7 @@ void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out f
 		// at.x goes to the petal's tip here, and at.y across it.
 		color = mix(leaf_color, leaf_tip_color, smoothstep(0.35, 1.0, at.x + 0.25 * at.y * at.y));
 		color = mix(color, leaf_other_color, leaf_other * (1.0 - along));
+		color *= 1.0 + 0.3 * trap.y;
 		glow = max(spots(at.x, at.y * at.w, glow_spots, 0.4, fine * glow_spots / petal_length) * smoothstep(0.95, 0.6, at.x), smoothstep(0.88, 1.0, at.x));
 		pulse = mix(glow_rest, 1.0, pow(0.5 + 0.5 * sin(now_life.y * 1.3 - at.x * 4.0 - along * 3.0), 3.0));
 #else
@@ -212,14 +213,17 @@ void fragment() {
 #ifdef INSIDE
 	// From the camera, or where it comes into the box.
 	from = v_pos - rd * along;
+	// The camera's near plane (Z is reversed), in local units.
+	float near_plane = PROJECTION_MATRIX[3][2] / (1.0 + PROJECTION_MATRIX[2][2]) / length(MODEL_MATRIX[0].xyz);
 	vec3 to_front = (-sign(safe) * hull_half - from) / safe;
-	float start = max(max(to_front.x, max(to_front.y, to_front.z)), 0.03);
+	float start = max(max(to_front.x, max(to_front.y, to_front.z)), detail_levels > 0.0 ? min(near_plane, 0.03) : 0.03);
 	from += rd * start;
 	along = start;
 #endif
 	vec3 to_back = (sign(safe) * hull_half - from) / safe;
 	float last = min(to_back.x, min(to_back.y, to_back.z));
-	float eps = IN_SHADOW_PASS ? 0.0015 * s : max(pixel * along * hit_pixels, 1e-4 * s);
+	float least = detail_levels > 0.0 ? 2e-5 : 1e-4;
+	float eps = IN_SHADOW_PASS ? 0.0015 * s : max(pixel * along * hit_pixels, least * s);
 
 	float t = 0.0;
 	vec4 trap = vec4(0.0);
@@ -227,7 +231,7 @@ void fragment() {
 	int used = 0;
 	float d = 0.0;
 	for (int i = 0; i < steps; i++) {
-		d = carved(from + rd * t, detail, trap, at);
+		d = carved(from + rd * t, detail, IN_SHADOW_PASS ? FAR : pixel * (along + t) / s, trap, at);
 		used = i + 1;
 		// A ray that creeps along something counts as a hit sooner and sooner: the few that need
 		// very many steps would cost more than all the others, which wait for them.
@@ -239,7 +243,7 @@ void fragment() {
 			discard;
 		}
 		if (!IN_SHADOW_PASS) {
-			eps = max(pixel * (along + t) * hit_pixels, 1e-4 * s);
+			eps = max(pixel * (along + t) * hit_pixels, least * s);
 		}
 	}
 	// Out of steps, with nothing here.
@@ -263,15 +267,16 @@ void fragment() {
 		vec4 unused;
 		vec4 nowhere;
 		vec2 k = vec2(1.0, -1.0);
-		float e = max(eps, 3e-4 * s);
-		vec3 n = normalize(k.xyy * carved(hit + k.xyy * e, detail, unused, nowhere) + k.yyx * carved(hit + k.yyx * e, detail, unused, nowhere)
-				+ k.yxy * carved(hit + k.yxy * e, detail, unused, nowhere) + k.xxx * carved(hit + k.xxx * e, detail, unused, nowhere) + 1e-12);
+		float e = max(eps, detail_levels > 0.0 ? least * s : 3e-4 * s);
+		float near = pixel * (along + t) / s;
+		vec3 n = normalize(k.xyy * carved(hit + k.xyy * e, detail, near, unused, nowhere) + k.yyx * carved(hit + k.yyx * e, detail, near, unused, nowhere)
+				+ k.yxy * carved(hit + k.yxy * e, detail, near, unused, nowhere) + k.xxx * carved(hit + k.xxx * e, detail, near, unused, nowhere) + 1e-12);
 		// Occlusion: how much closer something is than it would be over an open surface.
 		float occ = 0.0;
 		float w = 1.0;
 		for (int i = 1; i <= 3; i++) {
 			float h = ao_reach * s * float(i * i) / 9.0 + eps;
-			occ += w * max(h - carved(hit + n * h, detail, unused, nowhere), 0.0) / h;
+			occ += w * max(h - carved(hit + n * h, detail, FAR, unused, nowhere), 0.0) / h;
 			w *= 0.75;
 		}
 		occ = clamp(occ / 2.31, 0.0, 1.0);
@@ -296,6 +301,12 @@ void fragment() {
 			BACKLIGHT = vec3(0.0);
 			float x = float(used) / float(max_steps);
 			EMISSION = clamp(vec3(3.0 * x - 1.0, 2.0 - abs(4.0 * x - 2.0), 1.5 - 3.0 * x), vec3(0.0), vec3(1.0));
+		} else if (debug_view == 2) {
+			// How far the camera is, in metres, and the kind of surface, for tools/close_test.gd to aim by.
+			ALBEDO = vec3(0.0);
+			SPECULAR = 0.0;
+			BACKLIGHT = vec3(0.0);
+			EMISSION = vec3(length(surf_view), trap.x, 1.0);
 		}
 	}
 }

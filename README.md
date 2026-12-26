@@ -66,6 +66,7 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | Key | Does |
 | --- | --- |
 | WASD, mouse | walk, look |
+| Mouse wheel | slower or faster, from 0.02 to 4 times: slow, to look at things from a few centimetres |
 | Shift | run (fly faster when flying) |
 | Space | jump; up when flying |
 | F | fly, passing through everything (Space / Ctrl up and down) |
@@ -3642,6 +3643,43 @@ Limits:
 - The leaves of a vine and the arms of a ring do not know of each other, and may go through one another.
 - TAA and FSR 2 are told nothing of the movement, so what moves fast smears a little.
 - Forward+ only, as with all marched objects.
+
+### Ever finer detail up close
+
+`Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down
+to about a pixel. A fir's needle is a twig with needles of its own, and so are those. Leaves get teeth on
+their teeth, and veins with cells between finer veins. A fern's leaflets have leaflets, and buds
+have more buds. To look at it in a test scene, turn the mouse wheel down: it slows the walker, to 0.02
+of its speed.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- sheet|overstep|approach|motion|bench [--out <dir>] [--preset <a,b>] [--away <m,m>] [--high <pixels>]
+```
+
+`detail_levels` in a tree's or plant's preset is how many levels there are: 3, and 0 for none. The
+anemone, jellyfish, hydra, bark and stems have none yet.
+
+**How it works** (`sdf_detail.gdshaderinc`):
+
+- **Two sizes of a pixel.** The older levels go by one number for the whole object, so that its shadow has the
+  same shape. The new ones go by a pixel's width at the place itself (`fine`, `near`).
+- **They grow** from nothing as a pixel gets small enough for them, so none pops up.
+- **They are asked for only near the surface.** Further off, the distance less the most they stand out is
+  a safe step.
+- **Shadows and occlusion leave them out.** They are smaller than the distance that a shadow starts behind the
+  surface, so nothing shades itself. A tree's baked field stays right too.
+
+| GPU time against the shaders before | 6 m | 2 m | 0.5 m | 0.2 m | 0.1 m | 0.05 m |
+|---|---|---|---|---|---|---|
+| `tree_fir` | 0.98 | 1.14 | 1.09 | 1.23 | 1.33 | 1.53 |
+| `tree_broad` | 1.03 | 1.03 | 1.06 | 1.13 | 1.17 | 0.95 |
+| `life_fern` | 1.02 | 0.98 | 0.90 | 0.98 | 1.14 | 1.20 |
+| `life_succulent` | 1.08 | 1.13 | 1.19 | 1.33 | 1.48 | 1.59 |
+| `life_romanesco` | 1.00 | 1.09 | 1.07 | 1.10 | 1.33 | 1.77 |
+| `life_vine` | 1.13 | 1.22 | 1.25 | 1.27 | 1.25 | 1.28 |
+
+These are ratios of medians, old and new in turn, 1080p. The GPU was hot, slowed down and shared at the time,
+so there are no milliseconds to go with them.
 
 ## Rebuilding the baseline scenes
 

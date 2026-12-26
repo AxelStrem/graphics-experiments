@@ -17,7 +17,7 @@ const SAME: PackedStringArray = ["tree_seed", "tree_height", "trunk_length", "tr
 		"whorl_gap", "whorl_count", "whorl_uneven", "skirt", "first_whorl", "branch_slope", "branch_lift", "twig_gap", "twig_droop", "needle_size",
 		"bark_color", "bark_dark", "bark_depth", "leaf_color", "leaf_color_b", "leaf_through", "leaf_through_energy", "leaf_roughness",
 		"leaf_glow", "leaf_glow_energy", "crown_middle", "crown_half", "crown_dark",
-		"wind_bend", "wind_wave", "wind_swing", "wind_flutter"]
+		"wind_bend", "wind_wave", "wind_swing", "wind_flutter", "detail_levels"]
 
 @export var kind := Kind.BROAD
 ## The box the tree needs. Its real size is the mesh's.
@@ -38,6 +38,10 @@ const SAME: PackedStringArray = ["tree_seed", "tree_height", "trunk_length", "tr
 @export var root_flare := 0.7
 ## How much branches differ from each other.
 @export_range(0.0, 1.0) var variety := 0.7
+
+## Ever finer needles, teeth, veins and cells on the leaves for a camera a step away or less: how
+## many levels of them (sdf_detail.gdshaderinc). 0 for none.
+@export_range(0, 4) var detail_levels := 3.0
 
 @export_group("Broad")
 ## From the ground to the topmost of the first fork's branches.
