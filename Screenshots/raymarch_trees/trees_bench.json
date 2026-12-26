@@ -1,0 +1,63 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"EZ-Tree grove 1080p": {
+			"A_Entry": 1.25,
+			"B_Crown": 1.25,
+			"C_Middle": 1.29,
+			"D_Strange": 1.11,
+			"E_Aerial": 1.23
+		},
+		"filling the view": {
+			"EZ-Tree": 1.01,
+			"nothing": 0.87,
+			"tree_autumn": 6.93,
+			"tree_bare": 4.62,
+			"tree_broad": 7.1,
+			"tree_fir": 3.07,
+			"tree_strange": 9.03
+		},
+		"from 30 m": {
+			"EZ-Tree": 0.91,
+			"nothing": 0.9,
+			"tree_autumn": 2.44,
+			"tree_bare": 2.07,
+			"tree_broad": 2.42,
+			"tree_fir": 1.4,
+			"tree_strange": 2.59
+		},
+		"grove 1080p": {
+			"A_Entry": 9.05,
+			"B_Crown": 15.04,
+			"C_Middle": 11.68,
+			"D_Strange": 7.38,
+			"E_Aerial": 7.52
+		},
+		"grove 4k": {
+			"A_Entry": 26.17,
+			"B_Crown": 48.03,
+			"C_Middle": 32.76,
+			"D_Strange": 18.83,
+			"E_Aerial": 18.59
+		},
+		"grove 4k_fsr1_50": {
+			"A_Entry": 9.65,
+			"B_Crown": 15.68,
+			"C_Middle": 12.32,
+			"D_Strange": 8.05,
+			"E_Aerial": 8.02
+		},
+		"under the crown": {
+			"EZ-Tree": 1.05,
+			"nothing": 0.76,
+			"tree_autumn": 10.62,
+			"tree_bare": 10.48,
+			"tree_broad": 11.43,
+			"tree_fir": 7.6,
+			"tree_strange": 11.43
+		}
+	},
+	"measured": "the fastest frame of 14 bursts of 5, on a busy GPU"
+}

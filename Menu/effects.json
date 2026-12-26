@@ -229,6 +229,11 @@
 					"folder": "res://Scenes/Experiments/RayMarchGallery"
 				},
 				{
+					"title": "Grove of marched trees",
+					"description": "Broad-leaved trees, firs, a bare one and a strange one, grown by the fractals' folds instead of triangles. Thousands of leaves each, moving in the wind, with light through them. Walk in under a crown and look up.",
+					"folder": "res://Scenes/Experiments/RayMarchTrees"
+				},
+				{
 					"title": "Fractal sets in the walls",
 					"description": "Blockout built of Mandelbulbs, Julia sets, sponge and coral, in the cells the other fractals are carved into.",
 					"folder": "res://Scenes/Experiments/RayMarchSets"

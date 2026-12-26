@@ -40,6 +40,19 @@ Some presets do not carve the mesh: `bulb*`, `julia*`, `coral`, `sponge` (but no
 sphere as the room for them, which is not drawn. `intensity` grows them from nothing. The collider is
 the whole box or sphere, and a camera inside that sees nothing of the fractal.
 
+## Trees
+
+`tree_broad`, `tree_autumn`, `tree_bare`, `tree_fir` and `tree_strange` are whole trees. Give the node a
+box of the preset's `hull_size`, standing on the ground: its bottom is the foot of the trunk. A box of
+another size scales the tree. Three trees come with each preset, chosen by `pattern_seed`. The wind
+is under Wind in the preset, and `intensity` grows the tree. The collider is the trunk alone. A camera may
+go in under the crown. After changing a tree's shape or `tree_seed`, bake its field again, in a
+window; colours, leaves' light and wind need none:
+
+```
+godot --path . -s res://addons/fractal_object/tools/bake_trees.gd
+```
+
 ## Any other mesh
 
 Bake its distance field first, in a window (`--headless` has no GPU):
@@ -57,7 +70,7 @@ has to be thick: parts thinner than two texels stay plain.
 - Forward+ only.
 - Even scale only. An uneven one gets the wrong amount of detail along some axes.
 - Collisions are with the plain shape, not with the carving.
-- A camera inside sees through it, as with any mesh.
+- A camera inside sees through it, as with any mesh, but for the trees.
 - A texture shows on a mesh with a field only. The shapes with a formula take one colour.
 - SSAO does not see it on the fork's build. The shader makes its own occlusion.
 - FSR 2 and TAA know how the object moves, but not how its pattern does: a pattern in motion

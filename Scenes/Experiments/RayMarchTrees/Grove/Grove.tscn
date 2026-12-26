@@ -1,0 +1,244 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_d77ih"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/fractal_object.gd" id="2_antml"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/tree_broad.tres" id="3_mxpvm"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/tree_fir.tres" id="4_k7eq0"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/tree_autumn.tres" id="5_pg7r7"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/tree_bare.tres" id="6_ff0pc"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/tree_strange.tres" id="7_bxy6k"]
+
+[sub_resource type="Sky" id="Sky_ju66r"]
+sky_material = ExtResource("1_d77ih")
+
+[sub_resource type="Environment" id="Environment_i30hn"]
+background_mode = 2
+sky = SubResource("Sky_ju66r")
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.62, 0.66, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+tonemap_exposure = 0.85
+tonemap_white = 3.29
+ssao_enabled = true
+ssao_radius = 2.0
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.8
+glow_bloom = 0.05
+glow_hdr_threshold = 1.3
+
+[sub_resource type="Gradient" id="Gradient_utnjv"]
+colors = PackedColorArray(0.15, 0.17, 0.07, 1, 0.36, 0.33, 0.17, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_lrgvi"]
+frequency = 0.012
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_r708c"]
+noise = SubResource("FastNoiseLite_lrgvi")
+color_ramp = SubResource("Gradient_utnjv")
+seamless = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1jeyv"]
+albedo_texture = SubResource("NoiseTexture2D_r708c")
+uv1_scale = Vector3(70, 70, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_bb3s2"]
+material = SubResource("StandardMaterial3D_1jeyv")
+size = Vector2(600, 600)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wc5kq"]
+size = Vector3(10, 9, 10)
+
+[sub_resource type="BoxMesh" id="BoxMesh_f7won"]
+size = Vector3(5.04, 9.36, 5.04)
+
+[sub_resource type="BoxMesh" id="BoxMesh_7oxtn"]
+size = Vector3(9.5, 8.55, 9.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cfgf6"]
+size = Vector3(6.16, 11.44, 6.16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sxgjf"]
+size = Vector3(4.48, 8.32, 4.48)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wpacv"]
+size = Vector3(10.45, 7.6, 10.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6q6gm"]
+size = Vector3(5.8799996, 10.919999, 5.8799996)
+
+[sub_resource type="BoxMesh" id="BoxMesh_y1xxr"]
+size = Vector3(10.5, 9.45, 10.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_3wb23"]
+size = Vector3(10, 9, 10)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8g51o"]
+size = Vector3(11, 9, 11)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gr5n6"]
+size = Vector3(6.4399996, 11.959999, 6.4399996)
+
+[sub_resource type="BoxMesh" id="BoxMesh_yfmwe"]
+size = Vector3(5.6, 10.4, 5.6)
+
+[sub_resource type="Curve3D" id="Curve3D_e6wui"]
+_data = {
+"points": PackedVector3Array(0.26666668, 0, 1.3333334, -0.26666668, 0, -1.3333334, 0.4, 1.8, 10, -0.033333335, 0, 2.8333333, 0.033333335, 0, -2.8333333, -1.2, 1.8, 2, -0.23333335, -0.016666671, 2.8333333, 0.23333335, 0.016666671, -2.8333333, 0.6, 1.8, -7, 0.23333335, -0.016666671, 2.6666667, -0.23333335, 0.016666671, -2.6666667, 0.2, 1.9, -15, -0.06666667, -0.050000012, 2.8333333, 0.06666667, 0.050000012, -2.8333333, -0.8, 1.9, -23, -0.23333335, -0.050000012, 1.5, 0.23333335, 0.050000012, -1.5, 0.6, 2.2, -32),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[node name="Grove" type="Node3D" unique_id=2085889835]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1455653901]
+environment = SubResource("Environment_i30hn")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=2011096575]
+transform = Transform3D(-0.3746066, 0.544985, -0.7501075, 0, 0.809017, 0.58778524, 0.92718387, 0.22018823, -0.30306312, 0, 0, 0)
+light_color = Color(1, 0.945, 0.855, 1)
+light_energy = 1.25
+light_angular_distance = 1.3
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 2.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 200.0
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=2136653139]
+mesh = SubResource("PlaneMesh_bb3s2")
+
+[node name="TreeBroad" type="MeshInstance3D" parent="." unique_id=1179333918]
+transform = Transform3D(-0.9279706, 0, -0.37265342, 0, 1, 0, 0.37265342, 0, -0.9279706, -5.2, 4.5, -2)
+mesh = SubResource("BoxMesh_wc5kq")
+script = ExtResource("2_antml")
+preset = ExtResource("3_mxpvm")
+pattern_seed = 0.16666666666666666
+collider = true
+
+[node name="TreeFir" type="MeshInstance3D" parent="." unique_id=511852074]
+transform = Transform3D(0.50932276, 0, -0.8605756, 0, 1, 0, 0.8605756, 0, 0.50932276, 5, 4.68, -4)
+mesh = SubResource("BoxMesh_f7won")
+script = ExtResource("2_antml")
+preset = ExtResource("4_k7eq0")
+pattern_seed = 0.16666666666666666
+collider = true
+
+[node name="TreeAutumn" type="MeshInstance3D" parent="." unique_id=1700796982]
+transform = Transform3D(-0.19411525, 0, 0.9809787, 0, 1, 0, -0.9809787, 0, -0.19411525, 6.8, 4.275, -13)
+mesh = SubResource("BoxMesh_7oxtn")
+script = ExtResource("2_antml")
+preset = ExtResource("5_pg7r7")
+pattern_seed = 0.5
+collider = true
+
+[node name="TreeFir2" type="MeshInstance3D" parent="." unique_id=289321492]
+transform = Transform3D(0.9926589, 0, -0.12094742, 0, 1, 0, 0.12094742, 0, 0.9926589, -6.4, 5.72, -11.5)
+mesh = SubResource("BoxMesh_cfgf6")
+script = ExtResource("2_antml")
+preset = ExtResource("4_k7eq0")
+pattern_seed = 0.5
+collider = true
+
+[node name="TreeFir3" type="MeshInstance3D" parent="." unique_id=69200357]
+transform = Transform3D(0.60469633, 0, -0.79645616, 0, 1, 0, 0.79645616, 0, 0.60469633, -9.8, 4.16, -16)
+mesh = SubResource("BoxMesh_sxgjf")
+script = ExtResource("2_antml")
+preset = ExtResource("4_k7eq0")
+pattern_seed = 0.8333333333333334
+collider = true
+
+[node name="TreeBare" type="MeshInstance3D" parent="." unique_id=357708747]
+transform = Transform3D(-0.17249703, 0, -0.98501, 0, 1, 0, 0.98501, 0, -0.17249703, -5, 3.8, -20)
+mesh = SubResource("BoxMesh_wpacv")
+script = ExtResource("2_antml")
+preset = ExtResource("6_ff0pc")
+pattern_seed = 0.16666666666666666
+collider = true
+
+[node name="TreeFir4" type="MeshInstance3D" parent="." unique_id=1880658147]
+transform = Transform3D(0.37489107, 0, -0.9270689, 0, 1, 0, 0.9270689, 0, 0.37489107, 5.2, 5.4599996, -22.5)
+mesh = SubResource("BoxMesh_6q6gm")
+script = ExtResource("2_antml")
+preset = ExtResource("4_k7eq0")
+pattern_seed = 0.8333333333333334
+collider = true
+
+[node name="TreeBroad2" type="MeshInstance3D" parent="." unique_id=704326724]
+transform = Transform3D(0.9044605, 0, 0.42655736, 0, 1, 0, -0.42655736, 0, 0.9044605, 8.5, 4.725, -29)
+mesh = SubResource("BoxMesh_y1xxr")
+script = ExtResource("2_antml")
+preset = ExtResource("3_mxpvm")
+pattern_seed = 0.8333333333333334
+collider = true
+
+[node name="TreeAutumn2" type="MeshInstance3D" parent="." unique_id=235226979]
+transform = Transform3D(-0.88784146, 0, -0.4601495, 0, 1, 0, 0.4601495, 0, -0.88784146, -9, 4.5, -30)
+mesh = SubResource("BoxMesh_3wb23")
+script = ExtResource("2_antml")
+preset = ExtResource("5_pg7r7")
+pattern_seed = 0.16666666666666666
+collider = true
+
+[node name="TreeStrange" type="MeshInstance3D" parent="." unique_id=679913674]
+transform = Transform3D(-0.8332666, 0, -0.55287135, 0, 1, 0, 0.55287135, 0, -0.8332666, 0, 4.5, -41)
+mesh = SubResource("BoxMesh_8g51o")
+script = ExtResource("2_antml")
+preset = ExtResource("7_bxy6k")
+pattern_seed = 0.16666666666666666
+collider = true
+
+[node name="TreeFir5" type="MeshInstance3D" parent="." unique_id=682184189]
+transform = Transform3D(0.99608254, 0, -0.08842854, 0, 1, 0, 0.08842854, 0, 0.99608254, -13.5, 5.9799995, -41)
+mesh = SubResource("BoxMesh_gr5n6")
+script = ExtResource("2_antml")
+preset = ExtResource("4_k7eq0")
+pattern_seed = 0.16666666666666666
+collider = true
+
+[node name="TreeFir6" type="MeshInstance3D" parent="." unique_id=619572137]
+transform = Transform3D(0.36151636, 0, 0.9323658, 0, 1, 0, -0.9323658, 0, 0.36151636, 13.5, 5.2, -42)
+mesh = SubResource("BoxMesh_yfmwe")
+script = ExtResource("2_antml")
+preset = ExtResource("4_k7eq0")
+pattern_seed = 0.5
+collider = true
+
+[node name="Shot_A_Entry" type="Camera3D" parent="." unique_id=1839074369]
+transform = Transform3D(0.99911475, 0.0037457093, 0.0419009, 0, 0.9960281, -0.089039415, -0.04206799, 0.088960595, 0.9951464, 0.4, 1.7, 9)
+fov = 65.0
+far = 1500.0
+
+[node name="Shot_B_Crown" type="Camera3D" parent="." unique_id=814222863]
+transform = Transform3D(0.90213424, 0.28900602, 0.32035813, 0, 0.74250567, -0.66983974, -0.4314555, 0.60428536, 0.66983974, -3.4, 1.6, 0.6)
+far = 1500.0
+
+[node name="Shot_C_Middle" type="Camera3D" parent="." unique_id=695399374]
+transform = Transform3D(0.9950372, 0.012885624, 0.09866585, 0, 0.99157953, -0.12949891, -0.09950372, 0.12885624, 0.9866585, 0.6, 1.7, -14)
+fov = 70.0
+far = 1500.0
+
+[node name="Shot_D_Strange" type="Camera3D" parent="." unique_id=1266926518]
+transform = Transform3D(0.9954955, 0.025134688, 0.091416694, 0, 0.9642186, -0.2651084, -0.09480909, 0.26391423, 0.9598753, 1, 1.7, -30.5)
+fov = 65.0
+far = 1500.0
+
+[node name="Shot_E_Aerial" type="Camera3D" parent="." unique_id=1071035721]
+transform = Transform3D(0.75925654, -0.201372, 0.61885273, 0, 0.95092326, 0.30942637, -0.65079135, -0.23493399, 0.7219948, 24, 15, 8)
+fov = 55.0
+far = 1500.0
+
+[node name="BenchPath" type="Path3D" parent="." unique_id=1971137765]
+curve = SubResource("Curve3D_e6wui")
+metadata/bench_seconds = 20.0
+
+[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=1981859010]
+rotation_mode = 4
+loop = false
+
+[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=653046461]
+transform = Transform3D(1, 0, 0, 0, 0.9848077, -0.17364818, 0, 0.17364818, 0.9848077, 0, 0, 0)
+fov = 65.0
+far = 1500.0

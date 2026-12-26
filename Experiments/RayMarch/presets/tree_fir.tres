@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="RayMarchTreePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_tree_preset.gd" id="1"]
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/tree_fir.res" id="1_dh71o"]
+
+[resource]
+script = ExtResource("1")
+kind = 1
+hull_size = Vector3(5.6, 10.4, 5.6)
+field = ExtResource("1_dh71o")
+field_trees = 3
+tree_height = 10.0
+trunk_radius = 0.16
+root_flare = 0.4
+whorl_gap = 0.34
+bark_color = Color(0.36, 0.27, 0.2, 1)
+bark_dark = Color(0.14, 0.1, 0.075, 1)
+leaf_color = Color(0.16, 0.3, 0.12, 1)
+leaf_color_b = Color(0.34, 0.48, 0.2, 1)
+leaf_through = Color(0.2, 0.35, 0.1, 1)
+leaf_through_energy = 0.9
+leaf_roughness = 0.6
+crown_middle = Vector3(0, 3.5, 0)
+crown_half = Vector3(2.2, 7, 2.2)
+relaxation = 0.9
+max_steps = 110
+free_standing = true

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="RayMarchTreePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_tree_preset.gd" id="1"]
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/tree_strange.res" id="1_kqxcq"]
+
+[resource]
+script = ExtResource("1")
+hull_size = Vector3(11, 9, 11)
+tree_seed = 3
+field = ExtResource("1_kqxcq")
+field_trees = 3
+trunk_radius = 0.26
+variety = 1.0
+fork_radius = 0.6
+fork_tilt = 0.72
+crooked = 0.2
+upward = 0.9
+leaf_size = 0.1
+leaf_width = 0.2
+leaf_gap = 0.09
+leaf_tilt = 1.0
+bark_color = Color(0.5, 0.45, 0.62, 1)
+bark_dark = Color(0.16, 0.12, 0.26, 1)
+leaf_color = Color(0.1, 0.4, 0.5, 1)
+leaf_color_b = Color(0.5, 0.25, 0.7, 1)
+leaf_glow = Color(0.15, 0.75, 1, 1)
+leaf_glow_energy = 1.6
+wind_wave = 0.05
+wind_rate = 0.6
+relaxation = 0.9
+max_steps = 64
+free_standing = true

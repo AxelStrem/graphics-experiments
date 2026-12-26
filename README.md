@@ -3466,6 +3466,95 @@ Limits: a camera inside the box or sphere sees nothing of the set. A power that 
 seam on the Mandelbulb's back. The shadow of an attractor is grainy, as its tube is hardly wider than
 the shadow map's texels. Prefabs of joined solids take the three families of folds only.
 
+### Trees out of folds
+
+`Screenshots/raymarch_trees/overview.jpg` shows **Grove of marched trees**
+(`Scenes/Experiments/RayMarchTrees`, in the menu under Ray marching), and `Grove/bench.mp4` a walk
+through it: 12 trees, each one box and a formula, with every leaf and needle there up close, wind,
+and light through the leaves. `sheet.jpg` has every preset from four sides beside an EZ-Tree tree,
+and `near.jpg` each from 0.6 to 50 m.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/bake_trees.gd -- [--only tree_broad,tree_fir]
+godot --headless --path . -s res://Experiments/RayMarch/tools/build_grove.gd
+godot --path . -s res://Experiments/RayMarch/tools/tree_test.gd -- check|sheet|near|seeds|fit|overstep|motion|dolly|bench [--out <dir>] [--preset <a,b>]
+```
+
+| Preset | What it is |
+|---|---|
+| `tree_broad`, `tree_autumn` | a broad-leaved tree, green and in autumn |
+| `tree_bare` | the same way of growing without leaves, and with one more level of twigs |
+| `tree_fir` | layers of sloping branches with needles |
+| `tree_strange` | crooked, violet, with leaves that glow |
+
+**To use one:** give a `FractalObject` the preset and a box of its `hull_size`, standing on the
+ground. `pattern_seed` picks one of three trees, `intensity` grows it, and the collider is the
+trunk alone. A camera may go in under the crown: the box's back is drawn by a second pass
+(`*_inside.gdshader`). A new tree is a new `tree_seed` (`tree_test.gd -- seeds` shows twelve).
+**After any change to a tree's shape, bake its field again**; colours and wind need no baking.
+
+**How it works** (`sdf_tree.gdshaderinc`, `raymarch_tree.gdshaderinc`, `raymarch_tree_preset.gd`):
+
+- **Folds that turn, not mirror.** At each fork space is cut into three wedges round the branch, and
+  the wedge a place is in is turned onto one branch. Which wedge it was goes into a number, and that
+  number gives the branch its own angle, length and bend. So a tree of seven levels costs seven
+  steps of a loop, and no two of its branches are alike.
+- **The price is at the wedges' sides:** the distance knows nothing of the next wedge, so no step goes
+  past a side, and what grows over one is cut off. Branches that lead back over their parent's
+  foot lean out less for that reason (`inward`).
+- **Leaves** sit in cells along the last twigs, three round it. Further away the last twigs go one by
+  one and the leaves left grow, down to `levels_least`.
+- **A coarse baked field** (three trees in one 3D texture of 9 cm texels, 0.7 to 1.7 MB) carries a ray through
+  the open parts of the crown, and gives the shade inside it. The folds are asked only close to
+  something.
+- **Wind** bends the whole tree, sends waves through it, and swings the last twigs and the leaves. The
+  shadow is marched in the same wind.
+
+**Folds or a baked skeleton?** The plan was to fall back on a skeleton baked into a texture if the
+folds looked like a kaleidoscope. They do not, so it was not built. The folds give leaves at any
+distance and new trees from a number, for next to no memory. What they do not give is speed:
+
+| GPU ms, 1920x1080, RTX 3090, D3D12 | filling the view | under the crown | from 30 m |
+|---|---|---|---|
+| Ground and sky alone | 0.9 | 0.8 | 0.9 |
+| `tree_broad` | 7.1 | 11.4 | 2.4 |
+| `tree_autumn` | 6.9 | 10.6 | 2.4 |
+| `tree_bare` | 4.6 | 10.5 | 2.1 |
+| `tree_fir` | 3.1 | 7.6 | 1.4 |
+| `tree_strange` | 9.0 | 11.4 | 2.6 |
+| EZ-Tree, polygons | 1.0 | 1.1 | 0.9 |
+
+| GPU ms, the grove | Entry | Under a crown | Middle | Strange tree | From above |
+|---|---|---|---|---|---|
+| 1920x1080 | 9.1 | 15.0 | 11.7 | 7.4 | 7.5 |
+| 3840x2160 | 26.2 | 48.0 | 32.8 | 18.8 | 18.6 |
+| 3840x2160, FSR 1 at 0.5 | 9.7 | 15.7 | 12.3 | 8.1 | 8.0 |
+| 1920x1080, an EZ-Tree tree for each | 1.3 | 1.3 | 1.3 | 1.1 | 1.2 |
+
+Each number is the fastest frame of 14 bursts, as other programs used some of the GPU
+(`trees_bench.json`). So a marched tree is for a few that are looked at closely or are meant to be
+odd; a forest is for polygons. Rays through a crown differ a lot in length, and the
+longest of a group of pixels sets its time. That is why `max_steps` is as low as 64: a ray that
+runs out shows what is behind the tree.
+
+**Checked:**
+
+- `overstep`, against steps a quarter as long, finds 0.2 to 1.2% of the pixels changed with the whole tree
+  in view. Close to a crown it is 2.2 to 5.5%, mostly where rays ran out in the leaves. The fir
+  has up to 9.6% near its trunk, where small gaps between its needles close.
+- **Flicker** (`dolly`, then `shimmer.py`): the pixels that jump by over 30 levels between frames that
+  the 4x4 reference does not, in a slow move at 10 to 50 m. Without anti-aliasing 1.7 to 5.6%, with TAA 0.8 to 3.4%, with
+  FSR 2 0.6 to 2.1%. The strange tree is the worst and the fir the best. Use one of the two.
+- **Motion** (`motion`, read with `motion.py`): 4 s in the wind for each tree and a walk in under a
+  crown and out again, with no held or missing frame.
+
+Limits:
+
+- A few thin twigs still end cut off or hang loose, which shows on the bare tree from close by.
+- The box must have the proportions of `hull_size`, and the scale must be even.
+- TAA and FSR 2 are told nothing of the wind, so twigs that move fast smear a little.
+- Forward+ only, as with all marched objects.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:

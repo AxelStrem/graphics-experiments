@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RayMarchTreePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_tree_preset.gd" id="1"]
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/tree_bare.res" id="1_ilh73"]
+
+[resource]
+script = ExtResource("1")
+hull_size = Vector3(11, 8, 11)
+tree_seed = 8
+field = ExtResource("1_ilh73")
+field_trees = 3
+variety = 1.0
+trunk_length = 2.4
+fork_tilt = 0.68
+crooked = 0.12
+levels_most = 8.0
+levels_least = 5.0
+leaf_size = 0.0
+relaxation = 0.9
+max_steps = 64
+free_standing = true

@@ -17,13 +17,19 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parent.parent
 OURS = "res://Experiments/RayMarch/"
 THEIRS = "res://addons/fractal_object/"
-FORK_MODES = "render_mode depth_prepass_disabled, depth_behind;\n"
+# The lines that name them, and what is left of each for stock Godot.
+FORK_MODES = {
+    "render_mode depth_prepass_disabled, depth_behind;\n": "",
+    "render_mode depth_prepass_disabled, cull_front, shadows_disabled;\n": "render_mode cull_front, shadows_disabled;\n",
+}
 FILES = [
     "fractal_object.gd", "raymarch_solid.gd", "raymarch_preset.gd", "raymarch_field.gd",
     "raymarch_body.gdshaderinc", "raymarch_look.gdshaderinc", "sdf_solids.gdshaderinc",
     "sdf_mappings.gdshaderinc", "sdf_folds.gdshaderinc", "sdf_drift.gdshaderinc",
     "sdf_sets.gdshaderinc", "sdf_free.gdshaderinc",
+    "raymarch_tree_preset.gd", "raymarch_tree.gdshaderinc", "sdf_tree.gdshaderinc",
     "tools/bake_fields.gd", "tools/bake_field.glsl",
+    "tools/bake_trees.gd", "tools/bake_tree.gdshaderinc", "tools/bake_tree_broad.gdshader", "tools/bake_tree_fir.gdshader",
 ]
 BUILDS = {
     False: "This copy is for the fork's `local-development` build: its shaders use two render modes that\n"
@@ -53,9 +59,10 @@ def main():
     files = [SOURCE / f for f in FILES]
     files += sorted(f for f in (SOURCE / "shaders").glob("*.gdshader") if not f.stem.endswith("_vertex"))
     files += sorted((SOURCE / "presets").glob("*.tres"))
-    # The presets of a path need its field. Its textures are binary, and name no paths.
+    # The presets of a path need its field, and those of a tree theirs. The textures are binary,
+    # and name no paths.
     files += sorted((SOURCE / "fields").glob("path_*.tres"))
-    textures = sorted((SOURCE / "fields").glob("path_*.res"))
+    textures = sorted(f for kind in ("path", "tree") for f in (SOURCE / "fields").glob(kind + "_*.res"))
     files += sorted(f for f in (SOURCE / "example").iterdir() if f.suffix in (".gd", ".tscn"))
     # A script's or shader's uid goes with it.
     files += [u for u in (f.with_name(f.name + ".uid") for f in files) if u.is_file()]
@@ -68,10 +75,11 @@ def main():
             # Its table is of this project's models.
             text = once(r'^const SCENE := "[^"]*"$', 'const SCENE := ""', text)
             text = once(r"^const MESHES := \{.*?^\}$", "const MESHES := {}", text)
-        if args.stock and f.suffix == ".gdshader":
-            if FORK_MODES not in text:
+        if args.stock and f.parent.name == "shaders" and f.suffix == ".gdshader":
+            modes = [line for line in FORK_MODES if line in text]
+            if len(modes) != 1:
                 sys.exit(f"export_addon: {name} does not have the render modes to leave out")
-            text = text.replace(FORK_MODES, "")
+            text = text.replace(modes[0], FORK_MODES[modes[0]])
         texts[name] = text.replace(OURS, THEIRS)
     texts["README.md"] = (SOURCE / "addon_README.md").read_text(encoding="utf-8").replace("{{BUILD}}", BUILDS[args.stock])
 

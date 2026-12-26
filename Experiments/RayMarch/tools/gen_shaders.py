@@ -8,6 +8,9 @@ The sets that are not folds have fewer, only what is used: WALL_SETS on every so
 and free_<hull>_<set>.gdshader for each set standing free in a box or a sphere, with
 free_<hull>_<set>_<family>.gdshader for one whose surface is carved by those folds.
 
+A tree has tree_<kind>.gdshader (raymarch_tree.gdshaderinc), and tree_<kind>_inside.gdshader for
+the pass that a camera inside its box sees.
+
     python Experiments/RayMarch/tools/gen_shaders.py
 
 A wrapper only names its solid and its folds; the code is in the .gdshaderinc files.
@@ -20,6 +23,7 @@ WALL_SETS = ["bulb", "julia", "kleinian"]
 FREE_HULLS = ["box", "sphere"]
 FREE_SETS = ["bulb", "julia", "kleinian", "path"]
 SKINNED = ["bulb", "julia"]
+TREES = ["broad", "fir"]
 
 out = Path(__file__).resolve().parent.parent / "shaders"
 out.mkdir(exist_ok=True)
@@ -53,4 +57,15 @@ for hull in FREE_HULLS:
     for name in SKINNED:
         for family in FAMILIES:
             write(f"free_{hull}_{name}_{family}", hull, name, f"#define FREE\n#define SKIN\n#define SKIN_{family.upper()}\n")
+for kind in TREES:
+    for inside in (False, True):
+        # The inside pass draws the box's back faces, and what it finds is nearer than they are.
+        modes = "depth_prepass_disabled, " + ("cull_front, shadows_disabled" if inside else "depth_behind")
+        (out / f"tree_{kind}{'_inside' if inside else ''}.gdshader").write_text(
+            "// Written by tools/gen_shaders.py; see raymarch_tree.gdshaderinc.\n"
+            f"shader_type spatial;\nrender_mode {modes};\n\n#define TREE_{kind.upper()}\n"
+            + ("#define INSIDE\n" if inside else "") +
+            '#include "res://Experiments/RayMarch/raymarch_tree.gdshaderinc"\n',
+            encoding="utf-8", newline="\n")
+        written += 1
 print(f"wrote {written} shaders to {out}")

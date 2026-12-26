@@ -7,7 +7,7 @@ extends MeshInstance3D
 ## scaled evenly, and is lit, casts shadows and meets other meshes as a mesh does.
 ##
 ## With a preset that is free_standing the mesh, a box or a sphere, is only the room that the
-## fractal stands in, and is not seen itself.
+## fractal stands in, and is not seen itself. A RayMarchTreePreset is a tree, in a box.
 ##
 ## The mesh's own materials stay as they are, for its colours, and are what is drawn at an
 ## intensity of 0. The carved ones are handed to the renderer alone, so no scene saves them.
@@ -67,7 +67,7 @@ enum Shadows { FULL, CHEAP, PLAIN }
 		_set_all("view_scale", value)
 
 @export_group("Collision")
-## Makes a collider of the plain mesh when the game runs. Under a physics body it becomes a
+## Makes a collider of the plain mesh when the game runs, or of a tree's trunk alone. Under a physics body it becomes a
 ## shape of that body, and else a body of its own, which moves with this node.
 @export var collider := false:
 	set(value):
@@ -120,6 +120,8 @@ func _get_configuration_warnings() -> PackedStringArray:
 		return ["Give it a RayMarchPreset: it is drawn as the plain mesh."]
 	if mesh != null and preset.free_standing:
 		var hull := RayMarchSolid.describe(mesh)
+		if preset is RayMarchTreePreset:
+			return [] if mesh is BoxMesh else ["A tree needs a box to stand in: this mesh is drawn plain."]
 		if hull.is_empty() or not hull[0] in RayMarchSolid.FREE_HULLS:
 			return ["A free-standing set needs a box or a sphere to stand in: this mesh is drawn plain."]
 		return []
@@ -229,7 +231,7 @@ func _show_intensity() -> void:
 		var mat := get_carved_material(s) if on else null
 		if mat != null:
 			for key: String in _ranges[s]:
-				mat.set_shader_parameter(key, lerp(_ranges[s][key][0], _ranges[s][key][1], intensity))
+				_set_in(mat, key, lerp(_ranges[s][key][0], _ranges[s][key][1], intensity))
 		var drawn: Material = mat
 		if drawn == null:
 			drawn = get_active_material(s) if on else get_surface_override_material(s)
@@ -244,7 +246,14 @@ func _shadow_mode() -> Shadows:
 func _set_all(parameter: String, value: Variant) -> void:
 	for mat in _carved:
 		if mat != null:
-			mat.set_shader_parameter(parameter, value)
+			_set_in(mat, parameter, value)
+
+
+## A tree has a second pass, which needs all that the first is told.
+func _set_in(mat: ShaderMaterial, parameter: String, value: Variant) -> void:
+	mat.set_shader_parameter(parameter, value)
+	if mat.next_pass is ShaderMaterial:
+		(mat.next_pass as ShaderMaterial).set_shader_parameter(parameter, value)
 
 
 func _make_collider() -> void:
@@ -253,9 +262,17 @@ func _make_collider() -> void:
 		return
 	var parent := get_parent() as CollisionObject3D
 	var shape := CollisionShape3D.new()
-	shape.shape = make_shape(not parent is RigidBody3D and not parent is CharacterBody3D)
+	if preset is RayMarchTreePreset and mesh is BoxMesh:
+		var trunk := CylinderShape3D.new()
+		var of_trunk: Vector2 = preset.trunk_of(mesh)
+		trunk.radius = of_trunk.x
+		trunk.height = of_trunk.y
+		shape.shape = trunk
+		shape.position.y = 0.5 * (of_trunk.y - mesh.size.y)
+	else:
+		shape.shape = make_shape(not parent is RigidBody3D and not parent is CharacterBody3D)
 	if parent != null:
-		shape.transform = transform
+		shape.transform = transform * shape.transform
 		_collision = shape
 		# The parent may still be adding its children.
 		parent.add_child.call_deferred(shape)

@@ -40,6 +40,8 @@ static func describe(mesh: Mesh) -> Array:
 
 ## The material, or null if the shaders have no solid for the mesh.
 static func material_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> ShaderMaterial:
+	if preset is RayMarchTreePreset:
+		return preset.material_for(mesh)
 	if preset.free_standing:
 		return free_material(mesh, albedo, preset)
 	var s := describe(mesh)
