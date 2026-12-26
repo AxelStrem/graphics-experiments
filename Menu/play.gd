@@ -5,7 +5,7 @@ extends Node
 ##
 ## Run directly with a scene path: godot --path . res://Menu/play.tscn -- <scene.tscn>
 ## [--screenshot <file.png>], which saves a frame once the scene has settled and quits.
-## --view <n> starts with the nth of VIEW_SETTINGS.
+## --view <n> starts with the nth of VIEW_SETTINGS, --no-shadows with the shadows off.
 
 const State := preload("res://Menu/menu_state.gd")
 const ViewScaling := preload("res://Tools/view_scaling.gd")
@@ -34,6 +34,8 @@ var _spawn := Transform3D.IDENTITY
 var _overlay: Label
 var _keys_text := ""
 var _own_view: Dictionary
+## The scene's lights that cast shadows as it was made: the only ones the H key touches.
+var _shadow_lights: Array[Light3D] = []
 
 
 func _ready() -> void:
@@ -47,6 +49,8 @@ func _ready() -> void:
 	var view_arg := OS.get_cmdline_user_args().find("--view")
 	if view_arg >= 0 and view_arg + 1 < OS.get_cmdline_user_args().size():
 		_set_view(clampi(int(OS.get_cmdline_user_args()[view_arg + 1]), 0, VIEW_SETTINGS.size() - 1))
+	if OS.get_cmdline_user_args().has("--no-shadows"):
+		State.shadows = false
 	_build_overlay()
 	var packed: PackedScene = load(path) if path != "" and ResourceLoader.exists(path) else null
 	if packed == null:
@@ -57,6 +61,10 @@ func _ready() -> void:
 	add_child(_scene)
 	move_child(_scene, 0)
 	_set_view(State.view_setting)
+	for light: Light3D in _scene.find_children("*", "Light3D", true, false):
+		if light.shadow_enabled:
+			_shadow_lights.append(light)
+	_set_shadows(State.shadows)
 
 	for cam: Camera3D in _scene.find_children("*", "Camera3D", true, false):
 		cam.current = false
@@ -81,7 +89,7 @@ func _ready() -> void:
 	print("play: %s, %d collider(s) added, %d shot(s)" % [path, added, _shots.size()])
 
 	_keys_text = "WASD move   mouse look   wheel speed   Shift run   Space jump   F fly (Space/Ctrl up/down)\n" \
-			+ "1-%d jump to the scene's shots   R respawn   U upscaling   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
+			+ "1-%d jump to the scene's shots   R respawn   U upscaling   H shadows   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# The colliders added above are in the physics space only after a physics frame.
 	player.set_physics_process(false)
@@ -111,6 +119,12 @@ func _set_view(setting: int) -> void:
 		ViewScaling.tell_shaders(_scene, chosen[1], chosen[2])
 
 
+func _set_shadows(on: bool) -> void:
+	State.shadows = on
+	for light in _shadow_lights:
+		light.shadow_enabled = on
+
+
 func _screenshot(file: String) -> void:
 	for i in 90:
 		await get_tree().process_frame
@@ -125,8 +139,9 @@ func _process(_delta: float) -> void:
 		return
 	if player.global_position.y < _spawn.origin.y - 300.0:
 		_respawn()
-	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
-			"FLYING" if player.flying else "walking", player.speed_scale, VIEW_SETTINGS[State.view_setting][0], _keys_text]
+	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s%s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
+			"FLYING" if player.flying else "walking", player.speed_scale, VIEW_SETTINGS[State.view_setting][0],
+			"" if State.shadows else "   shadows off", _keys_text]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -143,6 +158,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_respawn()
 		elif event.keycode == KEY_U:
 			_set_view((State.view_setting + 1) % VIEW_SETTINGS.size())
+		elif event.keycode == KEY_H:
+			_set_shadows(not State.shadows)
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
 			var i: int = event.keycode - KEY_1
 			if i < _shots.size():

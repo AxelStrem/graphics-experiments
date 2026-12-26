@@ -10,3 +10,5 @@ static var scene_title := ""
 static var menu_branch: Array[int] = []
 ## Which of the play scene's ways to scale the 3D view is on, kept from scene to scene.
 static var view_setting := 0
+## Whether the lights of the scenes cast shadows, kept from scene to scene as well.
+static var shadows := true

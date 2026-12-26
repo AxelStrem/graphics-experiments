@@ -73,6 +73,7 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | 1-9 | jump to the scene's `Shot_*` cameras, flying, to compare with the stills |
 | R | back to the start |
 | U | go through the ways to draw the 3D view: native, FSR 1 at 0.77, 0.67, 0.5, 0.4 and 0.33 of the size, FSR 2 at 1.0 and 0.67. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
+| H | shadows off and on again, for every light of the scene that casts them. Kept from scene to scene; `--no-shadows` after a scene's path starts with them off. It does not reach shadows baked into splats (GaussianSplatShadowBaked, GaussianSplatShadowBoth, the trained splats), nor the ray marched shaders' own ambient occlusion, which can darken direct light too |
 | Esc | free the mouse (click to take it again); Esc again goes back to the menu |
 
 The walker starts under the scene's first `Shot_*` camera, standing on whatever is
