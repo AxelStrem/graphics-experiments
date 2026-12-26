@@ -1,0 +1,301 @@
+// The shader of a fern, a creature or the like that stands free in a box, for a wrapper that
+// defines one LIFE_* (sdf_life.gdshaderinc). It marches as raymarch_body.gdshaderinc does, from
+// where a pixel's ray enters the box, and is a file of its own, as the trees' is, because:
+//   - the thing grows from the middle of the box's floor, whatever the box's proportions;
+//   - it opens or closes with the distance of the camera, by one number for all of it;
+//   - each kind of its surface has colours of its own, light goes through what is thin, and
+//     spots glow, along which pulses run from the root to the tips;
+//   - with INSIDE it draws the box's back faces, for a camera in the box, which sees no front
+//     of it. Such a pass draws nothing for a camera outside, and casts no shadow.
+#include "res://Experiments/RayMarch/sdf_life.gdshaderinc"
+
+// Half the box's size.
+uniform vec3 hull_half = vec3(1.0);
+// Local units for each of its metres, and how much of it has grown.
+uniform float life_scale = 1.0;
+uniform float grown : hint_range(0.0, 1.0) = 1.0;
+// How fast its waves go, in radians a second. The name holds "speed" for Tools/capture, which
+// stops what moves by that.
+uniform float life_speed = 1.0;
+// How far open it is: `open_most` with the camera at open_near metres, `open_least` at open_far.
+// With open_near the larger it is shy instead. Both 0: always open_most.
+uniform float open_near = 0.0;
+uniform float open_far = 0.0;
+uniform float open_least : hint_range(0.0, 1.0) = 0.0;
+uniform float open_most : hint_range(0.0, 1.0) = 1.0;
+
+// A stem or strand from its root to its tip, and how much its rings or bark show.
+uniform vec3 stem_color : source_color = vec3(0.3, 0.25, 0.12);
+uniform vec3 stem_tip_color : source_color = vec3(0.4, 0.5, 0.15);
+// Leaves, and arms, from the root to the tip, and the colour others of them take.
+uniform vec3 leaf_color : source_color = vec3(0.15, 0.35, 0.08);
+uniform vec3 leaf_tip_color : source_color = vec3(0.4, 0.55, 0.15);
+uniform vec3 leaf_other_color : source_color = vec3(0.3, 0.4, 0.1);
+uniform float leaf_other : hint_range(0.0, 1.0) = 0.5;
+uniform vec3 body_color : source_color = vec3(0.6, 0.3, 0.3);
+uniform vec3 body_tip_color : source_color = vec3(0.9, 0.6, 0.5);
+// The light that goes through what is thin.
+uniform vec3 through_color : source_color = vec3(0.5, 0.7, 0.1);
+uniform float through_energy = 1.0;
+uniform float life_roughness : hint_range(0.0, 1.0) = 0.5;
+uniform vec3 glow_color : source_color = vec3(0.2, 0.9, 1.0);
+uniform float glow_energy = 0.0;
+// Spots along an arm or a leaf's vein, and what of their light stays between two pulses.
+uniform float glow_spots = 9.0;
+uniform float glow_rest : hint_range(0.0, 1.0) = 0.25;
+
+uniform int max_steps = 64;
+uniform float relaxation : hint_range(0.1, 1.0) = 0.85;
+uniform float hit_pixels = 0.5;
+// How much more counts as a hit with each step after the first quarter of max_steps.
+uniform float creep = 0.04;
+uniform float view_scale = 1.0;
+
+uniform int shadow_mode = 1;
+uniform int shadow_steps = 40;
+uniform float shadow_push = 0.02;
+// A pixel's width at a distance of 1, for the shadow, which does not know the camera's lens.
+uniform float shadow_pixel = 0.0011;
+
+uniform float ao_strength : hint_range(0.0, 1.0) = 1.0;
+uniform float ao_direct : hint_range(0.0, 1.0) = 0.3;
+// How far it looks for what shades a place, in metres.
+uniform float ao_reach = 0.12;
+uniform int debug_view = 0;
+
+varying vec3 v_pos;
+varying vec3 v_ray;
+
+float carved(vec3 p, float footprint, out vec4 trap, out vec4 at) {
+	float s = life_scale * max(grown, 1e-3);
+	p.y += hull_half.y;
+	float d = life_distance(p / s, footprint, trap, at) * s;
+	trap.z *= s;
+	return d;
+}
+
+void vertex() {
+	v_pos = VERTEX;
+	mat4 to_local = inverse(MODEL_MATRIX);
+	vec3 camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
+	vec3 eye = (to_local * vec4(camera, 1.0)).xyz;
+	float away = length(max(abs(eye) - hull_half, vec3(0.0)));
+	vec3 place = MODEL_MATRIX[3].xyz;
+	float open = open_most;
+	if (open_near != open_far) {
+		float near = clamp((open_far - distance(camera, place)) / (open_far - open_near), 0.0, 1.0);
+		open = mix(open_least, open_most, near * near * (3.0 - 2.0 * near));
+	}
+	// Things next to each other are not in step.
+	float own_phase = TAU * drift_own_seed + dot(place, vec3(0.9, 0.7, 1.3));
+	now_life = vec4(open, TIME * life_speed + own_phase, 0.37 * TIME * life_speed + 2.0 * own_phase, away);
+#ifdef ARMS
+	vec4 made[14] = make_spines(now_life);
+	for (int i = 0; i < 14; i++) {
+		spine[i] = made[i];
+	}
+#endif
+
+	mat4 inv_mv = inverse(MODELVIEW_MATRIX);
+	if (PROJECTION_MATRIX[2][3] == 0.0) {
+		v_ray = (inv_mv * vec4(0.0, 0.0, -1.0, 0.0)).xyz;
+	} else {
+		v_ray = VERTEX - (inv_mv * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	}
+#ifdef INSIDE
+	// Near the box too: its front would be cut open by the camera's near plane.
+	if (away * length(MODEL_MATRIX[0].xyz) > 0.3) {
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
+	} else {
+		POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	}
+#endif
+}
+
+// A row of soft round spots, 1 in their middles, with `count` of them for each unit of `x`;
+// `across` is the place across the row in the same units. `fade` is how many a pixel covers:
+// where it covers one, only their mean is left.
+float spots(float x, float across, float count, float wide, float fade) {
+	float off = length(vec2(abs(fract(x * count) - 0.5), across * count)) * 2.0;
+	return mix(1.0 - smoothstep(wide * 0.6, wide, off), 0.6 * wide * wide, clamp(fade * 1.5, 0.0, 1.0));
+}
+
+// The colour of a place, how much light goes through it, and how much it glows. `fine` is a
+// pixel's width in metres.
+void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out float glow, out float rough) {
+	float along = trap.w;
+	// Light runs from the root to the tips.
+	float pulse = 0.5 + 0.5 * sin(now_life.y * 1.3 - along * 6.0 + trap.y * 1.5);
+	pulse = mix(glow_rest, 1.0, pulse * pulse * pulse);
+	rough = life_roughness;
+	glow = 0.0;
+	if (trap.x == LEAF) {
+		color = mix(leaf_color, leaf_tip_color, at.y > 0.0 ? smoothstep(0.1, 1.0, at.y) * 0.6 + 0.4 * along : along);
+		color = mix(color, leaf_other_color, leaf_other * trap.y);
+		thin = 1.0;
+#ifdef LIFE_ROSETTE
+		// at.x goes to the petal's tip here, and at.y across it.
+		color = mix(leaf_color, leaf_tip_color, smoothstep(0.35, 1.0, at.x + 0.25 * at.y * at.y));
+		color = mix(color, leaf_other_color, leaf_other * (1.0 - along));
+		glow = max(spots(at.x, at.y * at.w, glow_spots, 0.4, fine * glow_spots / petal_length) * smoothstep(0.95, 0.6, at.x), smoothstep(0.88, 1.0, at.x));
+		pulse = mix(glow_rest, 1.0, pow(0.5 + 0.5 * sin(now_life.y * 1.3 - at.x * 4.0 - along * 3.0), 3.0));
+#else
+		// A lighter vein down the middle.
+		float vein = 1.0 - smoothstep(0.02, 0.16, abs(at.z));
+		color *= 1.0 + 0.3 * vein * at.w;
+		glow = vein * at.w * 0.6 + smoothstep(0.75, 1.0, at.y);
+#endif
+#ifdef ARMS
+	} else if (trap.x == FLESH) {
+		color = mix(leaf_color, leaf_tip_color, smoothstep(0.0, 1.0, along));
+		color = mix(color, leaf_other_color, leaf_other * trap.y);
+		thin = 0.35 + 0.5 * along;
+		// Rows of spots on one side of it, and a tip that shines.
+		float row = spots(at.x, at.y * at.w, glow_spots, 0.45, fine * glow_spots / arm_length);
+		glow = max(row * smoothstep(0.0, 0.5, cos(at.y)), smoothstep(0.94, 0.985, along));
+#endif
+	} else if (trap.x == BODY) {
+		color = mix(body_color, body_tip_color, along);
+		thin = 0.5;
+#ifdef LIFE_BUDS
+		// Each bud's tip is lighter than what lies between them.
+		float top = clamp(at.z, 0.0, 1.0);
+		color = mix(body_color, body_tip_color, top * 0.75 + 0.25 * along);
+		color = mix(color, leaf_other_color, leaf_other * trap.y);
+		glow = smoothstep(0.55, 0.95, top);
+		pulse = mix(glow_rest, 1.0, pow(0.5 + 0.5 * sin(now_life.y - at.x * 0.16), 4.0));
+#elif defined(LIFE_CREATURE)
+		float stripes = 0.5 + 0.5 * cos(at.y * body_ribs);
+		color = mix(color, leaf_other_color, leaf_other * stripes * smoothstep(0.0, 0.5, 1.0 - along));
+		// Dots in rows between its ribs.
+		float turn = fract(at.y * body_ribs / TAU) - 0.5;
+		float dots = spots(at.x, turn * PI * body_half.x / (body_ribs * body_half.y), glow_spots * 0.5, 0.35, fine * glow_spots * 0.25 / body_half.y);
+		glow = max(dots * smoothstep(1.0, 0.8, at.x), smoothstep(0.5, 1.0, at.z) * 0.7);
+		thin = body_bell ? 1.0 : 0.3;
+		rough *= 0.7;
+#endif
+	} else {
+		color = mix(stem_color, stem_tip_color, along);
+		thin = 0.15;
+#ifdef LIFE_VINE
+		// Bark that winds along the strand.
+		color *= 1.0 - 0.35 * clamp(0.004 / max(fine, 1e-5), 0.0, 1.0) * (0.5 + 0.5 * sin(at.y * 5.0 + at.x * 14.0));
+#endif
+		rough = 0.85;
+	}
+	glow *= pulse;
+}
+
+void fragment() {
+	if (grown <= 0.0) {
+		discard;
+	}
+	vec3 rd = normalize(v_ray);
+	vec3 from = v_pos;
+	// A pixel's width at distance 1, and the distance the ray has come already.
+	float pixel = 0.0;
+	float along = 0.0;
+	float s = life_scale * max(grown, 1e-3);
+	int steps = max_steps;
+	// One size of detail for all of it, so that its shadow has the same.
+	float detail;
+	if (IN_SHADOW_PASS) {
+		detail = shadow_pixel * now_life.w / s;
+		steps = shadow_mode == 0 ? max_steps : shadow_steps;
+	} else {
+		pixel = view_scale * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
+		along = length(v_ray);
+		detail = pixel * now_life.w / s;
+	}
+	// Where the ray leaves the box.
+	vec3 safe = mix(rd, vec3(1e-6), lessThan(abs(rd), vec3(1e-6)));
+#ifdef INSIDE
+	// From the camera, or where it comes into the box.
+	from = v_pos - rd * along;
+	vec3 to_front = (-sign(safe) * hull_half - from) / safe;
+	float start = max(max(to_front.x, max(to_front.y, to_front.z)), 0.03);
+	from += rd * start;
+	along = start;
+#endif
+	vec3 to_back = (sign(safe) * hull_half - from) / safe;
+	float last = min(to_back.x, min(to_back.y, to_back.z));
+	float eps = IN_SHADOW_PASS ? 0.0015 * s : max(pixel * along * hit_pixels, 1e-4 * s);
+
+	float t = 0.0;
+	vec4 trap = vec4(0.0);
+	vec4 at = vec4(0.0);
+	int used = 0;
+	float d = 0.0;
+	for (int i = 0; i < steps; i++) {
+		d = carved(from + rd * t, detail, trap, at);
+		used = i + 1;
+		// A ray that creeps along something counts as a hit sooner and sooner: the few that need
+		// very many steps would cost more than all the others, which wait for them.
+		if (d < eps * (1.0 + creep * max(float(i) - 0.25 * float(steps), 0.0))) {
+			break;
+		}
+		t += max(min(d * relaxation, trap.z), 0.5 * eps);
+		if (t > last) {
+			discard;
+		}
+		if (!IN_SHADOW_PASS) {
+			eps = max(pixel * (along + t) * hit_pixels, 1e-4 * s);
+		}
+	}
+	// Out of steps, with nothing here.
+	if (d > 3.0 * eps * (1.0 + creep * 0.75 * float(steps))) {
+		discard;
+	}
+	vec3 hit = from + rd * t;
+	if (IN_SHADOW_PASS) {
+		t += shadow_push * s;
+	}
+	vec3 surf_view = (VIEW_MATRIX * (MODEL_MATRIX * vec4(from + rd * t, 1.0))).xyz;
+	vec4 clip = PROJECTION_MATRIX * vec4(surf_view, 1.0);
+#ifdef INSIDE
+	DEPTH = clip.z / clip.w;
+#else
+	// Reverse Z: nearer is larger. Never nearer than the box, as depth_behind promises.
+	DEPTH = min(clip.z / clip.w, FRAGCOORD.z);
+#endif
+
+	if (!IN_SHADOW_PASS) {
+		vec4 unused;
+		vec4 nowhere;
+		vec2 k = vec2(1.0, -1.0);
+		float e = max(eps, 3e-4 * s);
+		vec3 n = normalize(k.xyy * carved(hit + k.xyy * e, detail, unused, nowhere) + k.yyx * carved(hit + k.yyx * e, detail, unused, nowhere)
+				+ k.yxy * carved(hit + k.yxy * e, detail, unused, nowhere) + k.xxx * carved(hit + k.xxx * e, detail, unused, nowhere) + 1e-12);
+		// Occlusion: how much closer something is than it would be over an open surface.
+		float occ = 0.0;
+		float w = 1.0;
+		for (int i = 1; i <= 3; i++) {
+			float h = ao_reach * s * float(i * i) / 9.0 + eps;
+			occ += w * max(h - carved(hit + n * h, detail, unused, nowhere), 0.0) / h;
+			w *= 0.75;
+		}
+		occ = clamp(occ / 2.31, 0.0, 1.0);
+
+		vec3 color;
+		float thin;
+		float glow;
+		float rough;
+		paint(trap, at, pixel * (along + t) / s, color, thin, glow, rough);
+		ALBEDO = color;
+		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
+		ROUGHNESS = rough;
+		SPECULAR = 0.4;
+		BACKLIGHT = through_color * through_energy * thin;
+		EMISSION = glow_color * glow_energy * glow;
+		AO = 1.0 - ao_strength * occ;
+		AO_LIGHT_AFFECT = ao_direct;
+		LIGHT_VERTEX = surf_view;
+		if (debug_view == 1) {
+			ALBEDO = vec3(0.0);
+			SPECULAR = 0.0;
+			BACKLIGHT = vec3(0.0);
+			float x = float(used) / float(max_steps);
+			EMISSION = clamp(vec3(3.0 * x - 1.0, 2.0 - abs(4.0 * x - 2.0), 1.5 - 3.0 * x), vec3(0.0), vec3(1.0));
+		}
+	}
+}

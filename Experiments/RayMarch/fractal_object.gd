@@ -7,7 +7,8 @@ extends MeshInstance3D
 ## scaled evenly, and is lit, casts shadows and meets other meshes as a mesh does.
 ##
 ## With a preset that is free_standing the mesh, a box or a sphere, is only the room that the
-## fractal stands in, and is not seen itself. A RayMarchTreePreset is a tree, in a box.
+## fractal stands in, and is not seen itself. A RayMarchTreePreset is a tree, in a box, and a
+## RayMarchLifePreset a fern, a creature or the like.
 ##
 ## The mesh's own materials stay as they are, for its colours, and are what is drawn at an
 ## intensity of 0. The carved ones are handed to the renderer alone, so no scene saves them.
@@ -67,7 +68,8 @@ enum Shadows { FULL, CHEAP, PLAIN }
 		_set_all("view_scale", value)
 
 @export_group("Collision")
-## Makes a collider of the plain mesh when the game runs, or of a tree's trunk alone. Under a physics body it becomes a
+## Makes a collider of the plain mesh when the game runs, or of a tree's trunk or
+## a creature's body alone. Under a physics body it becomes a
 ## shape of that body, and else a body of its own, which moves with this node.
 @export var collider := false:
 	set(value):
@@ -120,8 +122,8 @@ func _get_configuration_warnings() -> PackedStringArray:
 		return ["Give it a RayMarchPreset: it is drawn as the plain mesh."]
 	if mesh != null and preset.free_standing:
 		var hull := RayMarchSolid.describe(mesh)
-		if preset is RayMarchTreePreset:
-			return [] if mesh is BoxMesh else ["A tree needs a box to stand in: this mesh is drawn plain."]
+		if preset is RayMarchTreePreset or preset is RayMarchLifePreset:
+			return [] if mesh is BoxMesh else ["A tree or a living thing needs a box to stand in: this mesh is drawn plain."]
 		if hull.is_empty() or not hull[0] in RayMarchSolid.FREE_HULLS:
 			return ["A free-standing set needs a box or a sphere to stand in: this mesh is drawn plain."]
 		return []
@@ -249,7 +251,7 @@ func _set_all(parameter: String, value: Variant) -> void:
 			_set_in(mat, parameter, value)
 
 
-## A tree has a second pass, which needs all that the first is told.
+## A tree or a living thing has a second pass, which needs all that the first is told.
 func _set_in(mat: ShaderMaterial, parameter: String, value: Variant) -> void:
 	mat.set_shader_parameter(parameter, value)
 	if mat.next_pass is ShaderMaterial:
@@ -262,9 +264,13 @@ func _make_collider() -> void:
 		return
 	var parent := get_parent() as CollisionObject3D
 	var shape := CollisionShape3D.new()
-	if preset is RayMarchTreePreset and mesh is BoxMesh:
+	if (preset is RayMarchTreePreset or preset is RayMarchLifePreset) and mesh is BoxMesh:
 		var trunk := CylinderShape3D.new()
 		var of_trunk: Vector2 = preset.trunk_of(mesh)
+		if of_trunk.x <= 0.0:
+			# Leaves and arms can be walked through.
+			shape.free()
+			return
 		trunk.radius = of_trunk.x
 		trunk.height = of_trunk.y
 		shape.shape = trunk

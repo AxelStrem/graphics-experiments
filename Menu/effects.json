@@ -234,6 +234,11 @@
 					"folder": "res://Scenes/Experiments/RayMarchTrees"
 				},
 				{
+					"title": "Garden of living things",
+					"description": "Ferns that uncurl as you come near, tendrils, vines, flowers, anemones, jellyfish and a hydra, growing from the ground and out of walls carved by the other fractals. All of it formulas, and all of it moves.",
+					"folder": "res://Scenes/Experiments/RayMarchLife"
+				},
+				{
 					"title": "Fractal sets in the walls",
 					"description": "Blockout built of Mandelbulbs, Julia sets, sponge and coral, in the cells the other fractals are carved into.",
 					"folder": "res://Scenes/Experiments/RayMarchSets"

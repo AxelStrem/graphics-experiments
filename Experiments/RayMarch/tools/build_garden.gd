@@ -1,0 +1,236 @@
+extends SceneTree
+## Builds the garden of living things, Scenes/Experiments/RayMarchLife/Garden/: they grow from the
+## ground, out of walls carved by the older fractals, and round carved columns. It overwrites
+## changes made to the scene in the editor.
+##
+##   godot --headless --path . -s res://Experiments/RayMarch/tools/build_garden.gd
+
+const OUT := "res://Scenes/Experiments/RayMarchLife/Garden"
+const PRESETS := "res://Experiments/RayMarch/presets"
+const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
+## What the living things grow on: [preset, mesh size (a box), or radius and height (a column),
+## where its middle is, colour].
+const CARVED := [
+	["overgrown", Vector2(0.5, 5.0), Vector3(-2.6, 2.5, 2.0), Color(0.62, 0.58, 0.5)],
+	["rosette", Vector2(0.5, 5.0), Vector3(2.6, 2.5, 2.0), Color(0.62, 0.58, 0.5)],
+	["ruins", Vector3(1.2, 3.4, 9.0), Vector3(-5.2, 1.7, -7.0), Color(0.6, 0.57, 0.5)],
+	["coral_wall", Vector3(1.4, 3.8, 9.0), Vector3(5.6, 1.9, -17.0), Color(0.5, 0.55, 0.6)],
+	["mandelbox_coral", Vector3(1.4, 2.6, 7.0), Vector3(-6.2, 1.3, -25.5), Color(0.5, 0.45, 0.6)],
+]
+## [preset, where its root is, its size against the preset's, which way it grows, its seed]. The
+## path goes between them along z.
+const UP := Vector3.UP
+const LIVING := [
+	# The gate.
+	["life_vine", Vector3(-2.6, 0, 2.0), 1.0, UP, 0.0],
+	["life_vine", Vector3(2.6, 0, 2.0), 1.0, UP, 0.4],
+	["life_fern", Vector3(-4.0, 0, 0.6), 1.0, UP, 0.1],
+	["life_fern", Vector3(4.2, 0, 0.4), 1.15, UP, 0.3],
+	# The ruined wall on the left, with what grows at its foot, out of it and on it.
+	["life_fern", Vector3(-4.0, 0, -4.6), 0.8, UP, 0.5],
+	["life_fern", Vector3(-4.72, 1.9, -5.6), 0.65, Vector3(1.0, 0.35, 0.0), 0.7],
+	["life_tendril", Vector3(-4.72, 1.6, -8.6), 0.75, Vector3(1.0, 0.5, 0.2), 0.2],
+	["life_succulent", Vector3(-5.1, 3.38, -6.9), 0.9, UP, 0.0],
+	["life_succulent", Vector3(-3.7, 0, -10.6), 1.1, UP, 0.6],
+	["life_fern", Vector3(-4.1, 0, -8.4), 0.6, UP, 0.9],
+	# Across from it, a bed of buds.
+	["life_romanesco", Vector3(3.6, -0.05, -4.2), 1.1, UP, 0.0],
+	["life_buds_ember", Vector3(4.6, -0.05, -7.0), 1.1, UP, 0.0],
+	["life_romanesco", Vector3(3.0, -0.05, -7.4), 0.6, UP, 0.4],
+	["life_succulent", Vector3(2.4, 0, -5.8), 0.7, UP, 0.2],
+	["life_fern", Vector3(5.4, 0, -4.4), 0.9, UP, 0.8],
+	# The pool.
+	["life_lotus", Vector3(-3.2, -0.05, -15.0), 1.0, UP, 0.0],
+	["life_lotus", Vector3(-4.6, -0.05, -16.6), 0.8, UP, 0.3],
+	["life_lotus", Vector3(-2.9, -0.05, -17.6), 0.65, UP, 0.6],
+	# The reef on the right.
+	["life_anemone", Vector3(4.95, 2.1, -15.0), 0.55, Vector3(-1.0, 0.25, 0.0), 0.0],
+	["life_anemone", Vector3(3.7, 0, -17.2), 0.9, UP, 0.5],
+	["life_anemone", Vector3(4.95, 1.5, -19.0), 0.45, Vector3(-1.0, 0.1, 0.2), 0.8],
+	["life_jelly", Vector3(1.6, 1.6, -21.0), 0.8, UP, 0.0],
+	["life_jelly", Vector3(-2.4, 2.4, -24.0), 0.6, UP, 0.4],
+	["life_jelly", Vector3(3.4, 2.7, -26.5), 0.7, UP, 0.7],
+	# The far end, where nothing is of this world.
+	["life_fern_night", Vector3(-4.6, 0, -23.4), 1.0, UP, 0.0],
+	["life_fern_night", Vector3(-5.45, 1.5, -26.4), 0.7, Vector3(1.0, 0.4, 0.0), 0.5],
+	["life_tendril", Vector3(3.6, 0, -29.6), 1.0, UP, 0.6],
+	["life_hydra", Vector3(0, 0, -34.0), 1.25, UP, 0.0],
+]
+## Breathing coral: where its middle is, and its radius.
+const CORAL := [[Vector3(3.4, 0.45, -12.6), 0.9], [Vector3(-2.8, 0.3, -30.4), 1.1]]
+
+var _root: Node3D
+
+
+func _init() -> void:
+	_root = Node3D.new()
+	_root.name = "Garden"
+	var blockout := (load(BLOCKOUT) as PackedScene).instantiate()
+	for title in ["WorldEnvironment", "Sun"]:
+		_add(_root, blockout.get_node(title).duplicate())
+	blockout.free()
+	var sun := _root.get_node("Sun") as DirectionalLight3D
+	# From the far end, a little from the right: leaves and arms show the light that goes through
+	# them, and the wall on the left is lit.
+	sun.rotation_degrees = Vector3(-46, 138, 0)
+	# The blur of a wide sun leaves dots of light in the shadows of small things.
+	sun.light_angular_distance = 0.0
+	sun.directional_shadow_max_distance = 60.0
+	sun.light_energy = 1.1
+
+	_ground()
+	for wall: Array in CARVED:
+		var mesh: Mesh
+		if wall[1] is Vector2:
+			var column := CylinderMesh.new()
+			column.top_radius = wall[1].x
+			column.bottom_radius = wall[1].x
+			column.height = wall[1].y
+			mesh = column
+		else:
+			var box := BoxMesh.new()
+			box.size = wall[1]
+			mesh = box
+		var stone := StandardMaterial3D.new()
+		stone.albedo_color = wall[3]
+		mesh.surface_set_material(0, stone)
+		var o := FractalObject.new()
+		o.name = "Carved" + (wall[0] as String).to_pascal_case()
+		o.mesh = mesh
+		o.preset = load("%s/%s.tres" % [PRESETS, wall[0]])
+		o.position = wall[2]
+		o.collider = true
+		if wall[1] is Vector2:
+			# Shallow, so that a vine has something to hold on to.
+			o.cell = 0.3
+			o.shell_depth = 0.12
+		_add(_root, o)
+
+	for thing: Array in LIVING:
+		var preset := load("%s/%s.tres" % [PRESETS, thing[0]]) as RayMarchLifePreset
+		var o := FractalObject.new()
+		o.name = (thing[0] as String).trim_prefix("life_").to_pascal_case()
+		var box := BoxMesh.new()
+		box.size = preset.hull_size * thing[2]
+		o.mesh = box
+		o.preset = preset
+		o.pattern_seed = thing[4]
+		var up := (thing[3] as Vector3).normalized()
+		var side := Vector3.BACK if absf(up.y) < 0.99 else Vector3.RIGHT
+		var x := up.cross(side).normalized()
+		o.basis = Basis(x, up, x.cross(up))
+		o.position = thing[1] + up * box.size.y * 0.5
+		o.collider = preset.solid_part != Vector2.ZERO
+		_add(_root, o)
+
+	for lump: Array in CORAL:
+		var ball := SphereMesh.new()
+		ball.radius = lump[1]
+		ball.height = 2.0 * lump[1]
+		var o := FractalObject.new()
+		o.name = "Coral"
+		o.mesh = ball
+		o.preset = load(PRESETS + "/coral_breath.tres")
+		o.position = lump[0]
+		o.collider = true
+		_add(_root, o)
+
+	_shot("Shot_A_Gate", Vector3(0.3, 1.7, 7.0), Vector3(-0.2, 1.5, -6), 62)
+	_shot("Shot_B_Wall", Vector3(-0.6, 1.7, -3.4), Vector3(-5.0, 1.5, -8.0), 66)
+	_shot("Shot_C_Buds", Vector3(0.7, 1.9, -3.2), Vector3(4.3, 0.3, -7.0), 60)
+	_shot("Shot_D_Pool", Vector3(-0.6, 1.8, -12.8), Vector3(-3.8, 0.7, -17.0), 60)
+	_shot("Shot_E_Reef", Vector3(0.2, 1.7, -13.2), Vector3(4.4, 1.5, -19.0), 66)
+	_shot("Shot_F_Hydra", Vector3(0.2, 1.7, -26.0), Vector3(-0.2, 1.7, -34.0), 66)
+	_shot("Shot_G_Aerial", Vector3(10, 9, 5), Vector3(-0.8, 0, -11), 58)
+	_bench([Vector3(0.3, 1.7, 8), Vector3(-0.3, 1.7, 0), Vector3(-0.8, 1.7, -7), Vector3(0.4, 1.7, -14), Vector3(-0.3, 1.7, -21), Vector3(0.1, 1.8, -28.5)], 20.0)
+
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	var packed := PackedScene.new()
+	var err := packed.pack(_root)
+	if err == OK:
+		err = ResourceSaver.save(packed, OUT.path_join("Garden.tscn"))
+	_root.free()
+	print("build_garden: ", "wrote %s" % OUT if err == OK else "error %d" % err)
+	quit(0 if err == OK else 1)
+
+
+func _ground() -> void:
+	var size := PlaneMesh.new()
+	size.size = Vector2(600, 600)
+	var ground := MeshInstance3D.new()
+	ground.name = "Ground"
+	ground.mesh = size
+	var moss := StandardMaterial3D.new()
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.012
+	noise.fractal_octaves = 5
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.2, 0.26, 0.12))
+	ramp.set_color(1, Color(0.5, 0.48, 0.3))
+	var texture := NoiseTexture2D.new()
+	texture.seamless = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	texture.generate_mipmaps = true
+	moss.albedo_texture = texture
+	moss.uv1_scale = Vector3(90, 90, 1)
+	moss.roughness = 1.0
+	size.material = moss
+	_add(_root, ground)
+
+	var disc := CylinderMesh.new()
+	disc.top_radius = 2.4
+	disc.bottom_radius = 2.4
+	disc.height = 0.04
+	var water := StandardMaterial3D.new()
+	water.albedo_color = Color(0.03, 0.07, 0.08)
+	water.roughness = 0.05
+	water.metallic = 0.3
+	disc.material = water
+	var pool := MeshInstance3D.new()
+	pool.name = "Pool"
+	pool.mesh = disc
+	pool.position = Vector3(-3.7, 0.0, -16.2)
+	_add(_root, pool)
+
+
+func _add(parent: Node, node: Node) -> void:
+	parent.add_child(node, true)
+	node.owner = _root
+
+
+func _shot(title: String, from: Vector3, to: Vector3, fov: float) -> void:
+	var cam := Camera3D.new()
+	cam.name = title
+	cam.fov = fov
+	cam.near = 0.05
+	cam.far = 1500.0
+	cam.transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), from)
+	_add(_root, cam)
+
+
+## A walk down the path, smooth through every point, as Tools/build_baseline_scenes.gd makes.
+func _bench(points: Array[Vector3], seconds: float) -> void:
+	var curve := Curve3D.new()
+	var n := points.size()
+	for i in n:
+		var tangent := (points[mini(i + 1, n - 1)] - points[maxi(i - 1, 0)]) / 6.0
+		curve.add_point(points[i], -tangent, tangent)
+	var path := Path3D.new()
+	path.name = "BenchPath"
+	path.curve = curve
+	path.set_meta("bench_seconds", seconds)
+	_add(_root, path)
+	var follow := PathFollow3D.new()
+	follow.name = "Follow"
+	follow.rotation_mode = PathFollow3D.ROTATION_ORIENTED
+	follow.loop = false
+	path.add_child(follow)
+	follow.owner = _root
+	var cam := Camera3D.new()
+	cam.name = "BenchCamera"
+	cam.fov = 65.0
+	cam.near = 0.05
+	cam.far = 1500.0
+	follow.add_child(cam)
+	cam.owner = _root

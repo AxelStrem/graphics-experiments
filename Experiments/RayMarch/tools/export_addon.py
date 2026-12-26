@@ -28,6 +28,7 @@ FILES = [
     "sdf_mappings.gdshaderinc", "sdf_folds.gdshaderinc", "sdf_drift.gdshaderinc",
     "sdf_sets.gdshaderinc", "sdf_free.gdshaderinc",
     "raymarch_tree_preset.gd", "raymarch_tree.gdshaderinc", "sdf_tree.gdshaderinc",
+    "raymarch_life_preset.gd", "raymarch_life.gdshaderinc", "sdf_life.gdshaderinc",
     "tools/bake_fields.gd", "tools/bake_field.glsl",
     "tools/bake_trees.gd", "tools/bake_tree.gdshaderinc", "tools/bake_tree_broad.gdshader", "tools/bake_tree_fir.gdshader",
 ]

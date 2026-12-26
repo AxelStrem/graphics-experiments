@@ -1,0 +1,579 @@
+extends SceneTree
+## Looks at the living things (raymarch_life.gdshaderinc), checks and times them. Run windowed:
+##
+##   godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- <mode> [--out <dir>] [--preset <a,b>] [--seconds <n>] [--set <property>=<value>,...]
+##
+## Modes (default --out res://Screenshots/raymarch_life):
+##   check     what FractalObject promises of them; fails if any does not hold
+##   sheet     each preset shut, half open and open, and from above: sheet.png
+##   near      each preset from 0.3, 1, 3, 8 and 20 m: near.png
+##   overstep  how many pixels change when the steps are a quarter as long; --open <0 to 1>
+##   seeds     each preset with other seeds, to choose from: seeds_<preset>.png
+##   fit       how close each comes to the sides of its box; fails if it is cut off
+##   motion    a still camera, and a walk up to it, by which it opens or shuts: frames in
+##             <out>/motion/. Needs --fixed-fps 60 before the "--"
+##   dolly     a slow move at 3, 8 and 20 m, 5 mm a frame, against a reference drawn 4x4
+##             as large: frames for shimmer.py, in <out>/dolly/
+##   bench     GPU ms of each filling the view, and of the garden: life_bench.json
+##
+## --set changes the presets, and --param the shader's parameters, for trying things out.
+
+const PRESETS := "res://Experiments/RayMarch/presets"
+const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
+const GARDEN := "res://Scenes/Experiments/RayMarchLife/Garden/Garden.tscn"
+const ViewScaling := preload("res://Tools/view_scaling.gd")
+const FULL := Vector2i(1920, 1080)
+## A pixel counts as changed from here on.
+const CHANGED := 0.12
+
+var _out := "res://Screenshots/raymarch_life"
+var _presets: PackedStringArray = []
+var _seconds := 45.0
+var _set := {}
+var _param := {}
+## How open they are, for overstep and seeds.
+var _opened := 1.0
+var _failed := 0
+
+
+func _initialize() -> void:
+	var mode := "check"
+	var args := OS.get_cmdline_user_args()
+	var i := 0
+	while i < args.size():
+		match args[i]:
+			"--out":
+				_out = args[i + 1].trim_suffix("/"); i += 1
+			"--preset":
+				_presets = args[i + 1].split(",", false); i += 1
+			"--seconds":
+				_seconds = float(args[i + 1]); i += 1
+			"--open":
+				_opened = float(args[i + 1]); i += 1
+			"--set", "--param":
+				var into := _set if args[i] == "--set" else _param
+				for pair in args[i + 1].split(",", false):
+					into[pair.get_slice("=", 0)] = str_to_var(pair.get_slice("=", 1))
+				i += 1
+			_:
+				mode = args[i]
+		i += 1
+	_out = ProjectSettings.globalize_path(_out)
+	if mode != "check":
+		DirAccess.make_dir_recursive_absolute(_out)
+	if _presets.is_empty():
+		for f in DirAccess.get_files_at(PRESETS):
+			if load(PRESETS.path_join(f)) is RayMarchLifePreset:
+				_presets.append(f.get_basename())
+	await process_frame
+	if not mode in ["check", "sheet", "near", "overstep", "fit", "motion", "dolly", "bench", "seeds"]:
+		printerr("life_test: no mode %s" % mode)
+		quit(1)
+		return
+	await call("_" + mode)
+	quit(1 if _failed else 0)
+
+
+func _viewport(size: Vector2i, view := "off", scale := 1.0) -> SubViewport:
+	var vp := SubViewport.new()
+	ViewScaling.apply(vp, view, scale)
+	vp.size = size
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	return vp
+
+
+func _picture(vp: SubViewport, frames := 6) -> Image:
+	for f in frames:
+		await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	return img
+
+
+## Empty ground in Blockout's light, the sun from the side: [viewport, camera].
+func _stage(size: Vector2i, view := "off", scale := 1.0) -> Array:
+	var vp := _viewport(size, view, scale)
+	var scene := (load(BLOCKOUT) as PackedScene).instantiate()
+	vp.add_child(scene)
+	scene.get_node("Blocks").free()
+	scene.get_node("Props").free()
+	var sun := scene.get_node("Sun") as DirectionalLight3D
+	sun.rotation_degrees = Vector3(-42, 50, 0)
+	# The blur of a wide sun leaves dots of light in the shadows of things this small, of meshes too.
+	sun.light_angular_distance = 0.0
+	sun.directional_shadow_max_distance = 40.0
+	var cam := Camera3D.new()
+	cam.near = 0.02
+	scene.add_child(cam)
+	cam.make_current()
+	return [vp, cam]
+
+
+func _preset(title: String, still := false) -> RayMarchLifePreset:
+	var p := (load("%s/%s.tres" % [PRESETS, title]) as RayMarchLifePreset).duplicate() as RayMarchLifePreset
+	for key: String in _set:
+		p.set(key, _set[key])
+	if still:
+		p.life_rate = 0.0
+	return p
+
+
+## A preset in a box of its size, on the ground; a vine with the column it climbs.
+func _put(under: Node, preset: RayMarchLifePreset, seed_of := 0.0) -> FractalObject:
+	var o := FractalObject.new()
+	var box := BoxMesh.new()
+	box.size = preset.hull_size
+	o.mesh = box
+	o.preset = preset
+	o.pattern_seed = seed_of
+	o.position.y = box.size.y * 0.5
+	if preset.kind == RayMarchLifePreset.Kind.VINE:
+		var round_one := CylinderMesh.new()
+		round_one.top_radius = preset.column.z
+		round_one.bottom_radius = preset.column.z
+		round_one.height = preset.hull_size.y
+		var column := MeshInstance3D.new()
+		column.mesh = round_one
+		var stone := StandardMaterial3D.new()
+		stone.albedo_color = Color(0.55, 0.52, 0.47)
+		column.material_override = stone
+		o.add_child(column)
+	under.add_child(o)
+	for key: String in _param:
+		o._set_all(key, _param[key])
+	return o
+
+
+## As open as `open`, however far the camera is.
+func _open(o: FractalObject, open: float) -> void:
+	o._set_all("open_near", 0.0)
+	o._set_all("open_far", 0.0)
+	o._set_all("open_most", open)
+
+
+func _look(cam: Camera3D, from: Vector3, to: Vector3, fov: float) -> void:
+	cam.fov = fov
+	cam.look_at_from_position(from, to)
+
+
+func _label(vp: SubViewport) -> Label:
+	var label := Label.new()
+	label.position = Vector2(8, 4)
+	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	vp.add_child(label)
+	return label
+
+
+func _sheet() -> void:
+	const OPEN: PackedFloat32Array = [0.0, 0.45, 1.0, 1.0]
+	var size := Vector2i(480, 420)
+	var stage := _stage(size)
+	var label := _label(stage[0])
+	var sheet := Image.create_empty(size.x * OPEN.size(), size.y * _presets.size(), false, Image.FORMAT_RGB8)
+	for i in _presets.size():
+		var p := _preset(_presets[i], true)
+		var o := _put(stage[0], p)
+		var far := maxf(p.hull_size.x, p.hull_size.y * 1.2)
+		for k in OPEN.size():
+			label.text = "%s, %d%% open" % [_presets[i], roundi(OPEN[k] * 100)]
+			_open(o, OPEN[k])
+			var from := Vector3(0.35, 1.25, 0.9) if k == 3 else Vector3(0.5, 0.42, 1.55)
+			_look(stage[1], from * far + Vector3(0, 0.3 * p.hull_size.y, 0), Vector3(0, p.hull_size.y * 0.42, 0), 34)
+			sheet.blit_rect(await _picture(stage[0]), Rect2i(Vector2i.ZERO, size), Vector2i(k, i) * size)
+		o.free()
+	sheet.save_png(_out.path_join("sheet.png"))
+	print("life_test: sheet.png: ", ", ".join(_presets))
+
+
+func _near() -> void:
+	const AWAY: PackedFloat32Array = [0.3, 1.0, 3.0, 8.0, 20.0]
+	var size := Vector2i(720, 540)
+	var stage := _stage(size)
+	var label := _label(stage[0])
+	var sheet := Image.create_empty(size.x * AWAY.size(), size.y * _presets.size(), false, Image.FORMAT_RGB8)
+	for i in _presets.size():
+		var p := _preset(_presets[i], true)
+		var o := _put(stage[0], p)
+		_open(o, 1.0)
+		for k in AWAY.size():
+			label.text = "%s, %.1f m" % [_presets[i], AWAY[k]]
+			var to := Vector3(0, p.hull_size.y * (0.6 if k < 2 else 0.4), p.hull_size.z * (0.3 if k < 2 else 0.0))
+			var from := to + Vector3(0.25, 0.45, 0.86) * AWAY[k]
+			_look(stage[1], from, to, [60, 60, 60, 25, 12][k])
+			sheet.blit_rect(await _picture(stage[0]), Rect2i(Vector2i.ZERO, size), Vector2i(k, i) * size)
+		o.free()
+	sheet.save_png(_out.path_join("near.png"))
+	print("life_test: near.png")
+
+
+func _fit() -> void:
+	const PIXELS := 512
+	# Nothing but the thing itself: Blockout's clouds move.
+	var vp := _viewport(Vector2i.ONE * PIXELS)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	cam.near = 0.01
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	for title in _presets:
+		var p := _preset(title)
+		var span := maxf(p.hull_size.x, p.hull_size.y) * 1.6
+		cam.size = span
+		var most := Vector3.ZERO
+		# Several of them, moving, in a box with room to spare.
+		for k in 6:
+			var empty := {}
+			var o: FractalObject
+			for seen in [false, true]:
+				if seen:
+					o = _put(vp, p, k / 7.0)
+					var box := BoxMesh.new()
+					box.size = Vector3(span, p.hull_size.y, span)
+					o.mesh = box
+					o.build()
+					# The column is not the vine's.
+					if o.get_child_count() > 0:
+						o.get_child(0).free()
+					_open(o, [0.0, 0.5, 1.0][k % 3])
+				for view: Vector3 in [Vector3.BACK, Vector3.RIGHT]:
+					# Close to the box, for all the twigs to be there.
+					cam.look_at_from_position(Vector3.UP * span * 0.5 + view * (span * 0.5 + 0.5), Vector3.UP * span * 0.5)
+					var img := await _picture(vp, 4)
+					if not seen:
+						empty[view] = img
+						continue
+					for y in PIXELS:
+						for x in PIXELS:
+							if img.get_pixel(x, y).is_equal_approx(empty[view].get_pixel(x, y)):
+								continue
+							var off := absf((x + 0.5) / PIXELS - 0.5) * span
+							most.y = maxf(most.y, (1.0 - (y + 0.5) / PIXELS) * span)
+							if view == Vector3.BACK:
+								most.x = maxf(most.x, off)
+							else:
+								most.z = maxf(most.z, off)
+			o.free()
+		var needs := Vector3(2.0 * most.x, most.y, 2.0 * most.z)
+		var fits := needs.x <= p.hull_size.x and needs.z <= p.hull_size.z and needs.y <= p.hull_size.y
+		_failed += int(not fits)
+		print("life_test: fit %-12s needs %.1v, has %.1v%s" % [title, needs, p.hull_size, "" if fits else "  CUT OFF"])
+
+
+func _overstep() -> void:
+	var size := Vector2i(640, 480)
+	var stage := _stage(size)
+	# The clouds move between two pictures.
+	var plain := Environment.new()
+	plain.background_mode = Environment.BG_COLOR
+	plain.background_color = Color(0.5, 0.65, 0.85)
+	plain.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	plain.ambient_light_color = Color(0.6, 0.65, 0.75)
+	((stage[0] as Node).find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment = plain
+	for title in _presets:
+		var report := ""
+		var got := {}
+		for short in [false, true]:
+			var p := _preset(title, true)
+			if short:
+				p.relaxation *= 0.25
+				p.max_steps = 1500
+				_param.creep = 0.0
+			var o := _put(stage[0], p)
+			# Not to compare the shadows' own cap on steps.
+			o.shadows = FractalObject.Shadows.FULL
+			_open(o, _opened)
+			var high := p.hull_size.y
+			var far := maxf(p.hull_size.x, high * 1.2)
+			var middle := Vector3(0, high * 0.42, 0)
+			var views := {
+				"whole": [Vector3(0.5, 0.7, 1.55) * far, middle, 34.0],
+				"above": [Vector3(0.35, 1.45, 0.9) * far, middle, 34.0],
+				"close": [middle + Vector3(0.2, 0.25, 0.3 * p.hull_size.z + 0.5), middle + Vector3(0, 0, 0.3 * p.hull_size.z), 60.0],
+			}
+			for v: String in views:
+				_look(stage[1], views[v][0], views[v][1], views[v][2])
+				var img: Image = await _picture(stage[0], 4)
+				if not short:
+					got[v] = img
+					continue
+				var off := 0
+				for y in range(0, size.y, 2):
+					for x in range(0, size.x, 2):
+						var a: Color = got[v].get_pixel(x, y)
+						var b := img.get_pixel(x, y)
+						off += int(maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) > CHANGED)
+				report += "  %s %.2f%%" % [v, 400.0 * off / (size.x * size.y)]
+				got[v].save_png(_out.path_join("overstep_%s_%s.png" % [title, v]))
+				img.save_png(_out.path_join("overstep_%s_%s_short.png" % [title, v]))
+			o.free()
+			_param.erase("creep")
+		print("life_test: overstep %-12s pixels off," % title, report)
+
+
+## The fastest frame of a short burst, in GPU ms.
+func _burst(vp: SubViewport) -> float:
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var least := INF
+	for f in 9:
+		await RenderingServer.frame_post_draw
+		if f >= 4:
+			least = minf(least, RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()))
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	return least
+
+
+func _bench() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	# [group, name, viewport, what makes it ready]
+	var cases := []
+	var stage := _stage(FULL)
+	var vp: SubViewport = stage[0]
+	var all: Array[Node3D] = []
+	for title in _presets:
+		all.append(_put(vp, _preset(title)))
+	var show_one := func(which: Node3D, from: Vector3, look: float, fov: float) -> void:
+		for o in all:
+			o.visible = o == which
+		var size: Vector3 = (which.mesh as BoxMesh).size if which != null else Vector3(2, 2, 2)
+		var far := maxf(size.x, size.y * 1.2)
+		var middle := Vector3(0, size.y * look, 0)
+		if from.z < 0.0:
+			middle.z = 0.3 * size.z
+			_look(stage[1], middle + Vector3(0.15, 0.2, 0.4), middle, fov)
+		else:
+			_look(stage[1], from * far, middle, fov)
+	# The first as large in the picture whatever its size; the second 0.5 m from its middle.
+	var views := {
+		"filling the view": [Vector3(0.35, 0.55, 0.95), 0.42, 55.0],
+		"close up": [Vector3(0, 0, -1), 0.5, 65.0],
+		"far": [Vector3(1.5, 1.2, 6.0), 0.42, 55.0],
+	}
+	for v: String in views:
+		cases.append([v, "nothing", vp, show_one.bind(null, views[v][0], views[v][1], views[v][2])])
+		for i in all.size():
+			cases.append([v, _presets[i], vp, show_one.bind(all[i], views[v][0], views[v][1], views[v][2])])
+	if ResourceLoader.exists(GARDEN):
+		for way: Array in [["1080p", FULL, "off", 1.0], ["4k", FULL * 2, "off", 1.0], ["4k_fsr1_50", FULL * 2, "fsr1", 0.5]]:
+			var of_garden := _viewport(way[1], way[2], way[3])
+			var scene := (load(GARDEN) as PackedScene).instantiate()
+			of_garden.add_child(scene)
+			for cam: Camera3D in scene.find_children("Shot_*", "Camera3D", false, false):
+				cases.append(["garden " + way[0], String(cam.name).trim_prefix("Shot_"), of_garden, cam.make_current])
+	for c in cases:
+		RenderingServer.viewport_set_measure_render_time(c[2].get_viewport_rid(), true)
+		c[2].render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var least := {}
+	var rounds := 0
+	var start := 0
+	# The first round only compiles.
+	while rounds == 0 or Time.get_ticks_msec() - start < _seconds * 1000.0:
+		for c in cases:
+			c[3].call()
+			var ms := await _burst(c[2])
+			if rounds > 0:
+				if not least.has(c[0]):
+					least[c[0]] = {}
+				least[c[0]][c[1]] = minf(least[c[0]].get(c[1], INF), ms)
+		rounds += 1
+		if rounds == 1:
+			start = Time.get_ticks_msec()
+	for g: String in least:
+		for n: String in least[g]:
+			least[g][n] = snappedf(least[g][n], 0.01)
+		print("life_test: %-18s " % g, least[g])
+	print("life_test: %d rounds" % (rounds - 1))
+	var f := FileAccess.open(_out.path_join("life_bench.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"gpu": RenderingServer.get_video_adapter_name(), "godot": Engine.get_version_info().string,
+			"driver": RenderingServer.get_current_rendering_driver_name(),
+			"measured": "the fastest frame of %d bursts of 5, on a busy GPU" % (rounds - 1), "gpu_ms": least}, "\t") + "\n")
+
+func _seeds() -> void:
+	var size := Vector2i(360, 320)
+	var stage := _stage(size)
+	var label := _label(stage[0])
+	for title in _presets:
+		var sheet := Image.create_empty(size.x * 6, size.y * 2, false, Image.FORMAT_RGB8)
+		for i in 12:
+			var p := _preset(title, true)
+			p.life_seed = i + 1
+			label.text = "%s, seed %d" % [title, i + 1]
+			var o := _put(stage[0], p)
+			_open(o, _opened)
+			_look(stage[1], Vector3(0.5, 0.75, 1.55) * maxf(p.hull_size.x, p.hull_size.y * 1.2), Vector3(0, p.hull_size.y * 0.42, 0), 34)
+			sheet.blit_rect(await _picture(stage[0], 4), Rect2i(Vector2i.ZERO, size), Vector2i(i % 6, i / 6) * size)
+			o.free()
+		sheet.save_png(_out.path_join("seeds_%s.png" % title))
+	print("life_test: seeds")
+
+
+func _frames(vp: SubViewport, title: String, count: int, each: Callable) -> void:
+	var dir := _out.path_join(title)
+	DirAccess.make_dir_recursive_absolute(dir)
+	for f in range(-10, count):
+		each.call(maxi(f, 0))
+		await RenderingServer.frame_post_draw
+		if f >= 0:
+			vp.get_texture().get_image().save_png(dir.path_join("%03d.png" % f))
+	print("life_test: ", title)
+
+
+func _motion() -> void:
+	var stage := _stage(Vector2i(640, 480))
+	for title in _presets:
+		var p := _preset(title)
+		var o := _put(stage[0], p)
+		var far := maxf(p.hull_size.x, p.hull_size.y * 1.2)
+		_look(stage[1], Vector3(0.4, 0.7, 1.5) * far, Vector3(0, p.hull_size.y * 0.42, 0), 36)
+		_open(o, 1.0)
+		await _frames(stage[0], "motion/still_" + title, 180, func(_f: int) -> void: pass)
+		o.free()
+		if p.open_near == p.open_far:
+			continue
+		# At 3 m/s, up to it.
+		_put(stage[0], p).name = "Walked"
+		var from := maxf(p.open_far, p.open_near) + 1.0
+		await _frames(stage[0], "motion/walk_" + title, 240, func(f: int) -> void:
+			var z := maxf(from - f * 3.0 / 60.0, 1.3 * p.hull_size.z)
+			_look(stage[1], Vector3(0.3, 1.7, z), Vector3(0, p.hull_size.y * 0.42, 0), clampf(rad_to_deg(2.4 * atan(0.6 * far / z)), 5, 70)))
+		stage[0].get_node("Walked").free()
+
+
+## The names are what shimmer.py goes by: <where>_<setting>, and the reference.
+func _dolly() -> void:
+	const AWAY: PackedFloat32Array = [3.0, 8.0, 20.0]
+	var size := Vector2i(480, 360)
+	for way: Array in [["plain", 1, "off"], ["taa", 1, "taa"], ["fsr2", 1, "fsr2"], ["reference", 4, "off"]]:
+		var stage := _stage(size * way[1], way[2])
+		for title in _presets:
+			var p := _preset(title, true)
+			var o := _put(stage[0], p)
+			_open(o, 1.0)
+			var middle := p.hull_size.y * 0.42
+			var far := maxf(p.hull_size.x, p.hull_size.y * 1.2)
+			for away in AWAY:
+				await _frames_small(stage[0], size, "dolly/%s_%d_%s" % [title.trim_prefix("life_"), int(away), way[0]], 24, func(f: int) -> void:
+					_look(stage[1], Vector3(f * 0.005, 1.6, away), Vector3(f * 0.005, middle, 0), rad_to_deg(2.0 * atan(far * 0.6 / away))))
+			o.free()
+		(stage[0] as Node).free()
+
+
+func _frames_small(vp: SubViewport, size: Vector2i, title: String, count: int, each: Callable) -> void:
+	var dir := _out.path_join(title)
+	DirAccess.make_dir_recursive_absolute(dir)
+	for f in range(-10, count):
+		each.call(maxi(f, 0))
+		await RenderingServer.frame_post_draw
+		if f >= 0:
+			var img := vp.get_texture().get_image()
+			if img.get_size() != size:
+				img.convert(Image.FORMAT_RGBF)
+				img.resize(size.x * 2, size.y * 2, Image.INTERPOLATE_BILINEAR)
+				img.resize(size.x, size.y, Image.INTERPOLATE_BILINEAR)
+				img.convert(Image.FORMAT_RGB8)
+			img.save_png(dir.path_join("%03d.png" % f))
+
+
+func _holds(what: String, yes: bool) -> void:
+	print("life_test: %s  %s" % ["ok    " if yes else "FAILED", what])
+	_failed += int(not yes)
+
+
+## How much two pictures differ: the mean over the pixels, of 255.
+func _off(a: Image, b: Image) -> float:
+	return a.compute_image_metrics(b, false).mean
+
+
+func _check() -> void:
+	var vp := _viewport(Vector2i(480, 480))
+	var cam := Camera3D.new()
+	cam.near = 0.05
+	vp.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, 50, 0)
+	vp.add_child(sun)
+	for title in _presets:
+		var p := _preset(title, true)
+		var far := maxf(p.hull_size.x, p.hull_size.y * 1.2)
+		var from := Vector3(0.5, 0.7, 1.55) * far
+		var to := Vector3(0, p.hull_size.y * 0.42, 0)
+		_look(cam, from, to, 40)
+		var empty := await _picture(vp)
+		var o := _put(vp, p)
+		# The column of a vine is seen without the vine.
+		if o.get_child_count() > 0:
+			o.get_child(0).free()
+		_holds("%s has a material, and one for the inside" % title, o.get_carved_material() != null and o.get_carved_material().next_pass is ShaderMaterial)
+		_open(o, 1.0)
+		var full := await _picture(vp)
+		var seen := _off(full, empty)
+		_holds("  is seen", seen > 1.0)
+		_holds("  is still at rate 0", _off(await _picture(vp), full) < 0.01)
+		_open(o, 0.0)
+		_holds("  looks different shut", p.open_near == p.open_far or _off(await _picture(vp), full) > 0.5)
+		_open(o, 1.0)
+		o.pattern_seed = 0.5
+		_holds("  the seed makes another", _off(await _picture(vp), full) > 0.2)
+		o.pattern_seed = 0.0
+		o.intensity = 0.0
+		_holds("  intensity 0 draws nothing", _off(await _picture(vp), empty) < 0.01)
+		o.intensity = 0.5
+		var half := _off(await _picture(vp), empty)
+		_holds("  intensity 0.5 draws it smaller", half > 0.05 * seen and half < 0.8 * seen)
+		o.intensity = 1.0
+		_holds("  and back", _off(await _picture(vp), full) < 0.01)
+		# One picture from just outside the box and two from inside, each a step of 4 mm further. The
+		# step over its side may change no more than the one within, where only the view changes.
+		var side: float = p.hull_size.z * 0.5
+		var pictures: Array[Image] = []
+		for off: float in [0.002, -0.002, -0.006]:
+			var eye := Vector3(0.05, p.hull_size.y * 0.8, side + off)
+			_look(cam, eye, Vector3(0, p.hull_size.y * 0.4, 0), 70)
+			pictures.append(await _picture(vp))
+		var over := _off(pictures[0], pictures[1])
+		var within := _off(pictures[1], pictures[2])
+		_holds("  a camera in the box sees it as one just outside does (%.2f, %.2f)" % [over, within],
+				_off(pictures[1], empty) > 0.5 and over < 1.5 * within + 0.5)
+		_look(cam, from, to, 40)
+		o.shadows = FractalObject.Shadows.PLAIN
+		_holds("  the plain shadow is not the box's", _off(await _picture(vp), full) < 0.05)
+		o.shadows = FractalObject.Shadows.CHEAP
+		# Scaled by the node or by its box, one of the same size is the same.
+		var small := BoxMesh.new()
+		small.size = p.hull_size * 0.5
+		o.mesh = small
+		o.build()
+		_open(o, 1.0)
+		o.scale = Vector3.ONE * 2.0
+		_holds("  scaling the node is scaling the box", _off(await _picture(vp), full) < 1.5)
+		o.scale = Vector3.ONE
+		o.mesh = SphereMesh.new()
+		o.build()
+		_holds("  a sphere is no box: a warning, and the plain mesh", o.get_carved_material() == null and not o._get_configuration_warnings().is_empty())
+		var box := BoxMesh.new()
+		box.size = p.hull_size
+		o.mesh = box
+		o.collider = true
+		o.build()
+		await physics_frame
+		await physics_frame
+		var space := vp.find_world_3d().direct_space_state
+		var high := maxf(p.solid_part.y * 0.5, 0.1)
+		var through := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(0, high, 9), Vector3(0, high, -9)))
+		_holds("  its solid part stops one, if it has any", through.is_empty() == (p.solid_part == Vector2.ZERO))
+		var past := p.hull_size.x * 0.47
+		_holds("  and its leaves and arms do not", space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(past, high, 9), Vector3(past, high, -9))).is_empty())
+		o.free()
+	# It opens by the camera's distance alone.
+	var p := _preset("life_lotus", true)
+	var o := _put(vp, p)
+	var pictures: Array[Image] = []
+	for far: float in [p.open_far + 1.0, p.open_near]:
+		var way := Vector3(0.3, 0.4, 0.86).normalized()
+		_look(cam, o.position + way * far, o.position, rad_to_deg(2.0 * atan(1.2 / far)))
+		pictures.append(await _picture(vp))
+	_holds("the lotus opens as the camera comes near", _off(pictures[0], pictures[1]) > 3.0)
+	o.free()

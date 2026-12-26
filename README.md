@@ -3555,6 +3555,94 @@ Limits:
 - TAA and FSR 2 are told nothing of the wind, so twigs that move fast smear a little.
 - Forward+ only, as with all marched objects.
 
+### Ferns, tendrils and creatures
+
+`Screenshots/raymarch_life/overview.jpg` shows **Garden of living things**
+(`Scenes/Experiments/RayMarchLife`, in the menu under Ray marching), and `Garden/bench.mp4` a walk
+through it: ferns, flowers and creatures that sway, breathe and open as you come near, on the
+ground and rooted in the carved walls and columns. `sheet.jpg` has every preset shut, half open and
+open, and `near.jpg` each from 0.3 to 20 m.
+
+```
+godot --headless --path . -s res://Experiments/RayMarch/tools/build_garden.gd
+godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- check|sheet|near|seeds|fit|overstep|motion|dolly|bench [--out <dir>] [--preset <a,b>]
+```
+
+| Preset | `kind` | What it is |
+|---|---|---|
+| `life_fern`, `life_fern_night` | `FERN` | a fern that uncurls, and a violet one with lights running to its tips |
+| `life_tendril` | `TENDRIL` | curling tendrils with leaves |
+| `life_vine` | `VINE` | a vine that climbs round a column; the column is another object |
+| `life_romanesco`, `life_buds_ember` | `BUDS` | buds made of buds, on a golden-angle spiral |
+| `life_succulent`, `life_lotus` | `ROSETTE` | thick petals, and a flower on a stalk |
+| `life_anemone` | `CREATURE` | arms on a column; shy, it shuts as you come near |
+| `life_jelly` | `CREATURE` | a bell that beats, with arms hanging from it |
+| `life_hydra` | `CREATURE` | its body has the Mandelbox's folds for a skin |
+| `coral_breath` | a `RayMarchPreset` | the coral of the sets above, breathing |
+
+**To use one:** give a `FractalObject` the preset and a box of its `hull_size`, standing on the ground.
+On a wall, turn the box so that its y axis points away from the wall. `pattern_seed` makes
+another one of the kind, and `intensity` grows it from nothing. The collider is the stem or body alone.
+A camera may go into the box.
+
+**To make a new one:** copy the nearest preset and change its numbers; `kind` says which group of them
+counts. Nothing is baked. Then run `fit`, which fails if it is cut off by its box, and `overstep`.
+
+**How it works** (`sdf_life.gdshaderinc`, `raymarch_life.gdshaderinc`, `raymarch_life_preset.gd`):
+
+- **Arms are chains of arcs.** An arm has 6 arcs, and the way to an arc is exact. The vertex shader
+  works out the arcs once for each ring of arms, and each pixel folds space round the axis onto the
+  arms nearest to it. Leaves and leaflets are repeated along the arm, so their number costs nothing.
+- **Movement goes from the root to the tip.** Each arc bends a little later than the one before it,
+  so a sway travels outwards. The lights along an arm run the same way.
+- **Opening** bends all arcs at once. `open_near` and `open_far` are the camera's distances at which it is
+  open and shut; with the larger one as `open_near` it is shy. Both 0 leave it at `open_most`.
+- **Buds** need no loop over the spiral: a place's angle and height say which two buds are nearest, and
+  the same is done again inside a bud, `bud_levels` times.
+- **Light comes through** what is thin (`through_color`, Godot's backlight).
+
+| GPU ms, 1920x1080, RTX 3090, D3D12 | filling the view | from 0.5 m | from afar |
+|---|---|---|---|
+| Ground and sky alone | 0.8 | 0.8 | 1.0 |
+| `life_vine` | 2.1 | 9.3 | 0.9 |
+| `life_buds_ember`, `life_romanesco` | 2.0, 2.8 | 4.2, 8.7 | 1.1, 1.1 |
+| `life_lotus`, `life_succulent` | 5.2, 7.8 | 17.7, 23.0 | 1.5, 2.2 |
+| `life_fern`, `life_fern_night` | 6.6, 9.1 | 16.5, 20.1 | 1.8, 1.8 |
+| `life_jelly`, `life_hydra`, `life_anemone` | 7.2, 9.3, 10.1 | 15.3, 15.0, 18.6 | 1.5, 1.9, 2.3 |
+| `life_tendril` | 10.5 | 18.7 | 1.9 |
+
+| GPU ms, the garden | Gate | Wall | Buds | Pool | Reef | Hydra | From above |
+|---|---|---|---|---|---|---|---|
+| 1920x1080 | 9.6 | 9.1 | 8.3 | 5.4 | 9.3 | 6.4 | 5.5 |
+| 3840x2160 | 25.0 | 24.6 | 21.3 | 13.9 | 23.5 | 18.7 | 14.4 |
+| 3840x2160, FSR 1 at 0.5 | 10.2 | 10.0 | 9.4 | 6.4 | 10.3 | 7.2 | 6.5 |
+
+Each number is the fastest frame of 7 rounds of bursts, as other programs used some of the GPU
+(`life_bench.json`). They are cheap from afar and dear with the nose in them, like the trees.
+
+**Checked:**
+
+- `overstep`, against steps a quarter as long, finds 0.1 to 0.9% of the pixels changed with the whole
+  thing in view, and 0.2 to 3.4% close to it. The romanesco and the night fern are the worst.
+- `fit`: none is cut off by its box, shut, half open or open.
+- **Flicker** (`dolly`, then `shimmer.py`), of fern, tendril, vine, romanesco, lotus and anemone: the
+  pixels that jump by over 30 levels between frames that the 4x4 reference does not, in a slow move at 3 to
+  20 m. Without anti-aliasing 0.5 to 1.1%, with TAA 0.1 to 0.7%, with FSR 2 0.1 to 0.3%. The romanesco
+  is far worse, 2.5 to 3.0%, and neither helps it much (2.1 to 2.9%).
+- **Motion** (`motion`, read with `motion.py`): 3 s still and a walk up to each that opens, with no
+  held or missing frame and no sudden jump of the picture. The night fern and
+  the ember buds were not among them.
+
+Limits:
+
+- **Use a sharp sun** (`light_angular_distance` 0), as the garden does. Godot's blurred sun shadows
+  leave dots on small casters; a plain ellipsoid mesh has them too.
+- The box must have the proportions of `hull_size`, and the scale must be even.
+- An arm bends by 6 arcs and no more, as the graphics card passes only so much from vertex to pixel.
+- The leaves of a vine and the arms of a ring do not know of each other, and may go through one another.
+- TAA and FSR 2 are told nothing of the movement, so what moves fast smears a little.
+- Forward+ only, as with all marched objects.
+
 ## Rebuilding the baseline scenes
 
 `Tools/build_baseline_scenes.gd` wrote the baseline scenes and records their layout:

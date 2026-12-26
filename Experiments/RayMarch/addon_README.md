@@ -53,6 +53,19 @@ window; colours, leaves' light and wind need none:
 godot --path . -s res://addons/fractal_object/tools/bake_trees.gd
 ```
 
+## Ferns, tendrils and creatures
+
+The `life_*` presets are plants and creatures that move by themselves: `life_fern`, `life_fern_night`,
+`life_tendril`, `life_vine`, `life_romanesco`, `life_buds_ember`, `life_succulent`, `life_lotus`,
+`life_anemone`, `life_jelly` and `life_hydra`. Give the node a box of the preset's `hull_size`, standing on
+the ground, or turned so that its y axis points away from a wall. A box of another height scales it.
+`life_vine` climbs round a column of your own, whose size is `column` in the preset.
+
+`pattern_seed` makes another one of the kind. `open_near` and `open_far` in the preset are the camera's
+distances at which it is open and shut. `life_sway` and `life_rate` are how far and how fast it moves.
+The collider is the stem or body alone, and a camera may go into the box. Nothing needs baking. Use a sun
+with `light_angular_distance` 0: a blurred one leaves dots in the shadows of small things.
+
 ## Any other mesh
 
 Bake its distance field first, in a window (`--headless` has no GPU):
@@ -70,7 +83,7 @@ has to be thick: parts thinner than two texels stay plain.
 - Forward+ only.
 - Even scale only. An uneven one gets the wrong amount of detail along some axes.
 - Collisions are with the plain shape, not with the carving.
-- A camera inside sees through it, as with any mesh, but for the trees.
+- A camera inside sees through it, as with any mesh, but for the trees and the `life_*` presets.
 - A texture shows on a mesh with a field only. The shapes with a formula take one colour.
 - SSAO does not see it on the fork's build. The shader makes its own occlusion.
 - FSR 2 and TAA know how the object moves, but not how its pattern does: a pattern in motion

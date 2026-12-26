@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 3
+hull_size = Vector3(2.1, 0.6, 2.1)
+cone_angle = 66
+cone_length = 0.95
+bud_step = 0.03
+bud_size = 0.2
+bud_levels = 2
+life_sway = 0.14
+body_color = Color(0.25, 0.05, 0.12, 1)
+body_tip_color = Color(0.95, 0.45, 0.2, 1)
+leaf_other_color = Color(0.6, 0.1, 0.35, 1)
+leaf_other = 0.3
+through_color = Color(1, 0.4, 0.2, 1)
+through_energy = 0.6
+solid_part = Vector2(0.5, 0.7)
+life_seed = 3
+bud_upward = 0.1
+glow_color = Color(1, 0.45, 0.1, 1)
+glow_energy = 1.6
+glow_rest = 0.1

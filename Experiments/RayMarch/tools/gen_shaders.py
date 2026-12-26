@@ -9,7 +9,8 @@ and free_<hull>_<set>.gdshader for each set standing free in a box or a sphere, 
 free_<hull>_<set>_<family>.gdshader for one whose surface is carved by those folds.
 
 A tree has tree_<kind>.gdshader (raymarch_tree.gdshaderinc), and tree_<kind>_inside.gdshader for
-the pass that a camera inside its box sees.
+the pass that a camera inside its box sees. So has each living thing, life_<kind>.gdshader
+(raymarch_life.gdshaderinc), and life_creature_<family>.gdshader has those folds in its skin.
 
     python Experiments/RayMarch/tools/gen_shaders.py
 
@@ -24,6 +25,7 @@ FREE_HULLS = ["box", "sphere"]
 FREE_SETS = ["bulb", "julia", "kleinian", "path"]
 SKINNED = ["bulb", "julia"]
 TREES = ["broad", "fir"]
+LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature"]
 
 out = Path(__file__).resolve().parent.parent / "shaders"
 out.mkdir(exist_ok=True)
@@ -66,6 +68,17 @@ for kind in TREES:
             f"shader_type spatial;\nrender_mode {modes};\n\n#define TREE_{kind.upper()}\n"
             + ("#define INSIDE\n" if inside else "") +
             '#include "res://Experiments/RayMarch/raymarch_tree.gdshaderinc"\n',
+            encoding="utf-8", newline="\n")
+        written += 1
+for kind, skin in [(kind, "") for kind in LIVING] + [("creature", family) for family in FAMILIES]:
+    for inside in (False, True):
+        modes = "depth_prepass_disabled, " + ("cull_front, shadows_disabled" if inside else "depth_behind")
+        (out / f"life_{kind}{'_' + skin if skin else ''}{'_inside' if inside else ''}.gdshader").write_text(
+            "// Written by tools/gen_shaders.py; see raymarch_life.gdshaderinc.\n"
+            f"shader_type spatial;\nrender_mode {modes};\n\n#define LIFE_{kind.upper()}\n"
+            + (f"#define SKIN_{skin.upper()}\n" if skin else "")
+            + ("#define INSIDE\n" if inside else "") +
+            '#include "res://Experiments/RayMarch/raymarch_life.gdshaderinc"\n',
             encoding="utf-8", newline="\n")
         written += 1
 print(f"wrote {written} shaders to {out}")

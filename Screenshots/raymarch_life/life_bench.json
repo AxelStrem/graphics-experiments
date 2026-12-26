@@ -1,0 +1,77 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"close up": {
+			"life_anemone": 18.56,
+			"life_buds_ember": 4.15,
+			"life_fern": 16.51,
+			"life_fern_night": 20.05,
+			"life_hydra": 15.01,
+			"life_jelly": 15.3,
+			"life_lotus": 17.67,
+			"life_romanesco": 8.65,
+			"life_succulent": 23.0,
+			"life_tendril": 18.67,
+			"life_vine": 9.28,
+			"nothing": 0.84
+		},
+		"far": {
+			"life_anemone": 2.27,
+			"life_buds_ember": 1.06,
+			"life_fern": 1.79,
+			"life_fern_night": 1.79,
+			"life_hydra": 1.88,
+			"life_jelly": 1.48,
+			"life_lotus": 1.45,
+			"life_romanesco": 1.13,
+			"life_succulent": 2.21,
+			"life_tendril": 1.91,
+			"life_vine": 0.92,
+			"nothing": 0.95
+		},
+		"filling the view": {
+			"life_anemone": 10.13,
+			"life_buds_ember": 2.02,
+			"life_fern": 6.63,
+			"life_fern_night": 9.06,
+			"life_hydra": 9.29,
+			"life_jelly": 7.23,
+			"life_lotus": 5.19,
+			"life_romanesco": 2.84,
+			"life_succulent": 7.81,
+			"life_tendril": 10.51,
+			"life_vine": 2.07,
+			"nothing": 0.82
+		},
+		"garden 1080p": {
+			"A_Gate": 9.63,
+			"B_Wall": 9.14,
+			"C_Buds": 8.32,
+			"D_Pool": 5.4,
+			"E_Reef": 9.29,
+			"F_Hydra": 6.35,
+			"G_Aerial": 5.53
+		},
+		"garden 4k": {
+			"A_Gate": 24.98,
+			"B_Wall": 24.57,
+			"C_Buds": 21.28,
+			"D_Pool": 13.88,
+			"E_Reef": 23.48,
+			"F_Hydra": 18.72,
+			"G_Aerial": 14.38
+		},
+		"garden 4k_fsr1_50": {
+			"A_Gate": 10.19,
+			"B_Wall": 9.98,
+			"C_Buds": 9.44,
+			"D_Pool": 6.36,
+			"E_Reef": 10.32,
+			"F_Hydra": 7.24,
+			"G_Aerial": 6.49
+		}
+	},
+	"measured": "the fastest frame of 7 bursts of 5, on a busy GPU"
+}

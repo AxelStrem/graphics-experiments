@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 4
+hull_size = Vector3(1.45, 1.35, 1.45)
+petal_length = 0.8
+petal_rings = 6
+petal_width = 0.23
+petal_thick = 0.012
+petal_full = 0.58
+petal_inner = 0.55
+petal_open = Vector2(0.35, 1.2)
+petal_bend = Vector2(-0.9, -0.7)
+stalk_height = 0.5
+stalk_radius = 0.03
+middle_size = 0.1
+life_sway = 0.09
+leaf_color = Color(0.95, 0.75, 0.85, 1)
+leaf_tip_color = Color(0.75, 0.15, 0.55, 1)
+leaf_other_color = Color(1, 0.9, 0.6, 1)
+leaf_other = 0.5
+body_color = Color(0.8, 0.5, 0.1, 1)
+body_tip_color = Color(1, 0.8, 0.3, 1)
+through_color = Color(1, 0.45, 0.7, 1)
+through_energy = 1.4
+glow_color = Color(1, 0.5, 0.8, 1)
+glow_energy = 1.2
+open_near = 3.0
+open_far = 10.0
+open_least = 0.0

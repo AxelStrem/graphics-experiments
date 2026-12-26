@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="2"]
+
+[sub_resource type="Resource" id="skin"]
+script = ExtResource("2")
+family = 2
+iterations = 5
+fold_scale = 2.6
+fold_offset = Vector3(3, 1, 1)
+cell = 0.22
+shell_depth = 0.06
+
+[resource]
+script = ExtResource("1")
+kind = 5
+hull_size = Vector3(3.2, 2.4, 3.2)
+body_half = Vector2(0.45, 0.55)
+body_height = 0.52
+arm_count = 8
+arm_rings = 2
+arm_length = 1.5
+arm_inner = 0.82
+arm_radius = Vector2(0.07, 0.012)
+arm_from = Vector2(0.3, 0.95)
+arm_lean = 0.8
+arm_upright = 0.35
+arm_bend = 0.9
+arm_curl = 1.8
+arm_curl_from = 0.4
+arm_curl_open = 0.7
+life_sway = 0.45
+life_variety = 0.7
+body_ribs = 8
+body_rib = 0.02
+body_blend = 0.09
+leaf_color = Color(0.1, 0.3, 0.32, 1)
+leaf_tip_color = Color(0.35, 0.85, 0.6, 1)
+leaf_other_color = Color(0.15, 0.2, 0.4, 1)
+body_color = Color(0.08, 0.2, 0.25, 1)
+body_tip_color = Color(0.2, 0.5, 0.45, 1)
+through_color = Color(0.3, 1, 0.7, 1)
+through_energy = 0.9
+glow_color = Color(1, 0.55, 0.15, 1)
+glow_energy = 1.6
+life_roughness = 0.35
+solid_part = Vector2(0.5, 1.05)
+open_near = 3.0
+open_far = 11.0
+open_least = 0.1
+life_seed = 5
+glow_spots = 14
+skin = SubResource("skin")

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 2
+hull_size = Vector3(1.8, 4.2, 1.8)
+column = Vector3(0, 0, 0.5)
+vine_height = 4.0
+vine_rise = 2.2
+vine_strands = 4
+leaf_size = 0.2
+leaf_width = 0.36
+leaf_gap = 0.15
+leaf_thick = 0.004
+leaf_color = Color(0.1, 0.3, 0.09, 1)
+leaf_tip_color = Color(0.3, 0.5, 0.14, 1)
+leaf_other_color = Color(0.5, 0.4, 0.1, 1)
+leaf_other = 0.4
+life_sway = 0.18
+through_energy = 1.3
