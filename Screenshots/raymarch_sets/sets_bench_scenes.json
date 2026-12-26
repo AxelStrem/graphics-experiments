@@ -1,0 +1,68 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"gallery 1080p": {
+			"A_Entry": 5.92,
+			"B_Bulb": 6.46,
+			"C_Paths": 5.36,
+			"D_Combined": 6.01,
+			"E_Giant": 5.33,
+			"F_Aerial": 5.26
+		},
+		"gallery 4k": {
+			"A_Entry": 12.13,
+			"B_Bulb": 17.5,
+			"C_Paths": 13.45,
+			"D_Combined": 17.65,
+			"E_Giant": 16.29,
+			"F_Aerial": 13.04
+		},
+		"gallery 4k_fsr1_50": {
+			"A_Entry": 6.68,
+			"B_Bulb": 7.7,
+			"C_Paths": 6.52,
+			"D_Combined": 7.5,
+			"E_Giant": 6.75,
+			"F_Aerial": 6.49
+		},
+		"plain blockout 1080p": {
+			"A_Plaza": 1.75,
+			"B_Street": 1.79,
+			"C_Aerial": 1.87,
+			"D_Arch": 2.05
+		},
+		"plain blockout 4k": {
+			"A_Plaza": 7.05,
+			"B_Street": 6.61,
+			"C_Aerial": 6.68,
+			"D_Arch": 7.27
+		},
+		"plain blockout 4k_fsr1_50": {
+			"A_Plaza": 3.42,
+			"B_Street": 3.3,
+			"C_Aerial": 3.2,
+			"D_Arch": 3.32
+		},
+		"walls 1080p": {
+			"A_Plaza": 8.49,
+			"B_Street": 6.02,
+			"C_Aerial": 3.69,
+			"D_Arch": 6.77
+		},
+		"walls 4k": {
+			"A_Plaza": 26.47,
+			"B_Street": 20.38,
+			"C_Aerial": 14.49,
+			"D_Arch": 20.42
+		},
+		"walls 4k_fsr1_50": {
+			"A_Plaza": 9.78,
+			"B_Street": 7.24,
+			"C_Aerial": 4.91,
+			"D_Arch": 8.2
+		}
+	},
+	"measured": "the fastest frame of 15 bursts of 5, on a busy GPU"
+}

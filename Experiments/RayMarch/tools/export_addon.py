@@ -22,6 +22,7 @@ FILES = [
     "fractal_object.gd", "raymarch_solid.gd", "raymarch_preset.gd", "raymarch_field.gd",
     "raymarch_body.gdshaderinc", "raymarch_look.gdshaderinc", "sdf_solids.gdshaderinc",
     "sdf_mappings.gdshaderinc", "sdf_folds.gdshaderinc", "sdf_drift.gdshaderinc",
+    "sdf_sets.gdshaderinc", "sdf_free.gdshaderinc",
     "tools/bake_fields.gd", "tools/bake_field.glsl",
 ]
 BUILDS = {
@@ -52,6 +53,9 @@ def main():
     files = [SOURCE / f for f in FILES]
     files += sorted(f for f in (SOURCE / "shaders").glob("*.gdshader") if not f.stem.endswith("_vertex"))
     files += sorted((SOURCE / "presets").glob("*.tres"))
+    # The presets of a path need its field. Its textures are binary, and name no paths.
+    files += sorted((SOURCE / "fields").glob("path_*.tres"))
+    textures = sorted((SOURCE / "fields").glob("path_*.res"))
     files += sorted(f for f in (SOURCE / "example").iterdir() if f.suffix in (".gd", ".tscn"))
     # A script's or shader's uid goes with it.
     files += [u for u in (f.with_name(f.name + ".uid") for f in files) if u.is_file()]
@@ -73,7 +77,8 @@ def main():
 
     # Whatever it names of the project has to be in the addon.
     missing = {(name, path) for name, text in texts.items() if name != "README.md"
-               for path in re.findall(r'"(res://[^"%]+\.\w+)"', text) if path.removeprefix(THEIRS) not in texts}
+               for path in re.findall(r'"(res://[^"%]+\.\w+)"', text) if path.removeprefix(THEIRS) not in texts
+               and path.removeprefix(THEIRS) not in {t.relative_to(SOURCE).as_posix() for t in textures}}
     if missing:
         sys.exit("export_addon: not exported, but used: " + ", ".join(f"{p} by {n}" for n, p in sorted(missing)))
 
@@ -82,7 +87,11 @@ def main():
         file = out / name
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text, encoding="utf-8", newline="\n")
-    print(f"export_addon: wrote {len(texts)} files to {out}" + (", for stock Godot" if args.stock else ""))
+    for t in textures:
+        file = out / t.relative_to(SOURCE)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(t.read_bytes())
+    print(f"export_addon: wrote {len(texts) + len(textures)} files to {out}" + (", for stock Godot" if args.stock else ""))
 
 
 if __name__ == "__main__":

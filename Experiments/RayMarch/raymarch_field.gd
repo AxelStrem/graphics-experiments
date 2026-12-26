@@ -3,6 +3,7 @@ class_name RayMarchField
 extends Resource
 ## A mesh as a solid the ray marching shaders can march: its signed distance on a grid, and
 ## the colour of its texture, both as 3D textures. Written by tools/bake_fields.gd.
+## Or a path, from tools/bake_paths.gd, whose textures hold what sdf_sets.gdshaderinc says.
 
 const DIR := "res://Experiments/RayMarch/fields"
 

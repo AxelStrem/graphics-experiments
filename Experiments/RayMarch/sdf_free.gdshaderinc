@@ -1,0 +1,174 @@
+// A fractal set that stands free, for a wrapper that defines FREE: the mesh, a box or a
+// sphere, is only the hull it is looked for in, and none of the solid is left. The set is one
+// cell as large as the hull. Included by raymarch_body.gdshaderinc, in place of its carving.
+//
+// What is made of the set, in this order:
+//   - a core, a rounded box, may melt into it;
+//   - with a SKIN_* the folds of a wall are carved into its surface, as into a solid's.
+//
+// The drift is one number for the whole object here, not for each ray, so that the object
+// keeps one shape from all sides and in its shadow. It comes from the distance of the object's
+// centre to the camera, its seed, and the time.
+
+// How large the set is, from 0, nothing, to 1.
+uniform float grown : hint_range(0.0, 1.0) = 1.0;
+
+// The core's half size without its rounding, and how wide the melting is, in local units; 0
+// for no core.
+uniform vec3 core_center = vec3(0.0);
+uniform vec3 core_half = vec3(0.0);
+uniform float core_round = 0.3;
+uniform float core_blend = 0.0;
+
+uniform float drift_distance = 0.0;
+uniform float drift_near = 2.0;
+uniform float drift_seed = 0.0;
+uniform float drift_own_seed = -1.0;
+uniform float drift_speed = 0.0;
+uniform float drift_limit = 0.0;
+uniform float drift_rotation = 0.0;
+uniform vec3 drift_axis = vec3(0.0, 1.0, 0.0);
+uniform vec3 drift_offset = vec3(0.0);
+uniform float drift_phase = 0.0;
+
+// Light that runs along a path: how many lights a round of the angle has, how much of it
+// each takes, and how fast they go, in rounds a second.
+uniform float run_count = 1.0;
+uniform float run_length : hint_range(0.0, 1.0) = 0.3;
+uniform float run_speed = 0.0;
+uniform float glow_palette : hint_range(0.0, 1.0) = 0.0;
+
+// The drift, and how far the lights have run.
+varying flat vec2 now_drift;
+
+#ifdef SKIN
+uniform float skin_cell = 0.2;
+uniform float skin_depth = 0.05;
+uniform float skin_iterations : hint_range(0.0, 12.0) = 4.0;
+uniform float skin_scale = 3.0;
+uniform vec3 skin_offset = vec3(1.0);
+uniform mat3 skin_rotation = mat3(1.0);
+uniform float skin_min_radius2 = 0.25;
+#endif
+
+// The levels of the set, or for a path its tube's least radius; and the levels of the skin.
+#define LEVELS vec2
+
+float smooth_min(float a, float b, float k) {
+	float h = max(k - abs(a - b), 0.0) / k;
+	return min(a, b) - h * h * k * 0.25;
+}
+
+// The drift of the object whose centre is at `place` in the world, and in `swing` what of it
+// goes to the shape.
+float drift_of(vec3 place, vec3 camera, float time, out float swing) {
+	float away = max(distance(place, camera) - drift_near, 0.0);
+	away *= away / (away + 2.0);
+	vec3 h = fract(floor(place * 8.0 + 0.5) * vec3(0.1031, 0.1030, 0.0973));
+	h += dot(h, h.yxz + 33.33);
+	float seed = drift_own_seed >= 0.0 ? drift_own_seed : fract((h.x + h.y) * h.z);
+	float drift = drift_distance * away + drift_seed * seed + drift_speed * time;
+	swing = drift_limit > 0.0 ? drift_limit * sin(drift / drift_limit) : drift;
+	return drift;
+}
+
+float carved_distance(vec3 p, LEVELS levels, float eps, out float ds, out vec4 trap) {
+	ds = solid_distance(p);
+	float size = cell.x * max(grown, 1e-3);
+#ifdef FOLD_PATH
+	float d = path_tube(p / size, levels.x / size, trap) * size;
+#else
+	float d = fold_distance(p / size, levels.x, trap) * size;
+#endif
+	if (core_blend > 0.0) {
+		vec3 q = abs(p / max(grown, 1e-3) - core_center) - core_half;
+		float core = (length(max(q, vec3(0.0))) + min(max(q.x, max(q.y, q.z)), 0.0) - core_round) * grown;
+		d = smooth_min(d, core, core_blend * max(grown, 1e-3));
+	}
+#ifdef SKIN
+	// Outside the set the skin changes nothing, and need not be asked.
+	float skin_size = skin_cell * grown;
+	if (d < 0.05 * skin_size) {
+		vec3 q = mirrored_cells(p / skin_size);
+		vec4 skin_trap;
+#ifdef SKIN_MENGER
+		float df = fold_menger(q, levels.y, skin_scale, skin_offset, skin_rotation, skin_trap);
+#elif defined(SKIN_KALEIDO)
+		float df = fold_kaleido(q, levels.y, skin_scale, skin_offset, skin_rotation, skin_trap);
+#else
+		float df = fold_boxsphere(q, levels.y, skin_scale, skin_offset, skin_rotation, skin_min_radius2, skin_trap);
+#endif
+		trap.xy = skin_trap.xy;
+		d = max(d, min(df * skin_size, d + skin_depth * grown));
+	}
+#endif
+	if (grown < 1.0) {
+		// A set that fills all of space is cut off by the hull, which has to grow with it.
+		d = grown > 0.0 ? max(d, solid_distance(p / grown) * grown) : 1.0;
+	}
+	return max(ds, d);
+}
+
+float carved(vec3 p, LEVELS levels) {
+	float ds;
+	vec4 trap;
+	return carved_distance(p, levels, 0.0, ds, trap);
+}
+
+LEVELS levels_for(float footprint) {
+	LEVELS to = vec2(0.0);
+#ifdef FOLD_PATH
+	to.x = 0.35 * footprint;
+#else
+	to.x = levels_shown(footprint, 2.0 * cell.x * max(grown, 1e-3), fold_scale, iterations);
+#endif
+#ifdef SKIN
+	to.y = levels_shown(footprint, 2.0 * skin_cell * max(grown, 1e-3), skin_scale, skin_iterations);
+#endif
+	return to;
+}
+
+LEVELS levels_at_most(float most) {
+#ifdef FOLD_PATH
+	return vec2(0.0);
+#elif defined(SKIN)
+	return min(vec2(iterations, skin_iterations), vec2(most));
+#else
+	return vec2(min(iterations, most), 0.0);
+#endif
+}
+
+float least_cell() {
+	return cell.x * max(grown, 1e-3);
+}
+
+float whole_shell() {
+	return 0.0;
+}
+
+// `ds` says how deep the hit is, for the colours and the light. How far it is below the hull
+// means nothing here: what counts as deep is where the orbit came near the set's centre.
+Look look_at(vec3 p, LEVELS levels, inout float ds, inout vec4 trap) {
+	float reach = 0.5 * cell.x * grown;
+	vec3 phase = palette_phase + drift_phase * now_drift.x;
+	float energy = crease_energy;
+	vec3 light = crease_color;
+	float shown = levels.x;
+#ifdef FOLD_PATH
+	float along = place_on_path(p / (cell.x * grown));
+	trap = vec4(1.0, 1.0, 6.0 * along, along * along);
+	float run = fract(along * run_count - now_drift.y);
+	// Bright at its head, fading towards its tail.
+	energy *= pow(max(1.0 - (1.0 - run) / max(run_length, 1e-3), 0.0), 2.0);
+	ds = 0.0;
+	shown = 1.0;
+#else
+	ds = -reach * clamp(1.5 - 1.5 * sqrt(trap.w), 0.0, 1.0);
+#endif
+	if (glow_palette > 0.0) {
+		light = mix(light, max(palette_mid + palette_swing * cos(TAU * (palette_rate * sqrt(min(trap.w, 4.0)) + phase)), vec3(0.0)), glow_palette);
+	}
+	return Look(color_surface, color_deep, color_trap_a, color_trap_b, trap_strength, color_mode,
+			palette_mid, palette_swing, palette_rate, phase, light, energy,
+			metallic, roughness, reach, reach, shown);
+}

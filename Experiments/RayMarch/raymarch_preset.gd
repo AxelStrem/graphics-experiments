@@ -4,7 +4,9 @@ extends Resource
 ## How a solid's surface is made fractal: the fold family and its coefficients, in metres
 ## and independent of the solid. RayMarchSolid.material_for() fits it to a mesh.
 
-enum Family { MENGER, KALEIDO, BOXSPHERE }
+## BULB, JULIA and KLEINIAN are sets of their own (sdf_sets.gdshaderinc), for a wall's cells
+## or standing free. PATH, a tube along `path`, stands free only.
+enum Family { MENGER, KALEIDO, BOXSPHERE, BULB, JULIA, KLEINIAN, PATH }
 ## Which mirrors the cells are seen through (sdf_mappings.gdshaderinc). GRID: cells mirrored
 ## into each other. REPEAT: the same, not mirrored. WEDGES: a kaleidoscope round the y axis.
 ## POLYHEDRAL: one round the centre, with a polyhedron's mirrors. SURFACE: layers that follow
@@ -15,12 +17,16 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 
 @export var family := Family.MENGER
 @export_range(0, 12) var iterations := 6
-## Each iteration's scale. The Mandelbox (BOXSPHERE) also takes negative ones.
+## Each iteration's scale. The Mandelbox (BOXSPHERE) also takes negative ones. A set of its
+## own has none: there it only says how much finer each iteration's detail is than the last's,
+## to know which are too small to see.
 @export var fold_scale := 3.0
+## For BULB the power, and what is added to its two angles; for JULIA the constant, along the
+## upright axis, across it, and out of the slice; for KLEINIAN the box it folds in.
 @export var fold_offset := Vector3.ONE
 ## Euler angles, in degrees, turned before each iteration's folds.
 @export var fold_rotation := Vector3.ZERO
-## The sphere fold's inner radius (BOXSPHERE).
+## The sphere fold's inner radius (BOXSPHERE), or the sphere's that turns inside out (KLEINIAN).
 @export var min_radius := 0.5
 ## Half a cell's size, in metres; smaller on a solid too thin for it.
 @export var cell := 1.25
@@ -31,6 +37,33 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 ## Below 1 where the distance is an estimate (BOXSPHERE), or rays step over thin parts.
 @export_range(0.1, 1.0) var relaxation := 1.0
 @export var max_steps := 96
+
+@export_group("Set")
+## How much of a set of its own a cell shows, or the whole hull if it stands free: half the
+## width in the set's units.
+@export var set_zoom := 1.25
+## Nothing is carved: the set stands free inside a box or sphere, of which nothing is left.
+## `cell`, `shell_depth`, the mapping, and what a drift does beyond the folds' rotation and
+## offset and the palette, mean nothing then.
+@export var free_standing := false
+## The field that tools/bake_paths.gd baked, and the tube's radius, as a part of the hull's
+## half size: 0.02 at most, or the strands grow into each other (PATH).
+@export var path: RayMarchField
+@export var path_radius := 0.02
+## Light running along the path, from the crease's: how many, how much of the path each
+## takes, and how many places a minute it moves on.
+@export var run_count := 1.0
+@export_range(0.0, 1.0) var run_length := 0.3
+@export var run_rate := 0.0
+## A free set's surface can be carved as a wall is, by the folds of another preset with its
+## cell and shell_depth in metres. Of its colours nothing is used.
+@export var skin: RayMarchPreset
+## A free set can melt into a rounded box: its centre, its half size without the rounding,
+## that, and how wide the two melt, as parts of the hull's half size. 0 for none.
+@export var core_center := Vector3.ZERO
+@export var core_half := Vector3.ZERO
+@export var core_round := 0.3
+@export var core_blend := 0.0
 
 @export_group("Mapping")
 @export var mapping := Mapping.GRID
@@ -112,7 +145,7 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 @export var crease_color := Color(1.0, 0.35, 0.08)
 ## Light from the creases; above about 1.3 it blooms in Blockout.
 @export var crease_energy := 0.0
-## How much of that light's colour comes from the palette (with a drift only).
+## How much of that light's colour comes from the palette (with a drift, or standing free).
 @export_range(0.0, 1.0) var glow_palette := 0.0
 @export_range(0.0, 1.0) var metallic := 0.0
 @export_range(0.0, 1.0) var roughness := 0.9

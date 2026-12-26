@@ -6,6 +6,9 @@ extends MeshInstance3D
 ## other mesh with a field that tools/bake_fields.gd baked of it. It can move, turn and be
 ## scaled evenly, and is lit, casts shadows and meets other meshes as a mesh does.
 ##
+## With a preset that is free_standing the mesh, a box or a sphere, is only the room that the
+## fractal stands in, and is not seen itself.
+##
 ## The mesh's own materials stay as they are, for its colours, and are what is drawn at an
 ## intensity of 0. The carved ones are handed to the renderer alone, so no scene saves them.
 
@@ -24,7 +27,7 @@ enum Shadows { FULL, CHEAP, PLAIN }
 	set(value):
 		field = value
 		_queue_build()
-## From the plain mesh (0) to all of the preset (1). Made to be animated: it changes a few
+## From the plain mesh (0) to all of the preset (1); a free-standing set grows from nothing. Made to be animated: it changes a few
 ## numbers of the material, and builds nothing.
 @export_range(0.0, 1.0) var intensity := 1.0:
 	set(value):
@@ -55,7 +58,7 @@ enum Shadows { FULL, CHEAP, PLAIN }
 @export var shadows := Shadows.CHEAP:
 	set(value):
 		shadows = value
-		_set_all("shadow_mode", value)
+		_set_all("shadow_mode", _shadow_mode())
 ## With FSR 2, the viewport's scaling_3d_scale, so that detail is drawn for the finished
 ## picture. Else 1.
 @export_range(0.1, 1.0) var view_scale := 1.0:
@@ -115,6 +118,11 @@ func _process(_delta: float) -> void:
 func _get_configuration_warnings() -> PackedStringArray:
 	if mesh != null and preset == null:
 		return ["Give it a RayMarchPreset: it is drawn as the plain mesh."]
+	if mesh != null and preset.free_standing:
+		var hull := RayMarchSolid.describe(mesh)
+		if hull.is_empty() or not hull[0] in RayMarchSolid.FREE_HULLS:
+			return ["A free-standing set needs a box or a sphere to stand in: this mesh is drawn plain."]
+		return []
 	if mesh != null and field == null and RayMarchSolid.describe(mesh).is_empty():
 		return ["This mesh is not one of the shapes with a formula. Bake a field of it with tools/bake_fields.gd: until then it is drawn plain."]
 	return []
@@ -140,7 +148,7 @@ func build() -> void:
 		for s in mesh.get_surface_count():
 			_carve(get_active_material(s), fitted)
 		_set_all("drift_own_seed", pattern_seed)
-		_set_all("shadow_mode", shadows)
+		_set_all("shadow_mode", _shadow_mode())
 		_set_all("view_scale", view_scale)
 	_show_intensity()
 	old.clear()
@@ -181,13 +189,16 @@ func _carve(source: Material, fitted: RayMarchPreset) -> void:
 	var mat: ShaderMaterial = null
 	var own := source as BaseMaterial3D
 	var albedo := own.albedo_color if own != null else Color(0.7, 0.7, 0.7)
-	if field == null:
+	if field == null or fitted.free_standing:
 		mat = RayMarchSolid.material_for(mesh, albedo, fitted)
 	elif RayMarchField.is_solid(source):
 		mat = RayMarchSolid.material_for_field(field, source, fitted)
 	_carved.append(mat)
 	if mat == null:
 		_ranges.append({})
+		return
+	if fitted.free_standing:
+		_ranges.append({"grown": [0.0, 1.0]})
 		return
 	var plain := {"shell_depth": 0.0, "trap_strength": 0.0, "crease_energy": 0.0,
 			"metallic": own.metallic if own != null else 0.0, "roughness": own.roughness if own != null else 1.0}
@@ -208,7 +219,8 @@ func _carve(source: Material, fitted: RayMarchPreset) -> void:
 
 
 func _show_intensity() -> void:
-	var on := intensity > 0.0 and _carved.any(func(m: ShaderMaterial) -> bool: return m != null)
+	# Where a free-standing set has shrunk to nothing, there is no plain mesh either.
+	var on := (intensity > 0.0 or preset != null and preset.free_standing) and _carved.any(func(m: ShaderMaterial) -> bool: return m != null)
 	# The node's own override would hide the carved materials. It is their source.
 	RenderingServer.instance_geometry_set_material_override(get_instance(), _rid_of(null if on else material_override))
 	if mesh == null:
@@ -222,6 +234,11 @@ func _show_intensity() -> void:
 		if drawn == null:
 			drawn = get_active_material(s) if on else get_surface_override_material(s)
 		RenderingServer.instance_set_surface_override_material(get_instance(), s, _rid_of(drawn))
+
+
+## The plain mesh's shadow means nothing where that is only the room for a free-standing set.
+func _shadow_mode() -> Shadows:
+	return Shadows.CHEAP if shadows == Shadows.PLAIN and preset != null and preset.free_standing else shadows
 
 
 func _set_all(parameter: String, value: Variant) -> void:

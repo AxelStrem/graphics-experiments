@@ -1,0 +1,504 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_h8ef7"]
+[ext_resource type="Shader" path="res://Experiments/RayMarch/shaders/box_menger.gdshader" id="2_elqxh"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/fractal_object.gd" id="3_4mx6y"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/bulb.tres" id="4_up2vd"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/julia.tres" id="5_ds04p"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/bulb_writhe.tres" id="6_lve13"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/julia_morph.tres" id="7_70d04"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/coral.tres" id="8_lnq5s"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/sponge.tres" id="9_tpgbk"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/lorenz.tres" id="10_4eeed"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/aizawa.tres" id="11_cmo8n"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/halvorsen.tres" id="12_wfpo1"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/thomas.tres" id="13_b4tum"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/bulb_carved.tres" id="14_lmby0"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/julia_carved.tres" id="15_nmywe"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/bulb_ember.tres" id="16_fht0p"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/julia_grown.tres" id="17_dxynm"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/bulb_near.tres" id="18_an1ye"]
+
+[sub_resource type="Sky" id="Sky_ju66r"]
+sky_material = ExtResource("1_h8ef7")
+
+[sub_resource type="Environment" id="Environment_i30hn"]
+background_mode = 2
+sky = SubResource("Sky_ju66r")
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.62, 0.66, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+tonemap_exposure = 0.85
+tonemap_white = 3.29
+ssao_enabled = true
+ssao_radius = 2.0
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.8
+glow_bloom = 0.05
+glow_hdr_threshold = 1.3
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_n45xx"]
+render_priority = 0
+shader = ExtResource("2_elqxh")
+shader_parameter/solid = Vector4(1000, 0.5, 1000, 0)
+shader_parameter/cell = Vector3(0.5, 0.5, 0.5)
+shader_parameter/cell_shift = Vector3(1, 0, 1)
+shader_parameter/sectors = null
+shader_parameter/mirror_folds = null
+shader_parameter/mirror_normal = null
+shader_parameter/mapping_bound = null
+shader_parameter/fold_scale = 3.0
+shader_parameter/fold_offset = Vector3(1, 1, 1)
+shader_parameter/fold_rotation = Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
+shader_parameter/fold_min_radius2 = 0.25
+shader_parameter/spin_speed = null
+shader_parameter/spin_axis = null
+shader_parameter/breathe_speed = null
+shader_parameter/breathe_amount = null
+shader_parameter/shell_depth = 0.06
+shader_parameter/carve_fractal = false
+shader_parameter/iterations = 3.0
+shader_parameter/color_surface = Color(0.62, 0.62, 0.6, 1)
+shader_parameter/color_deep = Color(0.2998048, 0.31, 0.22504003, 1)
+shader_parameter/color_trap_a = Color(0.4957064, 0.527, 0.422688, 1)
+shader_parameter/color_trap_b = Color(0.68200004, 0.6122196, 0.5366241, 1)
+shader_parameter/trap_strength = 0.7
+shader_parameter/color_mode = 0
+shader_parameter/palette_mid = null
+shader_parameter/palette_swing = null
+shader_parameter/palette_rate = null
+shader_parameter/palette_phase = null
+shader_parameter/crease_color = null
+shader_parameter/crease_energy = null
+shader_parameter/metallic = 0.0
+shader_parameter/roughness = 0.9
+shader_parameter/max_steps = 96
+shader_parameter/relaxation = 1.0
+shader_parameter/detail_pixels = null
+shader_parameter/detail_grazing = null
+shader_parameter/hit_pixels = null
+shader_parameter/view_scale = null
+shader_parameter/shadow_mode = null
+shader_parameter/shadow_iterations = null
+shader_parameter/shadow_steps = null
+shader_parameter/shadow_push = null
+shader_parameter/ao_strength = null
+shader_parameter/ao_direct = null
+shader_parameter/debug_view = null
+
+[sub_resource type="BoxMesh" id="BoxMesh_yj257"]
+size = Vector3(2000, 1, 2000)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1bh68"]
+albedo_color = Color(0.36, 0.35, 0.34, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_vmlet"]
+material = SubResource("StandardMaterial3D_1bh68")
+size = Vector3(2.4, 0.8, 2.4)
+
+[sub_resource type="SphereMesh" id="SphereMesh_hl0aq"]
+radius = 1.6
+height = 3.2
+
+[sub_resource type="SphereMesh" id="SphereMesh_sd1py"]
+radius = 1.7
+height = 3.4
+
+[sub_resource type="SphereMesh" id="SphereMesh_add8u"]
+radius = 1.6
+height = 3.2
+
+[sub_resource type="SphereMesh" id="SphereMesh_c2xdu"]
+radius = 1.6
+height = 3.2
+
+[sub_resource type="SphereMesh" id="SphereMesh_62g6m"]
+radius = 1.6
+height = 3.2
+
+[sub_resource type="SphereMesh" id="SphereMesh_vtlg8"]
+radius = 1.6
+height = 3.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_drvx2"]
+size = Vector3(3.2, 3.2, 3.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_5a78w"]
+size = Vector3(3.2, 3.2, 3.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_p8h2o"]
+size = Vector3(3.2, 3.2, 3.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ypmr8"]
+size = Vector3(3.2, 3.2, 3.2)
+
+[sub_resource type="SphereMesh" id="SphereMesh_lk7sl"]
+radius = 1.6
+height = 3.2
+
+[sub_resource type="SphereMesh" id="SphereMesh_xglyl"]
+radius = 1.7
+height = 3.4
+
+[sub_resource type="SphereMesh" id="SphereMesh_m5fum"]
+radius = 1.6
+height = 3.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_bq0s1"]
+size = Vector3(3.2, 3.2, 3.2)
+
+[sub_resource type="SphereMesh" id="SphereMesh_jw07n"]
+radius = 7.5
+height = 15.0
+
+[sub_resource type="Curve3D" id="Curve3D_0o2gh"]
+_data = {
+"points": PackedVector3Array(-0.13333334, 0.033333343, 1.3333334, 0.13333334, -0.033333343, -1.3333334, 0, 2.2, 10, 0.13333334, 0.033333343, 2.6666667, -0.13333334, -0.033333343, -2.6666667, 0.8, 2, 2, 0, 0, 2.6666667, 0, 0, -2.6666667, -0.8, 2, -6, 0, 0, 2.6666667, 0, 0, -2.6666667, 0.8, 2, -14, 0, 0, 2.6666667, 0, 0, -2.6666667, -0.8, 2, -22, 0, 0, 2.6666667, 0, 0, -2.6666667, 0.8, 2, -30, 0.13333334, -0.066666685, 2.6666667, -0.13333334, 0.066666685, -2.6666667, -0.8, 2, -38, -0.13333334, -0.25, 2.1666667, 0.13333334, 0.25, -2.1666667, 0, 2.4, -46, 0, -0.18333332, 0.8333333, 0, 0.18333332, -0.8333333, 0, 3.5, -51),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+point_count = 9
+
+[node name="Gallery" type="Node3D" unique_id=2093728879]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=889570365]
+environment = SubResource("Environment_i30hn")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1079016780]
+transform = Transform3D(0.8480481, -0.32625088, 0.4175821, 0, 0.7880108, 0.6156615, -0.52991927, -0.5221106, 0.668271, 0, 0, 0)
+light_color = Color(1, 0.945, 0.855, 1)
+light_energy = 1.25
+light_angular_distance = 1.3
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 2.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 200.0
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=772563953]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+material_override = SubResource("ShaderMaterial_n45xx")
+mesh = SubResource("BoxMesh_yj257")
+
+[node name="Plinth_bulb" type="MeshInstance3D" parent="." unique_id=30474031]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.4, 0)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Bulb" type="MeshInstance3D" parent="." unique_id=1074134364]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.52, 0)
+mesh = SubResource("SphereMesh_hl0aq")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("4_up2vd")
+collider = true
+
+[node name="Sign" type="Label3D" parent="." unique_id=671144908]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.9799998, 0.48000002, 0)
+pixel_size = 0.0035
+text = "Mandelbulb"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_julia" type="MeshInstance3D" parent="." unique_id=1835108199]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.4, 0)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Julia" type="MeshInstance3D" parent="." unique_id=1630681398]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 2.6200001, 0)
+mesh = SubResource("SphereMesh_sd1py")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("5_ds04p")
+collider = true
+
+[node name="Sign2" type="Label3D" parent="." unique_id=244502830]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.9799998, 0.48000002, 0)
+pixel_size = 0.0035
+text = "Julia set"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_bulb_writhe" type="MeshInstance3D" parent="." unique_id=1207227089]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.4, -7)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="BulbWrithe" type="MeshInstance3D" parent="." unique_id=414088719]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.52, -7)
+mesh = SubResource("SphereMesh_add8u")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("6_lve13")
+collider = true
+
+[node name="Sign3" type="Label3D" parent="." unique_id=1174943271]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.9799998, 0.48000002, -7)
+pixel_size = 0.0035
+text = "Mandelbulb, writhing"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_julia_morph" type="MeshInstance3D" parent="." unique_id=611565960]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.4, -7)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="JuliaMorph" type="MeshInstance3D" parent="." unique_id=1349996257]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 2.52, -7)
+mesh = SubResource("SphereMesh_c2xdu")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("7_70d04")
+collider = true
+
+[node name="Sign4" type="Label3D" parent="." unique_id=963112058]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.9799998, 0.48000002, -7)
+pixel_size = 0.0035
+text = "Julia set, morphing"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_coral" type="MeshInstance3D" parent="." unique_id=1966980078]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.4, -14)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Coral" type="MeshInstance3D" parent="." unique_id=687262157]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.52, -14)
+mesh = SubResource("SphereMesh_62g6m")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("8_lnq5s")
+collider = true
+
+[node name="Sign5" type="Label3D" parent="." unique_id=1612967537]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.9799998, 0.48000002, -14)
+pixel_size = 0.0035
+text = "Pseudo-Kleinian coral"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_sponge" type="MeshInstance3D" parent="." unique_id=1835816285]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.4, -14)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Sponge" type="MeshInstance3D" parent="." unique_id=338928435]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 2.52, -14)
+mesh = SubResource("SphereMesh_vtlg8")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("9_tpgbk")
+collider = true
+
+[node name="Sign6" type="Label3D" parent="." unique_id=1079431810]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.9799998, 0.48000002, -14)
+pixel_size = 0.0035
+text = "Pseudo-Kleinian sponge"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_lorenz" type="MeshInstance3D" parent="." unique_id=901911825]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.4, -21)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Lorenz" type="MeshInstance3D" parent="." unique_id=171036129]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.52, -21)
+mesh = SubResource("BoxMesh_drvx2")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("10_4eeed")
+collider = true
+
+[node name="Sign7" type="Label3D" parent="." unique_id=1930591818]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.9799998, 0.48000002, -21)
+pixel_size = 0.0035
+text = "Lorenz attractor"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_aizawa" type="MeshInstance3D" parent="." unique_id=1693072603]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.4, -21)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Aizawa" type="MeshInstance3D" parent="." unique_id=1163894288]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 2.52, -21)
+mesh = SubResource("BoxMesh_5a78w")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("11_cmo8n")
+collider = true
+
+[node name="Sign8" type="Label3D" parent="." unique_id=1069359095]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.9799998, 0.48000002, -21)
+pixel_size = 0.0035
+text = "Aizawa attractor"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_halvorsen" type="MeshInstance3D" parent="." unique_id=581028277]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.4, -28)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Halvorsen" type="MeshInstance3D" parent="." unique_id=1084367156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.52, -28)
+mesh = SubResource("BoxMesh_p8h2o")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("12_wfpo1")
+collider = true
+
+[node name="Sign9" type="Label3D" parent="." unique_id=2108720982]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.9799998, 0.48000002, -28)
+pixel_size = 0.0035
+text = "Halvorsen attractor, lit"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_thomas" type="MeshInstance3D" parent="." unique_id=114539460]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.4, -28)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="Thomas" type="MeshInstance3D" parent="." unique_id=1716204997]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 2.52, -28)
+mesh = SubResource("BoxMesh_ypmr8")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("13_b4tum")
+collider = true
+
+[node name="Sign10" type="Label3D" parent="." unique_id=212111497]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.9799998, 0.48000002, -28)
+pixel_size = 0.0035
+text = "Thomas attractor, lit"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_bulb_carved" type="MeshInstance3D" parent="." unique_id=112278662]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.4, -35)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="BulbCarved" type="MeshInstance3D" parent="." unique_id=357538326]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.52, -35)
+mesh = SubResource("SphereMesh_lk7sl")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("14_lmby0")
+collider = true
+
+[node name="Sign11" type="Label3D" parent="." unique_id=121552422]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.9799998, 0.48000002, -35)
+pixel_size = 0.0035
+text = "Mandelbulb carved by a Menger sponge"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_julia_carved" type="MeshInstance3D" parent="." unique_id=522832665]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.4, -35)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="JuliaCarved" type="MeshInstance3D" parent="." unique_id=1525004138]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 2.6200001, -35)
+mesh = SubResource("SphereMesh_xglyl")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("15_nmywe")
+collider = true
+
+[node name="Sign12" type="Label3D" parent="." unique_id=564819497]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.9799998, 0.48000002, -35)
+pixel_size = 0.0035
+text = "Julia set carved by a Mandelbox"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_bulb_ember" type="MeshInstance3D" parent="." unique_id=821945734]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 0.4, -42)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="BulbEmber" type="MeshInstance3D" parent="." unique_id=1424588764]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.2, 2.52, -42)
+mesh = SubResource("SphereMesh_m5fum")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("16_fht0p")
+collider = true
+
+[node name="Sign13" type="Label3D" parent="." unique_id=26506286]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -2.9799998, 0.48000002, -42)
+pixel_size = 0.0035
+text = "Mandelbulb, glowing"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="Plinth_julia_grown" type="MeshInstance3D" parent="." unique_id=2140058986]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0.4, -42)
+mesh = SubResource("BoxMesh_vmlet")
+
+[node name="JuliaGrown" type="MeshInstance3D" parent="." unique_id=676118884]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 2.176, -42)
+mesh = SubResource("BoxMesh_bq0s1")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("17_dxynm")
+collider = true
+
+[node name="Sign14" type="Label3D" parent="." unique_id=962918878]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 2.9799998, 0.48000002, -42)
+pixel_size = 0.0035
+text = "Julia set melting into a block"
+font_size = 48
+autowrap_mode = 3
+width = 640.0
+
+[node name="BulbNear" type="MeshInstance3D" parent="." unique_id=1720532785]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.8, -63)
+mesh = SubResource("SphereMesh_jw07n")
+script = ExtResource("3_4mx6y")
+preset = ExtResource("18_an1ye")
+collider = true
+
+[node name="Shot_A_Entry" type="Camera3D" parent="." unique_id=2127298864]
+transform = Transform3D(0.9990377, 0.0004274723, 0.043858107, 0, 0.9999525, -0.009746248, -0.04386019, 0.009736869, 0.99899024, 0.6, 1.8, 8.5)
+fov = 70.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_B_Bulb" type="Camera3D" parent="." unique_id=511358757]
+transform = Transform3D(0.65493053, 0.09443165, 0.7497657, 0, 0.99216163, -0.12496099, -0.7556891, 0.08184077, 0.64979696, -1.2, 1.9, 2.6)
+fov = 65.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_C_Paths" type="Camera3D" parent="." unique_id=374635841]
+transform = Transform3D(0.99927515, -0.0014480954, -0.03804007, 0, 0.9992762, -0.03804008, 0.038067624, 0.038012505, 0.9985519, 0, 1.8, -15.5)
+near = 0.1
+far = 1500.0
+
+[node name="Shot_D_Combined" type="Camera3D" parent="." unique_id=1279681984]
+transform = Transform3D(0.99927515, 0.0014480954, 0.03804007, 0, 0.9992762, -0.03804008, -0.038067624, 0.038012505, 0.9985519, 0.2, 1.8, -29.5)
+near = 0.1
+far = 1500.0
+
+[node name="Shot_E_Giant" type="Camera3D" parent="." unique_id=1322953189]
+transform = Transform3D(1, 0, 0, 0, 0.96723104, -0.25389814, 0, 0.25389814, 0.96723104, 0, 1.8, -47)
+fov = 70.0
+near = 0.1
+far = 1500.0
+
+[node name="Shot_F_Aerial" type="Camera3D" parent="." unique_id=890798667]
+transform = Transform3D(0.83957016, -0.21027301, 0.50090635, 0, 0.92205274, 0.387064, -0.5432513, -0.32496738, 0.774128, 22, 17, 10)
+fov = 55.0
+near = 0.1
+far = 1500.0
+
+[node name="BenchPath" type="Path3D" parent="." unique_id=320216807]
+curve = SubResource("Curve3D_0o2gh")
+metadata/bench_seconds = 24.0
+
+[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=1220908803]
+rotation_mode = 4
+loop = false
+
+[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=441054868]
+fov = 60.0
+near = 0.1
+far = 1500.0

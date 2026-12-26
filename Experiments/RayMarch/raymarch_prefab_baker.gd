@@ -185,6 +185,9 @@ static func _smooth(f: String, a: String, b: String, id: String, smoothness: flo
 
 ## The group's preset. MAPPING_SURFACE has code for single solids only: a group gets GRID.
 static func _preset_of(group: RayMarchGroup) -> RayMarchPreset:
+	if group.preset.family >= RayMarchPreset.Family.BULB:
+		push_error("RayMarchPrefabBaker: a prefab takes the three families of folds only, not %s" % group.preset.resource_path)
+		return RayMarchPreset.new()
 	if group.preset.mapping != RayMarchPreset.Mapping.SURFACE:
 		return group.preset
 	var p := group.preset.duplicate() as RayMarchPreset

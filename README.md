@@ -2841,14 +2841,15 @@ godot --path . -s res://Experiments/RayMarch/tools/raymarch_test.gd -- sheet|kin
 `apply_raymarch` copies the scene and gives every primitive mesh a `ShaderMaterial`; the
 meshes and their colliders stay. `RayMarchSolid.material_for(mesh, albedo, preset)` makes
 such a material in code. `--theme kaleidoscope`, `glow` or `clockwork` makes the scene in
-other looks, in a folder of its own (see Looks), and `vertigo`, `overgrown`, `cathedral` or
+other looks, in a folder of its own (see Looks), `sets` with fractals of other kinds, and `vertigo`, `overgrown`, `cathedral` or
 `frenzy` in ones that change as you walk (see Drift); the default, `stone`, is the one
 described here first.
 
 - **Solids** (`sdf_solids.gdshaderinc`): box, sphere, cylinder and cone, torus, capsule,
   prism, each with its exact distance. Other meshes are left as they are.
 - **Folds** (`sdf_folds.gdshaderinc`): three families. `MENGER` is the Menger sponge,
-  `KALEIDO` mirrors in diagonal planes, `BOXSPHERE` is the Mandelbox.
+  `KALEIDO` mirrors in diagonal planes, `BOXSPHERE` is the Mandelbox. Others are not folds of a
+  cube (see Fractal sets that stand free).
 - **Mappings** (`sdf_mappings.gdshaderinc`): the mirrors the cells are seen through (see
   Looks).
 - **Shaders:** `shaders/<solid>_<family>.gdshader`, one small wrapper for each pair, written
@@ -3400,6 +3401,70 @@ which should be the same or rise, show that they are good to about 0.2 ms (`obje
 Limits: Forward+ only, and even scale only. Collisions are with the plain shape. A camera inside
 sees through it. The primitives take one colour and no texture. FSR 2 knows how the object
 moves but not how its pattern does, so a pattern in motion smears.
+
+### Fractal sets that stand free
+
+`Screenshots/raymarch_sets/overview.jpg` shows two scenes with fractals of other kinds, both in
+the menu under Ray marching, and `Gallery/bench.mp4` a flight through the first:
+
+- **Gallery of fractal sets** (`Scenes/Experiments/RayMarchGallery`): 14 of them on plinths, and a
+  giant at the end that changes as you walk up to it.
+- **Fractal sets in the walls** (`Scenes/Experiments/RayMarchSets`): Blockout with the same sets in
+  the cells its other fractals are carved into (`apply_raymarch --theme sets`).
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/bake_paths.gd -- [--only lorenz,aizawa] [--texels 112]
+godot --headless --path . -s res://Experiments/RayMarch/tools/build_gallery.gd
+godot --path . -s res://Experiments/RayMarch/tools/sets_test.gd -- check|sheet|overstep|grow|motion|bench [--out <dir>] [--preset <a,b>]
+```
+
+`sheet.jpg` shows every preset. The families (`sdf_sets.gdshaderinc`):
+
+| Family | What it is | `fold_offset` means |
+|---|---|---|
+| `BULB` | the Mandelbulb | the power, and what is added to its two angles, which makes it writhe |
+| `JULIA` | a slice of a quaternion Julia set | the constant: along the upright axis, across it, out of the slice |
+| `KLEINIAN` | a pseudo-Kleinian set, like coral or sponge | the box it folds in |
+| `PATH` | a tube along a baked path: the Lorenz, Aizawa, Thomas and Halvorsen attractors | nothing |
+
+- **Standing free** (`free_standing` in a preset, `sdf_free.gdshaderinc`): the mesh, a box or a
+  sphere, is only the room the set is looked for in. It is lit, shadowed and hidden as any mesh.
+  `FractalObject` takes these presets too: `intensity` then grows the set from nothing
+  (`grow.jpg`), and its collider is the whole box or sphere.
+- **In a wall:** the first three families work in a preset that does not stand free, as the folds do.
+- **Combined:** `skin` carves a set's surface with another preset's folds (`bulb_carved`,
+  `julia_carved`), and `core_blend` melts it into a rounded box (`julia_grown`). A drift moves the
+  shape of the whole object by its distance from the camera (`bulb_near`).
+- **Attractors** have no distance formula. `bake_paths.gd` follows a point along each and bakes the
+  way to its path into a 3D texture, 2.5 to 3.2 MB each. Strands too close for the grid are pushed
+  apart, so where the path is crowded it is not quite the true one. `path_radius` ends at about 0.02.
+  `run_rate` sends lights along the path.
+
+| GPU ms, 1920x1080, RTX 3090, D3D12: one set filling the view | |
+|---|---|
+| Ground and sky alone | 0.9 |
+| Attractors | 1.4 to 1.5 |
+| Julia sets | 2.3 to 2.4, carved 3.3 |
+| Coral and sponge | 2.3 to 2.6 |
+| Mandelbulbs | 2.9 to 3.4 |
+| The same sets in a wall | 2.4 to 3.0 |
+
+| GPU ms, least and most of the scene's shots | 1920x1080 | 3840x2160 | 3840x2160, FSR 1 at 0.5 |
+|---|---|---|---|
+| Plain Blockout | 1.8 to 2.1 | 6.6 to 7.3 | 3.2 to 3.4 |
+| **Gallery** | 5.3 to 6.5 | 12.1 to 17.7 | 6.5 to 7.7 |
+| **Sets in the walls** | 3.7 to 8.5 | 14.5 to 26.5 | 4.9 to 9.8 |
+
+Each number is the fastest frame of many bursts, 64 a set and 15 a scene, as other programs used
+some of the GPU (`sets_bench_sets.json`, `sets_bench_scenes.json`).
+
+**Holes:** all these distances are estimates, so the presets take 0.6 to 0.8 of each step.
+`overstep` finds at most 2.5% of the pixels changed by steps a quarter as long, at the edges of fine
+detail; no part of a set is missing.
+
+Limits: a camera inside the box or sphere sees nothing of the set. A power that is not whole leaves a
+seam on the Mandelbulb's back. The shadow of an attractor is grainy, as its tube is hardly wider than
+the shadow map's texels. Prefabs of joined solids take the three families of folds only.
 
 ## Rebuilding the baseline scenes
 

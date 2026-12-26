@@ -1,0 +1,30 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"filling the view": {
+			"aizawa": 1.51,
+			"bulb": 3.09,
+			"bulb_carved": 2.85,
+			"bulb_ember": 3.08,
+			"bulb_near": 3.43,
+			"bulb_wall": 2.92,
+			"bulb_writhe": 3.1,
+			"coral": 2.63,
+			"coral_wall": 3.04,
+			"halvorsen": 1.45,
+			"julia": 2.4,
+			"julia_carved": 3.31,
+			"julia_grown": 2.32,
+			"julia_morph": 2.26,
+			"julia_wall": 2.44,
+			"lorenz": 1.5,
+			"nothing": 0.89,
+			"sponge": 2.26,
+			"sponge_wall": 2.44,
+			"thomas": 1.35
+		}
+	},
+	"measured": "the fastest frame of 64 bursts of 5, on a busy GPU"
+}

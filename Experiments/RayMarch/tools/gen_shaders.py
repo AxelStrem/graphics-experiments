@@ -4,6 +4,10 @@ the same again as <solid>_<family>_mapped.gdshader, with every mapping to choose
 a mesh with a baked field there is also mesh_<family>_vertex.gdshader, the cheap version that
 moves the vertices of a finely cut mesh instead of marching.
 
+The sets that are not folds have fewer, only what is used: WALL_SETS on every solid, as above,
+and free_<hull>_<set>.gdshader for each set standing free in a box or a sphere, with
+free_<hull>_<set>_<family>.gdshader for one whose surface is carved by those folds.
+
     python Experiments/RayMarch/tools/gen_shaders.py
 
 A wrapper only names its solid and its folds; the code is in the .gdshaderinc files.
@@ -12,6 +16,10 @@ from pathlib import Path
 
 SOLIDS = ["box", "sphere", "cone", "torus", "capsule", "prism", "mesh"]
 FAMILIES = ["menger", "kaleido", "boxsphere"]
+WALL_SETS = ["bulb", "julia", "kleinian"]
+FREE_HULLS = ["box", "sphere"]
+FREE_SETS = ["bulb", "julia", "kleinian", "path"]
+SKINNED = ["bulb", "julia"]
 
 out = Path(__file__).resolve().parent.parent / "shaders"
 out.mkdir(exist_ok=True)
@@ -33,10 +41,16 @@ def write(name, solid, family, extra="", modes="depth_prepass_disabled, depth_be
 
 
 for solid in SOLIDS:
-    for family in FAMILIES:
+    for family in FAMILIES + WALL_SETS:
         write(f"{solid}_{family}", solid, family)
         write(f"{solid}_{family}_mapped", solid, family, "#define MAPPED\n")
         write(f"{solid}_{family}_drift", solid, family, "#define MAPPED\n#define DRIFT\n")
 for family in FAMILIES:
     write(f"mesh_{family}_vertex", "mesh", family, "#define VERTEX_FOLD\n", "")
+for hull in FREE_HULLS:
+    for name in FREE_SETS:
+        write(f"free_{hull}_{name}", hull, name, "#define FREE\n")
+    for name in SKINNED:
+        for family in FAMILIES:
+            write(f"free_{hull}_{name}_{family}", hull, name, f"#define FREE\n#define SKIN\n#define SKIN_{family.upper()}\n")
 print(f"wrote {written} shaders to {out}")

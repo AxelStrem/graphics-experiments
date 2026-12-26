@@ -6,7 +6,9 @@ extends RefCounted
 ## the preset to the mesh's size.
 
 const SHADERS := "res://Experiments/RayMarch/shaders"
-const FAMILIES: PackedStringArray = ["menger", "kaleido", "boxsphere"]
+const FAMILIES: PackedStringArray = ["menger", "kaleido", "boxsphere", "bulb", "julia", "kleinian", "path"]
+## What free_material() has shaders for, as tools/gen_shaders.py writes them.
+const FREE_HULLS: PackedStringArray = ["box", "sphere"]
 const SOLIDS: PackedStringArray = ["box", "sphere", "cone", "torus", "capsule", "prism"]
 ## The shell goes at most this far into a solid, as a part of its smallest half-size, so
 ## that thin solids keep a core.
@@ -38,6 +40,8 @@ static func describe(mesh: Mesh) -> Array:
 
 ## The material, or null if the shaders have no solid for the mesh.
 static func material_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> ShaderMaterial:
+	if preset.free_standing:
+		return free_material(mesh, albedo, preset)
 	var s := describe(mesh)
 	if s.is_empty():
 		return null
@@ -45,6 +49,75 @@ static func material_for(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> S
 	_add_drift(look, preset, Vector2(s[2].x, s[2].z).length() if s[0] in ["box", "prism"] else s[2].x)
 	var mat := _material(s[0], look, preset)
 	mat.set_shader_parameter("solid", s[1])
+	return mat
+
+
+## The material of a set that stands free in a box or sphere; null for other meshes.
+static func free_material(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> ShaderMaterial:
+	var s := describe(mesh)
+	if s.is_empty() or not s[0] in FREE_HULLS:
+		return null
+	var half: Vector3 = s[2]
+	var size := minf(half.x, minf(half.y, half.z))
+	var look := _params(mesh, s[0], half, size, albedo, preset)
+	for of_a_wall in ["mapping", "cell_shift", "sectors", "mirror_folds", "mirror_normal", "mapping_bound", "shell_depth"]:
+		look.erase(of_a_wall)
+	look.solid = s[1]
+	look.glow_palette = preset.glow_palette
+	if preset.family == RayMarchPreset.Family.PATH:
+		if preset.path == null:
+			return null
+		# The path's longest side is 2, with room for the tube.
+		var room := Vector3.ONE * preset.path_radius
+		var fits := half / (preset.path.solid_box.size * 0.5 + room)
+		size = minf(fits.x, minf(fits.y, fits.z))
+		look.path_distance = preset.path.distance
+		look.path_place = preset.path.color
+		look.path_from = preset.path.box.position
+		look.path_size = preset.path.box.size
+		look.path_texel = preset.path.texel
+		look.path_radius = preset.path_radius
+		look.run_count = preset.run_count
+		look.run_length = preset.run_length
+		look.run_speed = preset.run_rate / 60.0
+		# Out at the back of the tube, which is too thin to tell its own shadow from.
+		look.shadow_push = 2.2 * preset.path_radius * size
+	look.cell = Vector3.ONE * size
+	if preset.drifts():
+		for same: String in ["drift_distance", "drift_near", "drift_seed", "drift_speed", "drift_limit", "drift_axis", "drift_offset", "drift_phase"]:
+			look[same] = preset.get(same)
+		look.drift_rotation = deg_to_rad(preset.drift_rotation)
+	if preset.core_blend > 0.0:
+		look.core_center = preset.core_center * size
+		look.core_half = preset.core_half * size
+		look.core_round = preset.core_round * size
+		look.core_blend = preset.core_blend * size
+	var with := ""
+	if preset.skin != null:
+		var skin := preset.skin
+		with = "_" + FAMILIES[skin.family]
+		look.skin_cell = skin.cell
+		look.skin_depth = skin.shell_depth
+		look.skin_iterations = float(skin.iterations)
+		look.skin_scale = skin.fold_scale
+		look.skin_offset = skin.fold_offset
+		look.skin_rotation = Basis.from_euler(skin.fold_rotation * (PI / 180.0))
+		look.skin_min_radius2 = skin.min_radius * skin.min_radius
+	# The hull's slope says nothing of the set's.
+	look.detail_grazing = 0.0
+	# With fewer iterations a set is larger, and would shade all of the one that is seen.
+	look.shadow_iterations = float(preset.iterations)
+	look.shadow_steps = 64
+	var path := "%s/free_%s_%s%s.gdshader" % [SHADERS, s[0], FAMILIES[preset.family], with]
+	if not ResourceLoader.exists(path):
+		push_error("RayMarchSolid: no shader %s: add it to tools/gen_shaders.py" % path)
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = load(path)
+	look.max_steps = preset.max_steps
+	look.relaxation = preset.relaxation
+	for key: String in look:
+		mat.set_shader_parameter(key, look[key])
 	return mat
 
 
@@ -127,6 +200,8 @@ static func _params(mesh: Mesh, kind: String, half: Vector3, depth: float, albed
 	params.fold_offset = preset.fold_offset
 	params.fold_rotation = Basis.from_euler(preset.fold_rotation * (PI / 180.0))
 	params.fold_min_radius2 = preset.min_radius * preset.min_radius
+	if preset.family >= RayMarchPreset.Family.BULB:
+		params.set_zoom = preset.set_zoom
 	params.color_surface = albedo
 	params.color_trap_a = _shifted(albedo, preset.trap_a_hsv, preset.tint)
 	params.color_trap_b = _shifted(albedo, preset.trap_b_hsv, preset.tint)

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+
+[sub_resource type="Resource" id="skin"]
+script = ExtResource("1")
+iterations = 4
+cell = 0.25
+shell_depth = 0.12
+
+[resource]
+script = ExtResource("1")
+family = 3
+iterations = 2
+fold_scale = 5.0
+fold_offset = Vector3(8, 0, 0)
+relaxation = 0.8
+max_steps = 160
+set_zoom = 1.22
+free_standing = true
+trap_strength = 1.0
+color_mode = 1
+palette_mid = Vector3(0.42, 0.33, 0.25)
+palette_swing = Vector3(0.33, 0.27, 0.2)
+palette_rate = Vector3(1.1, 1.1, 1.1)
+palette_phase = Vector3(0.55, 0.6, 0.68)
+skin = SubResource("skin")

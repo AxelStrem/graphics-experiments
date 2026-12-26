@@ -222,6 +222,16 @@
 					"title": "Fractal objects in an ordinary scene",
 					"description": "The ruins as they are, with a few FractalObject nodes before the gate: one floats, one can be pushed, one carves itself as you come near, one is a carved model.",
 					"folder": "res://Scenes/Experiments/RayMarchObject"
+				},
+				{
+					"title": "Gallery of fractal sets",
+					"description": "Fractals that stand free: Mandelbulbs, Julia sets, corals and four attractors with light running along them, some writhing, some carved or melted into other shapes. The giant at the end changes as you walk up to it.",
+					"folder": "res://Scenes/Experiments/RayMarchGallery"
+				},
+				{
+					"title": "Fractal sets in the walls",
+					"description": "Blockout built of Mandelbulbs, Julia sets, sponge and coral, in the cells the other fractals are carved into.",
+					"folder": "res://Scenes/Experiments/RayMarchSets"
 				}
 			]
 		}

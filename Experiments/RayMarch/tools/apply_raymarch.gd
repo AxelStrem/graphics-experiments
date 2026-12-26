@@ -66,6 +66,12 @@ const THEMES := {
 		"column": "frenzy", "trunk": "pulse", "cone": "frenzy",
 		"sphere": "frenzy", "torus": "pulse", "capsule": "pulse", "prism": "frenzy",
 	},
+	# Sets of their own carved into the walls: Mandelbulbs, Julia sets and corals.
+	"sets": {
+		"ground": "paving", "building": ["bulb_wall", "coral_wall", "julia_wall"], "slab": "sponge_wall",
+		"column": "sponge_wall", "trunk": "kaleido_rock", "cone": "coral_wall",
+		"sphere": "coral_wall", "torus": "julia_wall", "capsule": "bulb_wall", "prism": "sponge_wall",
+	},
 }
 
 ## The preset for each model with a baked field, its cell and how deep it carves, in metres.

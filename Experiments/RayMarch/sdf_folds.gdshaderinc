@@ -122,6 +122,11 @@ float levels_shown(float footprint, float size, float scale, float most) {
 	return clamp(log(size / footprint) / log(abs(scale)), 0.0, most);
 }
 
+// Fractals that are not folds of a cube have a family each too.
+#if defined(FOLD_BULB) || defined(FOLD_JULIA) || defined(FOLD_KLEINIAN) || defined(FOLD_PATH)
+#include "res://Experiments/RayMarch/sdf_sets.gdshaderinc"
+#endif
+
 #ifndef PREFAB
 uniform float fold_scale = 3.0;
 uniform vec3 fold_offset = vec3(1.0);
@@ -147,6 +152,14 @@ float fold_distance(vec3 p, float levels, out vec4 trap) {
 	return fold_menger(p, levels, fold_scale, now_offset, now_rotation, trap);
 #elif defined(FOLD_KALEIDO)
 	return fold_kaleido(p, levels, fold_scale, now_offset, now_rotation, trap);
+#elif defined(FOLD_BULB)
+	return fold_bulb(p, levels, now_offset, now_rotation, set_zoom, trap);
+#elif defined(FOLD_JULIA)
+	return fold_julia(p, levels, now_offset, now_rotation, set_zoom, trap);
+#elif defined(FOLD_KLEINIAN)
+	return fold_kleinian(p, levels, now_offset, now_rotation, fold_min_radius2, set_zoom, trap);
+#elif defined(FOLD_PATH)
+	return path_tube(p, 0.0, trap);
 #else
 	return fold_boxsphere(p, levels, fold_scale, now_offset, now_rotation, fold_min_radius2, trap);
 #endif

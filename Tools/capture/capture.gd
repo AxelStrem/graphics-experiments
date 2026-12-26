@@ -419,6 +419,10 @@ func _freeze_shader_time(root: Node) -> void:
 		var mesh: Mesh = null
 		if gi is MeshInstance3D:
 			mesh = (gi as MeshInstance3D).mesh
+			if gi is FractalObject and mesh:
+				# Its materials are not in its properties.
+				for s in mesh.get_surface_count():
+					_collect(materials, (gi as FractalObject).get_carved_material(s))
 			for s in (gi as MeshInstance3D).get_surface_override_material_count():
 				_collect(materials, (gi as MeshInstance3D).get_surface_override_material(s))
 		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:

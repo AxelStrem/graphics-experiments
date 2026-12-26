@@ -18,6 +18,9 @@
 // roughly the mesh, so where the two differ the mesh is right: its own face is drawn where
 // the carving left it, and wherever the field has nothing because the mesh is too thin.
 //
+// With FREE nothing is carved: a fractal set stands free in the mesh, which is only its hull
+// and leaves no solid behind (sdf_free.gdshaderinc).
+//
 // All of it is in the mesh's local space. A uniform scale on the node is fine; a
 // non-uniform one makes the pixel's footprint, and so the detail, wrong along some axes.
 
@@ -118,6 +121,10 @@ bool too_thin(vec3 p, vec3 n) {
 #endif
 
 // What the march below asks of the solid; a prefab's shader has its own of each.
+#ifdef FREE
+const float hull_margin = 5e-4;
+#include "res://Experiments/RayMarch/sdf_free.gdshaderinc"
+#else
 #ifdef DRIFT
 #define LEVELS Drifted
 #else
@@ -186,6 +193,7 @@ Look look_at(vec3 p, LEVELS levels, inout float ds, inout vec4 trap) {
 			metallic, roughness, shell_depth, least_cell(), levels);
 #endif
 }
+#endif
 #endif
 
 #ifdef VERTEX_FOLD
@@ -279,6 +287,12 @@ void vertex() {
 		now_rotation = turn(spin_axis, TIME * spin_speed) * fold_rotation;
 	}
 	now_offset = fold_offset + breathe_amount * sin(TIME * breathe_speed);
+#endif
+#ifdef FREE
+	float swing;
+	now_drift = vec2(drift_of(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, TIME, swing), TIME * run_speed);
+	now_rotation = turn(drift_axis, drift_rotation * swing) * now_rotation;
+	now_offset += drift_offset * sin(swing);
 #endif
 #ifdef DRIFT
 	// Not v_ray's eye: in the shadow pass that is the light's.
@@ -452,6 +466,10 @@ void fragment() {
 		if (look.crease_energy > 0.0) {
 			// Faded with the levels, or a far solid would glow where its detail is gone.
 			float glow = smoothstep(0.25, 0.9, occ) * smoothstep(0.05, 0.6, deep) + 0.2 * smoothstep(0.7, 1.0, deep);
+#ifdef FOLD_PATH
+			// A path has no creases: its light runs along it.
+			glow = 1.0;
+#endif
 			EMISSION = look.crease_color * look.crease_energy * glow * clamp(look.levels, 0.0, 1.0);
 		}
 		AO = ao;

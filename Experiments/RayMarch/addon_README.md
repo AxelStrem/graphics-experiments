@@ -33,6 +33,13 @@ carved as the camera comes near.
 | `view_scale` | Set it to the viewport's `scaling_3d_scale` when using FSR 2. |
 | `collider` | A collider of the plain mesh. Under a physics body it is a shape of that body. |
 
+## Fractals that stand free
+
+Some presets do not carve the mesh: `bulb*`, `julia*`, `coral`, `sponge` (but not those ending in
+`_wall`), and the attractors `lorenz`, `aizawa`, `halvorsen` and `thomas`. Give the node a box or a
+sphere as the room for them, which is not drawn. `intensity` grows them from nothing. The collider is
+the whole box or sphere, and a camera inside that sees nothing of the fractal.
+
 ## Any other mesh
 
 Bake its distance field first, in a window (`--headless` has no GPU):

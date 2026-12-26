@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/fields/path_halvorsen.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+family = 6
+free_standing = true
+max_steps = 128
+relaxation = 0.95
+path_radius = 0.018
+trap_strength = 0.0
+color_mode = 1
+palette_mid = Vector3(0.5, 0.45, 0.5)
+palette_swing = Vector3(0.45, 0.4, 0.45)
+palette_rate = Vector3(1, 1, 1)
+palette_phase = Vector3(0, 0.33, 0.67)
+base_color = Color(0.05, 0.05, 0.06, 1)
+crease_energy = 5.0
+glow_palette = 1.0
+run_count = 1.0
+run_length = 0.7
+run_rate = 20.0
+path = ExtResource("2")

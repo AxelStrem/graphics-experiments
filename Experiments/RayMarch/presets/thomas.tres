@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/fields/path_thomas.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+family = 6
+free_standing = true
+max_steps = 128
+relaxation = 0.95
+path_radius = 0.018
+base_color = Color(0.05, 0.05, 0.06, 1)
+trap_strength = 0.0
+crease_color = Color(0.25, 0.7, 1, 1)
+crease_energy = 5.0
+run_count = 2.0
+run_length = 0.8
+run_rate = 30.0
+path = ExtResource("2")

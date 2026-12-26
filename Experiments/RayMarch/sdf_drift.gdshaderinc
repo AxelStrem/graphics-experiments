@@ -141,6 +141,12 @@ float drifted_folds(vec3 q, float levels, vec3 offset, mat3 rotation, out vec4 t
 	return fold_menger(q, levels, fold_scale, offset, rotation, trap);
 #elif defined(FOLD_KALEIDO)
 	return fold_kaleido(q, levels, fold_scale, offset, rotation, trap);
+#elif defined(FOLD_BULB)
+	return fold_bulb(q, levels, offset, rotation, set_zoom, trap);
+#elif defined(FOLD_JULIA)
+	return fold_julia(q, levels, offset, rotation, set_zoom, trap);
+#elif defined(FOLD_KLEINIAN)
+	return fold_kleinian(q, levels, offset, rotation, fold_min_radius2, set_zoom, trap);
 #else
 	return fold_boxsphere(q, levels, fold_scale, offset, rotation, fold_min_radius2, trap);
 #endif
