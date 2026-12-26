@@ -16,7 +16,7 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"arm_count", "arm_rings", "arm_length", "arm_inner", "arm_radius", "arm_from", "arm_lean", "arm_upright", "arm_bend",
 		"arm_curl", "arm_curl_from", "arm_curl_open", "arm_shrink", "arm_waves",
 		"frond_width", "frond_bare", "leaflets", "leaflet_lean", "leaflet_droop",
-		"body_half", "body_height", "body_bell", "body_thick", "body_ribs", "body_rib", "body_pulse", "body_bob", "body_blend",
+		"body_half", "body_height", "body_bell", "body_thick", "body_ribs", "body_rib", "body_pulse", "body_bob", "body_blend", "arm_detail", "body_detail",
 		"column", "vine_height", "vine_rise", "vine_strands", "vine_radius", "vine_wander", "vine_off",
 		"cone_length", "bud_step", "bud_size", "bud_upward", "bud_out", "bud_levels",
 		"petal_rings", "petal_count", "petal_length", "petal_inner", "petal_width", "petal_thick", "petal_closed", "petal_open",
@@ -38,7 +38,7 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 ## The part of it that stops a player, for a collider: its radius and height; 0 for none.
 @export var solid_part := Vector2.ZERO
 
-## Ever finer leaflets, teeth, veins, cells and buds for a camera a step away or less: how many
+## Ever finer leaflets, teeth, veins, cells, buds, suckers and small arms for a camera a step away or less: how many
 ## levels of them (sdf_detail.gdshaderinc). 0 for none.
 @export_range(0, 4) var detail_levels := 3.0
 
@@ -101,6 +101,10 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 @export var body_bob := 0.0
 ## How wide the arms melt into it.
 @export var body_blend := 0.08
+## What grows on its arms and on its body up close, as many times over as detail_levels says. Canals
+## are a net that shows in the light going through. A `skin` gets more of its own folds instead.
+@export_enum("Suckers", "Warts", "Small arms") var arm_detail := 0
+@export_enum("Canals", "Warts", "Suckers") var body_detail := 0
 
 @export_group("Vine")
 ## Half the column's size along x and z less its edges' rounding, and that: 0, 0 and the radius

@@ -189,7 +189,9 @@ vec4[14] make_spines(vec4 life) {
 
 // The nearest place on a spine of length 1: how far along it is, and in `off` how far `p` is
 // from it, more than 0 on the side it bends out to. `radius` is the arm's at the root and the tip.
-float near_spine(vec2 p, int which, vec2 radius, out float off) {
+// `beyond` is how far past the end of it `p` is, and then how far to the side.
+float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond) {
+	beyond = vec2(0.0);
 	float part = first_arc();
 	float along = 0.0;
 	float least = FAR;
@@ -227,7 +229,8 @@ float near_spine(vec2 p, int which, vec2 radius, out float off) {
 	vec2 q = p - from.xy;
 	float end = length(q);
 	if (end - radius.y < least) {
-		off = dot(q, vec2(from.w, -from.z)) < 0.0 ? -end : end;
+		beyond = vec2(dot(q, from.zw), dot(q, vec2(from.w, -from.z))) / STORED;
+		off = beyond.y < 0.0 ? -end : end;
 		return 1.0;
 	}
 	float curved = abs(best.z) < 1e-4 ? 1e-4 : best.z;
@@ -404,6 +407,11 @@ uniform float body_pulse = 0.06;
 uniform float body_bob = 0.0;
 // How wide the arms melt into it.
 uniform float body_blend = 0.08;
+// What grows on the arms up close: 0 suckers on their outer side, 1 warts, 2 small arms.
+uniform int arm_detail = 0;
+// What grows on the body: 0 a net of canals, which light shows, 1 warts, 2 suckers. A body with a
+// skin of folds gets more of those instead.
+uniform int body_detail = 0;
 
 float creature_arm(vec3 q, float footprint, float own, out vec4 at) {
 	float thick = mix(arm_radius.x, arm_radius.y, pow(q.y, 0.7));
@@ -428,14 +436,14 @@ uniform mat3 skin_rotation = mat3(1.0);
 uniform float skin_min_radius2 = 0.25;
 #endif
 
-float creature_body(vec3 p, float footprint, out vec4 at) {
+float creature_body(vec3 p, float footprint, float near, out vec4 at) {
 	float round_it = atan(p.z, p.x);
 	p.y -= body_height;
 	// The pulse goes through it from below to above.
 	float swell = 1.0 + body_pulse * sin(now_life.y - 1.5 * p.y / body_half.y);
 	float away = length(p.xz);
 	float t = clamp(p.y / body_half.y * 0.5 + 0.5, 0.0, 1.0);
-	at = vec4(t, round_it, 0.0, body_half.x);
+	at = vec4(t, round_it, 0.0, 0.0);
 	float ridge = body_rib * cos(round_it * body_ribs) * smoothstep(0.1, 0.6, away / body_half.x);
 	float d;
 	if (body_bell) {
@@ -463,8 +471,14 @@ float creature_body(vec3 p, float footprint, out vec4 at) {
 	}
 #ifdef SKIN
 	if (d < 0.05 * skin_cell) {
+		// Without the swell, so that the folds go in and out with it.
+		p.xz /= swell;
 		vec3 q = abs(mod(p / skin_cell + 1.0, 4.0) - 2.0) - 1.0;
 		float levels = levels_shown(footprint, 2.0 * skin_cell, skin_scale, skin_iterations);
+		if (detail_levels > 0.0) {
+			// More of them up close.
+			levels = max(levels, levels_shown(4.0 * near, 2.0 * skin_cell, skin_scale, skin_iterations + detail_levels));
+		}
 		vec4 of_fold;
 #ifdef SKIN_MENGER
 		float df = fold_menger(q, levels, skin_scale, skin_offset, skin_rotation, of_fold);
@@ -479,6 +493,91 @@ float creature_body(vec3 p, float footprint, out vec4 at) {
 	}
 #endif
 	return d;
+}
+
+// What grows on a creature up close (sdf_detail.gdshaderinc), on the arm or body that is nearest to
+// `p`, which `d` is the distance to. `arm`: the place off its middle, along it and across, in units
+// of its length, which is `own.y`; `beyond` as near_spine() gives it; `own.x` its radius there, and
+// two random numbers. `share` is 1 but where arm and body melt into each other.
+float creature_detail(vec3 p, float d, float near, float share, bool of_body, vec3 arm, vec2 beyond, vec4 own, inout vec4 at) {
+#ifdef SKIN
+	if (of_body) {
+		return d;
+	}
+#endif
+	int what = of_body ? (body_detail == 0 ? 3 : 2 - body_detail) : arm_detail;
+	float around = of_body ? body_ribs * (what == 3 ? 3.0 : 2.0) : (what == 2 ? 7.0 : 6.0);
+	float radius = of_body ? max(length(p.xz), 1e-5) : own.x * own.y;
+	float size = TAU * radius / around;
+	float most = what == 2 ? SMALL_ARMS * size : (what == 3 ? 0.5 * LEAF_CELLS : SKIN_CELLS) * size;
+	// All that is dear comes after this, for the few steps that are near enough.
+	if (near >= 0.2 * size || share <= 0.0) {
+		return d;
+	}
+	if (d > 2.0 * most) {
+		return d - most;
+	}
+	// The cells keep angles, so that they are square wherever they are.
+	float up;
+	float round_it;
+	uint id;
+	if (of_body) {
+		// The bell's are a globe's, and the column's go on over its edge to the middle. Both swell with it.
+		p.y -= body_height;
+		float swell = 1.0 + body_pulse * sin(now_life.y - 1.5 * p.y / body_half.y);
+		if (body_bell) {
+			vec3 q = p / vec3(swell, 2.0 - swell, swell) / body_half.xyx;
+			float s = clamp(q.y / length(q), -0.9999, 0.9999);
+			up = 0.5 * log((1.0 + s) / (1.0 - s));
+		} else {
+			up = p.y / body_half.x - log(radius / (swell * body_half.x));
+		}
+		round_it = at.y;
+		id = own_seed();
+	} else {
+		// As wide as they are long: the arm's length over its radius, all along.
+		float slope = max(arm_radius.x - arm_radius.y, 1e-4);
+		up = -log(1.0 - arm.y * slope / arm_radius.x) / slope;
+		if (beyond.x > 0.0) {
+			// And on over the round tip, as over a globe.
+			arm.x = beyond.y;
+			float s = min(beyond.x / length(vec3(beyond, arm.z)), 0.9999);
+			up += 0.5 * log((1.0 + s) / (1.0 - s));
+			radius *= sqrt(1.0 - s * s);
+			size = TAU * radius / around;
+		}
+		round_it = atan(arm.z, arm.x);
+		id = uint(own.z * 255.0) * 256u + uint(own.w * 255.0);
+	}
+	vec2 g = vec2(up, round_it + PI) * around / TAU;
+	if (what == 3) {
+		// Canals wind. There are three to a rib, so that these waves close round it.
+		g += vec2(0.35 * sin(g.y * TAU / 3.0 + 1.3 * g.x), 0.3 * sin(2.1 * g.x + sin(0.9 * g.x)));
+		g.y = mod(g.y, around);
+	}
+	float light = 0.0;
+	if (what == 3) {
+		float tint;
+		d -= 0.5 * share * leaf_cells(g.y, size, g.x * size, near, id, light, tint);
+		at.w = light;
+	} else if (what == 2) {
+		float small = small_arms(g, size, d, radius, share, around, now_life.y, near, id, light);
+		if (small < d) {
+			d = small;
+			at.z = light;
+		}
+	} else {
+		// Suckers sit on the side that the spots are on.
+		float side = what == 0 && !of_body ? smoothstep(-0.4, 0.5, cos(round_it)) : 1.0;
+		d -= share * side * skin_cells(g, size, what == 0 ? 1.0 : 0.0, near, id, light);
+		if (of_body) {
+			at.w = max(light, 0.0) * share;
+		} else {
+			at.z = light * side * share;
+		}
+	}
+	// The cells' sides are steeper than what they stand on.
+	return d * 0.7;
 }
 #endif
 
@@ -872,6 +971,13 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 #else
 #define ARM_WIDTH (1.2 * arm_radius.x)
 	p.y += body_bob * sin(now_life.y + 0.6);
+	// The nearest arm, as creature_detail() has it.
+	vec3 its_place = vec3(0.0);
+	vec2 its_beyond = vec2(0.0);
+	vec4 its_own = vec4(0.0);
+	// How far the others are, at least, and the nearest itself by the same measure.
+	float others = FAR;
+	float its_apart = FAR;
 #endif
 	for (float ring = 0.0; ring < arm_rings; ring++) {
 		float place = turning - 0.5 * ring;
@@ -886,10 +992,14 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 			// says already that it is not the nearest.
 			float apart = max(abs(q.z), length(q) - 1.0) - ARM_WIDTH;
 			if (apart * size > best) {
+#ifdef LIFE_CREATURE
+				others = min(others, apart * size);
+#endif
 				continue;
 			}
 			float off;
-			float along = near_spine(q.xy, h.z > 0.5 ? 1 : 0, arm_radius, off);
+			vec2 beyond;
+			float along = near_spine(q.xy, h.z > 0.5 ? 1 : 0, arm_radius, off, beyond);
 			q = vec3(off, along, q.z);
 			vec4 of_trap = vec4(FLESH, h.x, FAR, along);
 			vec4 of_at;
@@ -901,10 +1011,19 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 			float d = creature_arm(q, footprint / size, h.x, of_at) * size;
 #endif
 			limit = min(limit, of_trap.z * size);
+#ifdef LIFE_CREATURE
+			others = min(others, d < best ? its_apart : apart * size);
+			its_apart = d < best ? apart * size : its_apart;
+#endif
 			if (d < best) {
 				best = d;
 				trap = of_trap;
 				at = of_at;
+#ifdef LIFE_CREATURE
+				its_place = q;
+				its_beyond = beyond;
+				its_own = vec4(of_at.w, size, h.xy);
+#endif
 			}
 		}
 		float beside = place - first;
@@ -914,12 +1033,23 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 	trap.z = max(limit, 0.5 * best);
 #ifdef LIFE_CREATURE
 	vec4 of_body;
-	float body = creature_body(p, footprint, of_body);
-	if (body < best) {
+	float body = creature_body(p, footprint, near, of_body);
+	float apart = abs(body - best);
+	bool on_body = body < best;
+	if (on_body) {
 		trap.xw = vec2(BODY, of_body.x);
 		at = of_body;
 	}
+	float arm_best = best;
 	best = smooth_min(best, body, body_blend);
+	if (near < FAR && detail_levels > 0.0) {
+		float share = clamp(4.0 * apart / body_blend, 0.0, 1.0);
+		if (!on_body && arm_detail == 2) {
+			// Shorter where another arm may be as near, whose own would meet them.
+			share *= clamp((others - arm_best) / (0.5 * its_own.x * its_own.y), 0.0, 1.0);
+		}
+		best = creature_detail(p, best, near, share, on_body, its_place, its_beyond, its_own, at);
+	}
 #endif
 	return best;
 #endif

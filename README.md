@@ -3649,15 +3649,15 @@ Limits:
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down
 to about a pixel. A fir's needle is a twig with needles of its own, and so are those. Leaves get teeth on
 their teeth, and veins with cells between finer veins. A fern's leaflets have leaflets, and buds
-have more buds. To look at it in a test scene, turn the mouse wheel down: it slows the walker, to 0.02
+have more buds. `creatures.jpg` there: the anemone, jellyfish and hydra, below. To look at it in a test scene, turn the mouse wheel down: it slows the walker, to 0.02
 of its speed.
 
 ```
-godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- sheet|overstep|approach|motion|bench [--out <dir>] [--preset <a,b>] [--away <m,m>] [--high <pixels>]
+godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- sheet|overstep|approach|motion|bench [--out <dir>] [--preset <a,b>] [--part <leaf|arm|body>] [--away <m,m>] [--high <pixels>]
 ```
 
-`detail_levels` in a tree's or plant's preset is how many levels there are: 3, and 0 for none. The
-anemone, jellyfish, hydra, bark and stems have none yet.
+`detail_levels` in a tree's or living thing's preset is how many levels there are: 3, and 0 for none.
+Bark and stems have none yet.
 
 **How it works** (`sdf_detail.gdshaderinc`):
 
@@ -3680,6 +3680,35 @@ anemone, jellyfish, hydra, bark and stems have none yet.
 
 These are ratios of medians, old and new in turn, 1080p. The GPU was hot, slowed down and shared at the time,
 so there are no milliseconds to go with them.
+
+**Creatures** have a pattern for their arms and one for their body, `arm_detail` and `body_detail` in the preset:
+
+| | Arms | Body |
+|---|---|---|
+| `life_anemone` | warts, with warts on them | suckers, with a ring of suckers in each, and so on |
+| `life_jelly` | small arms that curl, with smaller ones on them | winding canals with finer nets between; they let less light through |
+| `life_hydra` | suckers on the outer side | up to three more levels of its skin's own folds |
+
+- **They move with what they grow on.** The cells are counted along and round the arm, or on the body with
+  its pulse taken out. The hydra's skin does that too now, so it no longer slides as the body swells.
+- **The cells are square everywhere,** by a map that keeps angles: along an arm that gets thinner, over its
+  round tip, over the bell, and inside a sucker, where they go round its middle and shrink towards it.
+- **They are added after arm and body have melted together,** to the nearer of the two, and fade out along
+  the seam. Small arms get shorter where another arm may be as near, so parts of an arm can be bare.
+- A tip's light and the spots' light break up into the warts and suckers.
+
+| GPU time against the shaders before | 6 m | 2 m | 0.5 m | 0.2 m | 0.1 m | 0.05 m |
+|---|---|---|---|---|---|---|
+| `life_anemone`, arm | 1.02 | 0.99 | 1.19 | 1.23 | 1.26 | 1.25 |
+| `life_anemone`, body | 1.02 | 0.91 | 1.28 | 1.33 | 1.38 | 1.38 |
+| `life_jelly`, arm | 1.04 | 1.03 | 1.26 | 1.26 | 1.33 | 1.42 |
+| `life_jelly`, body | 0.98 | 1.00 | 1.35 | 1.40 | 1.47 | 1.43 |
+| `life_hydra`, arm | 1.01 | 0.94 | 1.21 | 1.17 | 1.23 | 1.33 |
+| `life_hydra`, body | 0.99 | 0.89 | 1.06 | 1.10 | 1.12 | 1.33 |
+
+Old and new in turn in one process, one or two rounds, 1080p, on a GPU as hot and shared as before. An
+earlier round had up to 1.19 at 2 m. A camera in a creature's box has twice the steps (`max_steps`), or the
+background shows along the edges of its arms.
 
 ## Rebuilding the baseline scenes
 

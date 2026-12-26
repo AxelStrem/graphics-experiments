@@ -154,6 +154,18 @@ void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out f
 		// Rows of spots on one side of it, and a tip that shines.
 		float row = spots(at.x, at.y * at.w, glow_spots, 0.45, fine * glow_spots / arm_length);
 		glow = max(row * smoothstep(0.0, 0.5, cos(at.y)), smoothstep(0.94, 0.985, along));
+#ifdef LIFE_CREATURE
+		// What grows on it up close: warts and suckers are lighter than what is between them, and the
+		// light at its tip is theirs. Small arms shine at their tips.
+		if (arm_detail == 2) {
+			color = mix(color, leaf_tip_color, 0.7 * at.z);
+			thin = mix(thin, 1.0, at.z);
+			glow = max(glow, smoothstep(0.75, 1.0, at.z));
+		} else {
+			color *= 1.0 + 0.45 * at.z;
+			glow *= max(1.0 + 1.3 * at.z, 0.0);
+		}
+#endif
 #endif
 	} else if (trap.x == BODY) {
 		color = mix(body_color, body_tip_color, along);
@@ -173,6 +185,10 @@ void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out f
 		float dots = spots(at.x, turn * PI * body_half.x / (body_ribs * body_half.y), glow_spots * 0.5, 0.35, fine * glow_spots * 0.25 / body_half.y);
 		glow = max(dots * smoothstep(1.0, 0.8, at.x), smoothstep(0.5, 1.0, at.z) * 0.7);
 		thin = body_bell ? 1.0 : 0.3;
+		// Its canals or warts up close: less light goes through them, and pulses run along them.
+		color = mix(color, body_tip_color, 0.35 * at.w);
+		thin *= 1.0 - 0.5 * at.w;
+		glow = max(glow, 0.3 * at.w);
 		rough *= 0.7;
 #endif
 	} else {
@@ -219,6 +235,13 @@ void fragment() {
 	float start = max(max(to_front.x, max(to_front.y, to_front.z)), detail_levels > 0.0 ? min(near_plane, 0.03) : 0.03);
 	from += rd * start;
 	along = start;
+#ifdef LIFE_CREATURE
+	// Rays along the edge of an arm creep past what grows on it: with too few steps, the background
+	// shows there.
+	if (detail_levels > 0.0) {
+		steps *= 2;
+	}
+#endif
 #endif
 	vec3 to_back = (sign(safe) * hull_half - from) / safe;
 	float last = min(to_back.x, min(to_back.y, to_back.z));

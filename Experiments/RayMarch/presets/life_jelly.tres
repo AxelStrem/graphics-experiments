@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 kind = 5
+arm_detail = 2
 hull_size = Vector3(2.6, 3.1, 2.6)
 body_bell = true
 body_half = Vector2(0.72, 0.55)

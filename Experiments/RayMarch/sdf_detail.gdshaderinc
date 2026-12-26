@@ -129,3 +129,123 @@ vec2 leaf_detail(vec2 p, float long, float fine, uint id, out float vein, out fl
 	float high = leaf_cells((p.x - 0.7 * side) / spacing, spacing, side, fine, id * 2u + uint(p.y > 0.0), vein, tint);
 	return vec2(cut, high);
 }
+
+#ifdef LIFE_CREATURE
+// Warts or suckers in the cells of a skin, with smaller ones on each, and so on: how far they
+// stand out, at most SKIN_CELLS of `size`, a cell's width. `g` counts the cells along and round, from 0
+// round it so that they close. `dish` makes a sucker with a ring round its hollow out of a round wart.
+// `light` is more than 0 on what is raised and less between, and about 0 in the mean.
+//
+// The cells on one go round its middle and towards it, by the logarithm of the distance, which keeps
+// them square: they get smaller without end, and close round it too.
+const float SKIN_CELLS = 0.18;
+
+float skin_cells(vec2 g, float size, float dish, float fine, uint id, out float light) {
+	const float AROUND = 8.0;
+	const float MEAN = 0.35;
+	float high = 0.0;
+	float inside = 1.0;
+	light = 0.0;
+	for (float level = 0.0; level < 4.0; level++) {
+		float shown = level_shown(level, size, fine);
+		if (shown <= 0.0) {
+			break;
+		}
+		vec2 n = floor(g);
+		id = id * 31u + uint(int(n.x) + 4096) * 61u + uint(int(n.y) + 64);
+		vec4 h = hash4(id);
+		float radius = 0.36 + 0.12 * h.x;
+		vec2 off = g - n - 0.5 - (h.yz - 0.5) * 2.0 * (0.49 - radius);
+		float away = length(off);
+		float x = away / radius;
+		// All of it is 0 at a wart's edge, with what is on it: the next cell's are others.
+		float k = max(1.0 - x * x, 0.0);
+		float raised = k * k * mix(1.0, 6.75 * x * x, dish);
+		high += shown * inside * size * (level < 0.5 ? 0.13 : 0.1) * raised;
+		light += shown * inside * (raised - MEAN);
+		if (k <= 0.0) {
+			break;
+		}
+		inside *= k;
+		g = vec2(-log(max(x, 1e-5)) * AROUND / TAU + h.w, (atan(off.y, off.x) / TAU + 0.5) * AROUND);
+		size *= away * TAU / AROUND;
+	}
+	return high;
+}
+
+// Small arms on an arm, and on those. `g` counts the cells as above, `size` is one's width, `high`
+// how far `p` is above the skin and `thick` the arm's radius there. They stand out SMALL_ARMS of
+// `size` at most, less by `share`, and curl by `phase`. There are `around` cells round the arm. `tip` is 1 at the tip of one.
+const float SMALL_ARMS = 1.15;
+
+float small_arms(vec2 g, float size, float high, float thick, float share, float around, float phase, float fine, uint id, out float tip) {
+	tip = 0.0;
+	float shown = level_shown(0.0, size, fine);
+	if (shown <= 0.0) {
+		return FAR;
+	}
+	// The nearest of the four round this place. Those further off are half a cell away at least.
+	float d = FAR;
+	vec3 p = vec3(0.0);
+	vec4 h = vec4(0.0);
+	float len = 0.0;
+	uint own_id = id;
+	vec2 corner = floor(g - 0.5);
+	for (int k = 0; k < 4; k++) {
+		vec2 n = corner + vec2(float(k & 1), float(k >> 1));
+		vec2 f = g - n - 0.5;
+		// Round it, the last cell is next to the first.
+		float round_it = n.y < 0.0 ? n.y + around : (n.y >= around ? n.y - around : n.y);
+		uint this_id = id * 31u + uint(int(n.x) + 4096) * 61u + uint(int(round_it) + 64);
+		vec4 of_this = hash4(this_id);
+		// The cells round it open like a fan.
+		float turn = f.y * TAU / around;
+		vec3 q = vec3((high + thick) * cos(turn) - 0.95 * thick, f.x * size, (high + thick) * sin(turn));
+		float its = SMALL_ARMS * size * shown * share * (0.65 + 0.35 * of_this.x);
+		float away = length(vec3(q.x - clamp(q.x, 0.0, its), q.yz));
+		if (away < d) {
+			d = away;
+			p = q;
+			h = of_this;
+			len = its;
+			own_id = this_id;
+		}
+	}
+	id = own_id;
+	if (len <= 1e-3 * size) {
+		return FAR;
+	}
+	d = 0.4 * size;
+	for (float level = 0.0; level < 4.0; level++) {
+		float across = length(p.yz);
+		// It curls over by its own, but not out of its cell.
+		float up = clamp(p.x / len, 0.0, 1.0);
+		float angle = h.y * TAU + 0.6 * sin(phase + h.z * TAU);
+		p.yz -= (level < 0.5 ? 0.26 : 0.12) * len * up * up * vec2(cos(angle), sin(angle));
+		float wide = len * (0.1 - 0.065 * up);
+		float own = length(vec3(p.x - clamp(p.x, 0.0, len), p.yz)) - wide;
+		if (own < d) {
+			d = own;
+			tip = up;
+		}
+		float next = 0.3 * len;
+		shown = level_shown(level + 1.0, next, fine);
+		if (shown <= 0.0 || own > 2.0 * next) {
+			d = shown > 0.0 ? min(d, own - next) : d;
+			break;
+		}
+		// As the needles on a needle are, in rings that turn from one to the next.
+		float gap = 0.13 * len;
+		float ring = clamp(round(p.x / gap), 2.0, 7.0);
+		float round_it = atan(p.z, p.y) + ring * 2.4 + h.w * TAU;
+		float which = round(round_it * 5.0 / TAU);
+		round_it -= which * TAU / 5.0;
+		across = length(p.yz);
+		p = vec3(across * cos(round_it), p.x - ring * gap, across * sin(round_it));
+		id = id * 31u + uint(int(ring) * 8 + int(which) + 4);
+		h = hash4(id);
+		len = next * shown * (1.0 - 0.6 * ring * gap / len);
+	}
+	return d;
+}
+#endif

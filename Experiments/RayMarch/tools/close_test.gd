@@ -2,10 +2,10 @@ extends SceneTree
 ## Looks at the marched trees and living things from a few centimetres, where the levels of
 ## sdf_detail.gdshaderinc come in, and times them there. Run windowed:
 ##
-##   godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- <mode> [--out <dir>] [--preset <a,b>] [--seconds <n>] [--away <m,m>] [--high <pixels>] [--set <property>=<value>,...]
+##   godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- <mode> [--out <dir>] [--preset <a,b>] [--seconds <n>] [--away <m,m>] [--high <pixels>] [--part <leaf|arm|body>] [--set <property>=<value>,...]
 ##
 ## It looks for a leaf, needle or the like in the middle of a view from 1.5 m, and goes up to that
-## one. Modes (default --out res://Screenshots/raymarch_detail):
+## one; with --part, for an arm or the body of a creature. Modes (default --out res://Screenshots/raymarch_detail):
 ##   sheet     each preset without the new levels, above, and with them: close_<preset>.png;
 ##             the pictures are --high pixels high, 480 if not given: more pixels show more levels
 ##   overstep  how many pixels change when the steps are a quarter as long, without and with them
@@ -24,14 +24,15 @@ const FULL := Vector2i(1920, 1080)
 ## A pixel counts as changed from here on.
 const CHANGED := 0.12
 const FOV := 60.0
-## The kind of surface that a leaf, a needle or a petal is, in both shaders.
-const LEAF := 1.0
+## The kinds of surface there are, as both shaders number them: a leaf is a needle or a petal too.
+const PARTS := {"leaf": 1.0, "arm": 2.0, "body": 3.0}
 
 var _out := "res://Screenshots/raymarch_detail"
 var _presets: PackedStringArray = []
 var _seconds := 30.0
 var _away: PackedFloat64Array = [2.0, 0.5, 0.2, 0.1, 0.05]
 var _high := 480
+var _part := "leaf"
 var _set := {}
 var _param := {}
 
@@ -52,6 +53,8 @@ func _initialize() -> void:
 				_away = args[i + 1].split_floats(",", false); i += 1
 			"--high":
 				_high = int(args[i + 1]); i += 1
+			"--part":
+				_part = args[i + 1]; i += 1
 			"--set", "--param":
 				var into := _set if args[i] == "--set" else _param
 				for pair in args[i + 1].split(",", false):
@@ -151,6 +154,9 @@ func _aim(title: String) -> Array:
 	if p is RayMarchTreePreset:
 		to = Vector3(0, p.crown_middle.y - 0.35 * p.crown_half.y, p.crown_half.z * 0.9)
 	var found := [to, Vector3(0.35, 0.35, 0.87).normalized()]
+	if _part == "body":
+		# Below the arms, or on the bell's side.
+		found = [Vector3(0, p.body_height, p.body_half.x), Vector3(0.3, 0.12, 0.95).normalized()]
 	# Again on the way there: the shape is not quite the same from closer by.
 	for away: float in [1.5, 0.4, 0.12]:
 		_go(cam, found, away)
@@ -162,7 +168,7 @@ func _aim(title: String) -> Array:
 				# Neither the sky nor the ground is as blue as that.
 				if absf(c.b - 1.0) > 0.01 or c.r < 0.02:
 					continue
-				var off := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(SIZE) * 0.5) + (0.0 if absf(c.g - LEAF) < 0.1 else 1000.0)
+				var off := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(SIZE) * 0.5) + (0.0 if absf(c.g - PARTS[_part]) < 0.1 else 1000.0)
 				if off >= best:
 					continue
 				# With some surface round it, not past an edge.
