@@ -17,6 +17,8 @@ uniform float grown : hint_range(0.0, 1.0) = 1.0;
 // How fast its waves go, in radians a second. The name holds "speed" for Tools/capture, which
 // stops what moves by that.
 uniform float life_speed = 1.0;
+// Added to the time: with life_speed 0, the moment of its sway it stands still at.
+uniform float life_moment = 0.0;
 // How far open it is: `open_most` with the camera at open_near metres, `open_least` at open_far.
 // With open_near the larger it is shy instead. Both 0: always open_most.
 uniform float open_near = 0.0;
@@ -88,7 +90,8 @@ void vertex() {
 	}
 	// Things next to each other are not in step.
 	float own_phase = TAU * drift_own_seed + dot(place, vec3(0.9, 0.7, 1.3));
-	now_life = vec4(open, TIME * life_speed + own_phase, 0.37 * TIME * life_speed + 2.0 * own_phase, away);
+	float now = TIME * life_speed + life_moment;
+	now_life = vec4(open, now + own_phase, 0.37 * now + 2.0 * own_phase, away);
 #ifdef ARMS
 	vec4 made[14] = make_spines(now_life);
 	for (int i = 0; i < 14; i++) {

@@ -15,7 +15,7 @@ shell_depth = 0.06
 [resource]
 script = ExtResource("1")
 kind = 5
-hull_size = Vector3(3.2, 2.4, 3.2)
+hull_size = Vector3(3.4, 2.4, 3.4)
 body_half = Vector2(0.45, 0.55)
 body_height = 0.52
 arm_count = 8

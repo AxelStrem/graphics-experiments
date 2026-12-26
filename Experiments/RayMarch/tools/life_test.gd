@@ -9,7 +9,8 @@ extends SceneTree
 ##   near      each preset from 0.3, 1, 3, 8 and 20 m: near.png
 ##   overstep  how many pixels change when the steps are a quarter as long; --open <0 to 1>
 ##   seeds     each preset with other seeds, to choose from: seeds_<preset>.png
-##   fit       how close each comes to the sides of its box; fails if it is cut off
+##   fit       how close each comes to the sides of its box, at fixed moments over its whole sway;
+##             fails if it is cut off. Runs with other presets can go side by side
 ##   motion    a still camera, and a walk up to it, by which it opens or shuts: frames in
 ##             <out>/motion/. Needs --fixed-fps 60 before the "--"
 ##   dolly     a slow move at 3, 8 and 20 m, 5 mm a frame, against a reference drawn 4x4
@@ -211,55 +212,77 @@ func _near() -> void:
 
 
 func _fit() -> void:
-	const PIXELS := 512
-	# Nothing but the thing itself: Blockout's clouds move.
-	var vp := _viewport(Vector2i.ONE * PIXELS)
-	var cam := Camera3D.new()
-	vp.add_child(cam)
-	cam.near = 0.01
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	const PIXELS := 768
+	const SEEDS := 7
+	const MOMENTS := 16
+	# The waves of an arm, sin(phase) and sin(1.7 * phase), are both back where they began.
+	const SWAY := TAU * 10.0
+	# Under the ground's height, for the feet to be in the picture.
+	const UNDER := 0.2
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# Nothing but the thing itself, from the front and from the side at once.
+	var vps: Array[SubViewport] = []
+	var cams: Array[Camera3D] = []
+	for i in 2:
+		var vp: SubViewport
+		if i == 0:
+			vp = _viewport(Vector2i.ONE * PIXELS)
+		else:
+			# Inside the first, it looks at the same world.
+			vp = SubViewport.new()
+			ViewScaling.apply(vp, "off", 1.0)
+			vp.size = Vector2i.ONE * PIXELS
+			vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			vps[0].add_child(vp)
+		vp.transparent_bg = true
+		var cam := Camera3D.new()
+		cam.near = 0.01
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		vp.add_child(cam)
+		cam.make_current()
+		vps.append(vp)
+		cams.append(cam)
 	for title in _presets:
-		var p := _preset(title)
+		var p := _preset(title, true)
 		var span := maxf(p.hull_size.x, p.hull_size.y) * 1.6
-		cam.size = span
-		var most := Vector3.ZERO
-		# Several of them, moving, in a box with room to spare.
-		for k in 6:
-			var empty := {}
-			var o: FractalObject
-			for seen in [false, true]:
-				if seen:
-					o = _put(vp, p, k / 7.0)
-					var box := BoxMesh.new()
-					box.size = Vector3(span, p.hull_size.y, span)
-					o.mesh = box
-					o.build()
-					# The column is not the vine's.
-					if o.get_child_count() > 0:
-						o.get_child(0).free()
-					_open(o, [0.0, 0.5, 1.0][k % 3])
-				for view: Vector3 in [Vector3.BACK, Vector3.RIGHT]:
-					# Close to the box, for all the twigs to be there.
-					cam.look_at_from_position(Vector3.UP * span * 0.5 + view * (span * 0.5 + 0.5), Vector3.UP * span * 0.5)
-					var img := await _picture(vp, 4)
-					if not seen:
-						empty[view] = img
-						continue
-					for y in PIXELS:
-						for x in PIXELS:
-							if img.get_pixel(x, y).is_equal_approx(empty[view].get_pixel(x, y)):
-								continue
-							var off := absf((x + 0.5) / PIXELS - 0.5) * span
-							most.y = maxf(most.y, (1.0 - (y + 0.5) / PIXELS) * span)
-							if view == Vector3.BACK:
-								most.x = maxf(most.x, off)
-							else:
-								most.z = maxf(most.z, off)
+		var middle := Vector3.UP * (span * 0.5 - UNDER)
+		for i in 2:
+			# Close to the box, for all the twigs to be there.
+			var view: Vector3 = [Vector3.BACK, Vector3.RIGHT][i]
+			cams[i].size = span
+			cams[i].look_at_from_position(middle + view * (span * 0.5 + 0.5), middle)
+		var needs := Vector3.ZERO
+		for k in SEEDS:
+			var o := _put(vps[0], p, float(k) / SEEDS)
+			# Room to spare on every side but the ground. Its height would scale what is in it.
+			var box := BoxMesh.new()
+			box.size = Vector3(span, p.hull_size.y * 1.3, span)
+			o.mesh = box
+			o.position.y = box.size.y * 0.5
+			o.build()
+			o._set_all("life_scale", 1.0)
+			# The column is not the vine's.
+			if o.get_child_count() > 0:
+				o.get_child(0).free()
+			for open: float in [0.0, 0.5, 1.0]:
+				_open(o, open)
+				for m in MOMENTS:
+					o._set_all("life_moment", SWAY * m / MOMENTS)
+					for f in 2:
+						await RenderingServer.frame_post_draw
+					for i in 2:
+						var seen := Rect2(vps[i].get_texture().get_image().get_used_rect())
+						if not seen.has_area():
+							continue
+						var axis := 0 if i == 0 else 2
+						var off := maxf(PIXELS * 0.5 - seen.position.x, seen.end.x - PIXELS * 0.5)
+						needs[axis] = maxf(needs[axis], 2.0 * off * span / PIXELS)
+						needs.y = maxf(needs.y, span - UNDER - seen.position.y * span / PIXELS)
 			o.free()
-		var needs := Vector3(2.0 * most.x, most.y, 2.0 * most.z)
-		var fits := needs.x <= p.hull_size.x and needs.z <= p.hull_size.z and needs.y <= p.hull_size.y
+		# Nothing seen is a check that did not look, and not a thing that fits.
+		var fits := needs != Vector3.ZERO and needs.x <= p.hull_size.x and needs.z <= p.hull_size.z and needs.y <= p.hull_size.y
 		_failed += int(not fits)
-		print("life_test: fit %-12s needs %.1v, has %.1v%s" % [title, needs, p.hull_size, "" if fits else "  CUT OFF"])
+		print("life_test: fit %-17s needs %.2v, has %.2v%s" % [title, needs, p.hull_size, "" if fits else "  NOTHING SEEN" if needs == Vector3.ZERO else "  CUT OFF"])
 
 
 func _overstep() -> void:

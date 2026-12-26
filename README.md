@@ -3645,7 +3645,9 @@ Each number is the fastest frame of 7 rounds of bursts, as other programs used s
 
 - `overstep`, against steps a quarter as long, finds 0.1 to 0.9% of the pixels changed with the whole
   thing in view, and 0.2 to 3.4% close to it. The romanesco and the night fern are the worst.
-- `fit`: none is cut off by its box, shut, half open or open.
+- `fit`: none is cut off by its box, shut, half open or open. It looks at 7 seeds of each, at 16 fixed
+  moments over the whole sway (`life_moment`), so its answer is the same each time. All presets take
+  about 3 minutes; `--preset` splits them.
 - **Flicker** (`dolly`, then `shimmer.py`), of fern, tendril, vine, romanesco, lotus and anemone: the
   pixels that jump by over 30 levels between frames that the 4x4 reference does not, in a slow move at 3 to
   20 m. Without anti-aliasing 0.5 to 1.1%, with TAA 0.1 to 0.7%, with FSR 2 0.1 to 0.3%. The romanesco
