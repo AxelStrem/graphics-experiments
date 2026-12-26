@@ -3022,9 +3022,27 @@ bend of the whole pattern, the place in the palette, and waves of light in the c
   its material `drift_own_seed`, from 0 to 1.
 - The ground is left out, and so are the prefabs of joined solids.
 
-**What it costs** is known in steps only. The machine's GPU was in use all through the
-session, and `drift_bench`, which waits for quiet moments, got none. These are the steps a pixel
-of a solid takes on average, without the shadows' (`step_count`):
+**What it costs:** 1.1 to 1.3 times stone's GPU time, averaged over the four shots. GPU ms at
+1920x1080 on an RTX 3090, in brackets against stone:
+
+| Theme | A Plaza | B Street | C Aerial | Close-up |
+|---|---|---|---|---|
+| stone | 7.6 | 4.9 | 3.5 | 6.1 |
+| glow | 6.6 (0.87) | 4.6 (0.94) | 3.2 (0.92) | 5.8 (0.94) |
+| **vertigo** | 9.3 (1.22) | 6.1 (1.26) | 3.9 (1.12) | 7.5 (1.23) |
+| **overgrown** | 11.1 (1.46) | 7.0 (1.44) | 3.8 (1.10) | 8.3 (1.34) |
+| **cathedral** | 8.5 (1.12) | 6.7 (1.38) | 4.5 (1.30) | 7.9 (1.28) |
+| **frenzy** | 8.5 (1.12) | 5.7 (1.17) | 4.0 (1.15) | 5.5 (0.89) |
+
+Other programs were using the card, and `drift_bench` found no quiet moment. So these are the
+fastest frames of 106 rounds, four `--busy` runs taken together (`drift_bench_busy.json`).
+Stone reads 1.15 to 1.56 times what it took on a quiet card (`looks_bench.json`), so go by the
+brackets, and by those roughly: the two longest runs differ by 10% in the median and by up to
+47% in single numbers.
+
+A drift by itself costs about a fifth: `clockwork` with one too small to see took 7 to 30% longer
+than without, depending on the shot. These are the steps a
+pixel of a solid takes on average, without the shadows' (`step_count`):
 
 | Theme | A Plaza | B Street | C Aerial | Close-up |
 |---|---|---|---|---|
@@ -3036,9 +3054,6 @@ of a solid takes on average, without the shadows' (`step_count`):
 | **overgrown** | 3.1 | 3.0 | 1.0 | 10.1 |
 | **cathedral** | 2.3 | 2.6 | 1.0 | 9.4 |
 | **frenzy** | 2.4 | 2.8 | 1.2 | 4.8 |
-
-They march about as far as the themes that take 2.3 to 5.1 ms. How much dearer a drift makes each
-step is not measured.
 
 **Motion** (`walk`, 4.5 m/s, 60 frames a second): no frame changes much more of the picture
 than those around it. In a walk, vertigo changes 19% of the pixels strongly each frame, where

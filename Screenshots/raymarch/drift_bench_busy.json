@@ -1,0 +1,63 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"baseline": {
+			"A_Plaza": 2.03,
+			"B_Street": 1.63,
+			"C_Aerial": 1.68,
+			"Closeup": 1.84
+		},
+		"clockwork": {
+			"A_Plaza": 7.21,
+			"B_Street": 5.24,
+			"C_Aerial": 3.74,
+			"Closeup": 6.54
+		},
+		"clockwork_drift_0": {
+			"A_Plaza": 8.29,
+			"B_Street": 6.81,
+			"C_Aerial": 4.01,
+			"Closeup": 8.31
+		},
+		"theme_cathedral": {
+			"A_Plaza": 8.49,
+			"B_Street": 6.72,
+			"C_Aerial": 4.51,
+			"Closeup": 7.88
+		},
+		"theme_frenzy": {
+			"A_Plaza": 8.51,
+			"B_Street": 5.7,
+			"C_Aerial": 3.99,
+			"Closeup": 5.45
+		},
+		"theme_glow": {
+			"A_Plaza": 6.63,
+			"B_Street": 4.57,
+			"C_Aerial": 3.2,
+			"Closeup": 5.8
+		},
+		"theme_overgrown": {
+			"A_Plaza": 11.1,
+			"B_Street": 7.02,
+			"C_Aerial": 3.81,
+			"Closeup": 8.25
+		},
+		"theme_stone": {
+			"A_Plaza": 7.61,
+			"B_Street": 4.86,
+			"C_Aerial": 3.46,
+			"Closeup": 6.14
+		},
+		"theme_vertigo": {
+			"A_Plaza": 9.3,
+			"B_Street": 6.14,
+			"C_Aerial": 3.89,
+			"Closeup": 7.53
+		}
+	},
+	"measured": "the fastest frame of 106 bursts of 5, on a busy GPU: four runs (14, 11, 41 and 40 rounds) pooled",
+	"size": "1920x1080"
+}
