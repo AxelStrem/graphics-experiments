@@ -2937,7 +2937,8 @@ cannot tell a disturbed frame from a slow one.
 ### Looks
 
 `Screenshots/raymarch/themes.jpg` shows Blockout in three more themes, a row each:
-kaleidoscope, glow and clockwork. They are in the menu under Ray marching.
+kaleidoscope, glow and clockwork. In the menu the first two are under Ray marching > Carved
+buildings, and clockwork under Ray marching > Moving and changing.
 
 **Kinds of mirrors** (`kinds.jpg`, lettered; `mapping` in a preset). A to E are the same
 fractal, and only the mirrors around it change:
@@ -3006,7 +3007,8 @@ at a time. Worth knowing:
 ### Drift: fractals that change as you walk
 
 `Screenshots/raymarch/drift_themes.jpg` shows four more themes, a row each, and
-`drift_walk.mp4` a walk through them. All are in the menu under Ray marching:
+`drift_walk.mp4` a walk through them. In the menu Overgrown is under Ray marching > Carved
+buildings, and the other three under Ray marching > Moving and changing:
 
 - **Vertigo:** the distance from the camera turns, screws and bends the stone, so every
   building changes as you walk towards it. It stands still when you do.
@@ -3249,8 +3251,8 @@ with the solids in the depth prepass (bottom row).
 
 ### Prefabs of several solids
 
-`Scenes/Experiments/RayMarchCsg/Citadel` is a small map of six prefabs, in the menu as
-"Citadel of joined solids". `Screenshots/raymarch_csg/overview.jpg` shows it, and `prefabs.jpg`
+`Scenes/Experiments/RayMarchCsg/Citadel` is a small map of six prefabs, in the menu
+under Ray marching > Joined solids and models as "Citadel of joined solids". `Screenshots/raymarch_csg/overview.jpg` shows it, and `prefabs.jpg`
 each prefab before and after the carving. In a prefab several solids are cut out of each other
 and melted together, then marched as one, in one mesh.
 
@@ -3307,7 +3309,7 @@ What to know when making one:
 ### Carved models
 
 `Scenes/Experiments/RayMarchMesh/PropShowcase` carves the pack's models with the same folds, in
-the menu as "Carved models". `Screenshots/raymarch_mesh/overview.jpg` shows its shots, and
+the menu under Ray marching > Joined solids and models as "Carved models". `Screenshots/raymarch_mesh/overview.jpg` shows its shots, and
 `props.jpg` each model in four rows: plain, its baked field alone, carved, and the cheap version
 described below.
 
@@ -3377,7 +3379,7 @@ come apart. The walker collides with the uncarved model. Decals stay whole over 
 preset, and for a mesh that is not a primitive its baked field. It goes into any Forward+ scene
 beside ordinary meshes, and into other Godot projects as an addon.
 `Scenes/Experiments/RayMarchObject/RuinsVista` is RuinsVista with a few before the gate, in the menu
-as "Fractal objects in an ordinary scene": one floats and turns, one is a box you can push, three
+under Ray marching > Free-standing fractals as "Fractal objects in an ordinary scene": one floats and turns, one is a box you can push, three
 share a preset with different seeds, one carves itself as you come near, and one is a carved model.
 `Screenshots/raymarch_object/` has its shots, `demo.mp4`, and `meet.jpg`, where plain bars go
 through a carved box and shade it.
@@ -3422,8 +3424,9 @@ moves but not how its pattern does, so a pattern in motion smears.
 
 ### Fractal sets that stand free
 
-`Screenshots/raymarch_sets/overview.jpg` shows two scenes with fractals of other kinds, both in
-the menu under Ray marching, and `Gallery/bench.mp4` a flight through the first:
+`Screenshots/raymarch_sets/overview.jpg` shows two scenes with fractals of other kinds, in the
+menu under Ray marching > Free-standing fractals and Ray marching > Carved buildings, and
+`Gallery/bench.mp4` a flight through the first:
 
 - **Gallery of fractal sets** (`Scenes/Experiments/RayMarchGallery`): 14 of them on plinths, and a
   giant at the end that changes as you walk up to it.
@@ -3487,8 +3490,8 @@ the shadow map's texels. Prefabs of joined solids take the three families of fol
 ### Trees out of folds
 
 `Screenshots/raymarch_trees/overview.jpg` shows **Grove of marched trees**
-(`Scenes/Experiments/RayMarchTrees`, in the menu under Ray marching), and `Grove/bench.mp4` a walk
-through it: 12 trees, each one box and a formula, with every leaf and needle there up close, wind,
+(`Scenes/Experiments/RayMarchTrees`, in the menu under Ray marching > Plants and
+creatures), and `Grove/bench.mp4` a walk through it: 12 trees, each one box and a formula, with every leaf and needle there up close, wind,
 and light through the leaves. `sheet.jpg` has every preset from four sides beside an EZ-Tree tree,
 and `near.jpg` each from 0.6 to 50 m.
 
@@ -3576,8 +3579,8 @@ Limits:
 ### Ferns, tendrils and creatures
 
 `Screenshots/raymarch_life/overview.jpg` shows **Garden of living things**
-(`Scenes/Experiments/RayMarchLife`, in the menu under Ray marching), and `Garden/bench.mp4` a walk
-through it: ferns, flowers and creatures that sway, breathe and open as you come near, on the
+(`Scenes/Experiments/RayMarchLife`, in the menu under Ray marching > Plants and
+creatures), and `Garden/bench.mp4` a walk through it: ferns, flowers and creatures that sway, breathe and open as you come near, on the
 ground and rooted in the carved walls and columns. `sheet.jpg` has every preset shut, half open and
 open, and `near.jpg` each from 0.3 to 20 m.
 
