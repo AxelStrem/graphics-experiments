@@ -57,7 +57,7 @@ godot --path . -s res://addons/fractal_object/tools/bake_trees.gd
 
 The `life_*` presets are plants and creatures that move by themselves: `life_fern`, `life_fern_night`,
 `life_tendril`, `life_vine`, `life_romanesco`, `life_buds_ember`, `life_succulent`, `life_lotus`,
-`life_anemone`, `life_jelly` and `life_hydra`. Give the node a box of the preset's `hull_size`, standing on
+`life_anemone`, `life_jelly`, `life_hydra`, `life_dragon_tail`, `life_basilisk` and `life_pangolin`. Give the node a box of the preset's `hull_size`, standing on
 the ground, or turned so that its y axis points away from a wall. A box of another height scales it.
 `life_vine` climbs round a column of your own, whose size is `column` in the preset.
 
@@ -70,7 +70,8 @@ with `light_angular_distance` 0: a blurred one leaves dots in the shadows of sma
 
 Trees and plants grow finer needles, leaflets, teeth, veins and buds as the camera comes within a metre or so.
 Bark opens into cracks within cracks; the preset's group "Bark" has their size, depth and kind.
-Creatures grow suckers, warts, small arms or canals: `arm_detail` and `body_detail` choose which.
+Creatures grow suckers, warts, small arms, canals or scales: `arm_detail` and `body_detail` choose which.
+Scales overlap, and the preset's group "Scales" has their number, shape and colours; up close they can cost four times the plain skin.
 `detail_levels` in the preset is how many levels of them there are; 0 turns them off, which is up to
 1.8 times cheaper from 5 cm. Give the camera a `near` of about 0.02 to come that close.
 

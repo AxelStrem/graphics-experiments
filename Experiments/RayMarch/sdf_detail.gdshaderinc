@@ -362,4 +362,205 @@ float small_arms(vec2 g, float size, float high, float thick, float share, float
 	}
 	return d;
 }
+
+// Scales: rows of plates that overlap like the tiles of a roof, every other row shifted by half a scale.
+// How many go round, on an arm and on the body: whole numbers, so that they close.
+uniform vec2 scale_count = vec2(16.0, 24.0);
+// From one row to the next, against a scale's width.
+uniform float scale_row = 0.55;
+// How far their free ends are lifted, as the sine of the angle.
+uniform float scale_tilt = 0.22;
+// From 0, a round end, to 1, a pointed one.
+uniform float scale_point : hint_range(0.0, 1.0) = 0.3;
+// How high the ridge down the middle of each is, against its width.
+uniform float scale_keel = 0.04;
+// How much more those along an arm's outer side are lifted, as a crest.
+uniform float scale_crest = 0.0;
+// What is on each: from 0, small scales, to 1, the rings that it grew by, with lines across them.
+uniform float scale_rings : hint_range(0.0, 1.0) = 0.0;
+
+// How many rows long one is. Over 2, so that three rows cover each other without a gap.
+const float SCALE_LAPS = 2.2;
+// The most that the relief on a scale stands out, against its width.
+const float SCALE_RELIEF = 0.05;
+
+// The most they are lifted, as the sine of the angle.
+const float SCALE_STEEP = 0.8;
+
+float scale_thick() {
+	return 0.02 + 0.3 * scale_row * scale_tilt;
+}
+
+// How far they stand out at most, against a scale's width, where rows are `press` as far apart.
+float scale_most(float press, float crest) {
+	return (SCALE_LAPS * scale_row * min(1.2 * scale_tilt * (1.0 + crest), SCALE_STEEP) + scale_thick()) * max(press, 1.0) + scale_keel + SCALE_RELIEF;
+}
+
+// How far a place is outside of a scale's outline: `x` across from its middle, `y` along from its root,
+// `len` its length. All against its width.
+float scale_outline(float x, float y, float len) {
+	float straight = 0.45 * len;
+	vec2 q = vec2(2.0 * abs(x), max(y - straight, 0.0) / (len - straight));
+	return (mix(length(q), q.x + q.y, scale_point) - 1.0) * min(0.5, len - straight);
+}
+
+// Small scales on a scale, and so on: how far they stand out, at most SCALE_RELIEF of `size`, the
+// width of the one they are on. It is a relief, as so small nobody sees under their ends. All of it is 0 at a
+// scale's edge, as what is on the next one is another. `light` is more than 0 on their middles.
+float scale_relief(vec2 p, float size, float fine, out float light) {
+	const float ACROSS = 5.0;
+	float high = 0.0;
+	float inside = 1.0;
+	float len = SCALE_LAPS * scale_row;
+	light = 0.0;
+	for (float level = 0.5; level < 4.0; level++) {
+		size /= ACROSS;
+		float shown = level_shown(level, size, fine);
+		if (shown <= 0.0 || inside <= 0.0) {
+			break;
+		}
+		p *= ACROSS;
+		float row = floor(p.y / scale_row);
+		vec2 q = vec2(0.0);
+		float off = 0.0;
+		// The row that began the furthest back lies on top.
+		for (float back = 2.0; back >= 0.0; back--) {
+			q.y = p.y - (row - back) * scale_row;
+			q.x = fract(p.x - 0.5 * mod(row - back, 2.0)) - 0.5;
+			off = scale_outline(q.x, q.y, len);
+			if (off < 0.0) {
+				break;
+			}
+		}
+		float edge = smoothstep(0.0, 0.2, -off);
+		high += shown * inside * size * 0.12 * edge * (0.4 + 0.6 * q.y / len);
+		light += shown * inside * (edge - 0.5);
+		inside *= edge;
+		p = q;
+	}
+	return high;
+}
+
+// The rings that a scale grew by, with finer ones between them, and lines across: how high, against its
+// width, and how light. `at` is the place across it and how far out of its outline.
+vec2 growth_rings(vec2 at, float size, float own, float fine) {
+	vec2 both = vec2(0.0);
+	float wide = 0.13;
+	for (float level = 0.0; level < 4.0; level++) {
+		float shown = level_shown(level, wide * size, fine);
+		if (shown <= 0.0) {
+			break;
+		}
+		// They bend a little, and each scale has its own.
+		vec2 q = vec2(at.x + 0.3 * wide * sin(at.y / wide * 1.7 + own * 9.0), at.y + 0.35 * wide * sin(at.x / wide * 1.3 + own * 20.0)) / wide;
+		float ring = fract(q.y + own);
+		// Steep to the outside, as each lies on the next.
+		ring = min(ring / 0.75, (1.0 - ring) / 0.25);
+		float line = abs(fract(1.7 * q.x) - 0.5) * 2.0;
+		both += shown * vec2(wide * (0.09 * ring + 0.05 * line), 0.3 * (ring - 0.5) + 0.12 * (line - 0.5));
+		wide *= 0.27;
+	}
+	return both;
+}
+
+// The distance to the scales on a skin that `p` is `high` above. `g` counts the cells as in skin_cells(),
+// each `size` wide, and their free ends point along g.x. `press` is how long a cell is along against its width:
+// less than 1 on the inside of a bend. There are `around` cells round it; those where the angle is 0 make the `crest`. They lie flatter with less `share`.
+// `look`: from 0 in the dark under another's end to 1 on a raised place, and a random number of the scale.
+float scale_plates(vec2 g, float size, float high, float press, float around, float crest, float share, float fine, uint id, out vec2 look) {
+	look = vec2(0.5);
+	float shown = level_shown(0.0, size, fine) * share;
+	if (shown <= 0.0) {
+		return FAR;
+	}
+	float z = high / size;
+	float rows = g.x / scale_row;
+	float row = floor(rows);
+	float len = SCALE_LAPS * scale_row * press;
+	float thick = scale_thick() * shown;
+	float d = FAR;
+	// Of the nearest: the place on it, how far outside its outline that is, and how far it is outside of those above.
+	vec2 its_place = vec2(0.0);
+	float its_off = 0.0;
+	float its_cover = 0.0;
+	float tint = 0.5;
+	float cover = FAR;
+	// The rows that reach here, from the topmost down, and in each the two nearest.
+	for (float back = 2.0; back >= 0.0; back--) {
+		float this_row = row - back;
+		float y = (rows - this_row) * scale_row * press;
+		float c = g.y - 0.5 * mod(this_row, 2.0);
+		float column = floor(c);
+		float x = c - column - 0.5;
+		float row_off = FAR;
+		for (int k = 0; k < 2; k++) {
+			if (k == 1) {
+				// The next begins at this one's side: too far off to be nearer, or to shade it.
+				float beside = 0.5 - abs(x);
+				if (beside > max(d, 0.3)) {
+					break;
+				}
+				float aside = x < 0.0 ? -1.0 : 1.0;
+				column += aside;
+				x -= aside;
+			}
+			vec4 h = hash4(id * 31u + uint(int(this_row) + 8192) * 61u + uint(int(mod(column, around))));
+			// None is lifted quite like the next.
+			float up = scale_tilt * (0.8 + 0.4 * h.x);
+			if (crest > 0.0) {
+				float turn = (column + 0.5 + 0.5 * mod(this_row, 2.0)) * TAU / around;
+				up *= 1.0 + crest * smoothstep(0.8, 1.0, -cos(turn));
+			}
+			up = min(up, SCALE_STEEP) * shown;
+			float level = sqrt(1.0 - up * up);
+			vec2 q = vec2(y * level + z * up, z * level - y * up);
+			float off = scale_outline(x, q.x, len);
+			// Thinner to its edge.
+			vec2 out_of = vec2(off, abs(q.y) - thick * (0.3 + 0.7 * smoothstep(0.0, 0.25, -off)));
+			float own = length(max(out_of, vec2(0.0))) + min(max(out_of.x, out_of.y), 0.0);
+			row_off = min(row_off, off);
+			if (own < d) {
+				d = own;
+				its_place = vec2(x, q.x);
+				its_off = off;
+				its_cover = cover;
+				tint = h.y;
+			}
+		}
+		cover = min(cover, row_off);
+	}
+	// What is on it: a ridge, the rings it grew by, and small scales.
+	float light = 0.0;
+	float relief = 0.0;
+	if (its_off < 0.0 && d < 2.0 * (scale_keel + SCALE_RELIEF)) {
+		float inside = smoothstep(0.0, 0.12, -its_off) * shown;
+		float ridge = 1.0 - smoothstep(0.0, 0.16, abs(its_place.x));
+		if (scale_rings < 1.0) {
+			relief = (1.0 - scale_rings) * scale_relief(its_place, size, fine, light) / size;
+			light *= 0.35 * (1.0 - scale_rings);
+		}
+		if (scale_rings > 0.0) {
+			vec2 rings = growth_rings(vec2(its_place.x, its_off), size, tint, fine) * scale_rings;
+			relief += rings.x;
+			light += rings.y;
+		}
+		relief = inside * (scale_keel * ridge + relief);
+		light = inside * (light + 0.25 * ridge * min(scale_keel * 25.0, 1.0));
+	}
+	// No further than those that were not asked may be.
+	d = min(d - relief, 0.6 * scale_row * min(press, 1.0));
+	// Dark where another's end is just above.
+	float open = smoothstep(-0.05, 0.3, its_cover);
+	look = vec2(mix(0.5, clamp(open * (0.62 + 0.38 * light), 0.0, 1.0), shown), mix(0.5, tint, shown));
+	return d * size;
+}
+
+// Both in one number, for want of room: 0 where there are none.
+float pack_scale(vec2 look) {
+	return 1.0 + floor(look.y * 62.99) + 0.98 * look.x;
+}
+
+vec2 unpack_scale(float from) {
+	return from < 1.0 ? vec2(0.5) : vec2(fract(from) / 0.98, (floor(from) - 0.5) / 63.0);
+}
 #endif

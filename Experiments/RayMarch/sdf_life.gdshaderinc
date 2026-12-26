@@ -149,6 +149,10 @@ uniform float arm_curl_open = 0.0;
 uniform float arm_shrink = 0.8;
 // How many waves are on an arm at once.
 uniform float arm_waves = 0.7;
+#ifdef LIFE_CREATURE
+// What grows on the arms up close: 0 suckers on their outer side, 1 warts, 2 small arms, 3 scales.
+uniform int arm_detail = 0;
+#endif
 
 float first_arc() {
 	return (1.0 - arm_shrink) / (1.0 - pow(arm_shrink, float(ARCS)));
@@ -189,14 +193,17 @@ vec4[14] make_spines(vec4 life) {
 
 // The nearest place on a spine of length 1: how far along it is, and in `off` how far `p` is
 // from it, more than 0 on the side it bends out to. `radius` is the arm's at the root and the tip.
-// `beyond` is how far past the end of it `p` is, and then how far to the side.
-float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond) {
+// `beyond` is how far past the end of it `p` is, and then how far to the side. `press` is how long a
+// piece of the spine is at `p`: less than 1 on the inside of a bend.
+float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond, out float press) {
 	beyond = vec2(0.0);
+	press = 1.0;
 	float part = first_arc();
 	float along = 0.0;
 	float least = FAR;
 	// Of the best arc: where on it, its curvature, and where it starts.
 	vec4 best = vec4(0.0, 0.0, 0.0, 0.0);
+	int its_arc = 0;
 	off = 0.0;
 	vec4 from = spine[which * (ARCS + 1)];
 	for (int i = 0; i < ARCS; i++) {
@@ -214,6 +221,7 @@ float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond)
 				least = abs(side) - thick;
 				off = side;
 				best = vec4(q, curved, along);
+				its_arc = i;
 			}
 		}
 		float end = length(q);
@@ -221,6 +229,7 @@ float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond)
 			least = end - thick;
 			off = q.x < 0.0 ? -end : end;
 			best = vec4(0.0, 0.0, 0.0, along);
+			its_arc = i;
 		}
 		from = to;
 		along += part;
@@ -234,7 +243,16 @@ float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond)
 		return 1.0;
 	}
 	float curved = abs(best.z) < 1e-4 ? 1e-4 : best.z;
-	return clamp(best.w + atan(curved * best.y, 1.0 - curved * best.x) / curved, 0.0, 1.0);
+	along = clamp(best.w + atan(curved * best.y, 1.0 - curved * best.x) / curved, 0.0, 1.0);
+#ifdef LIFE_CREATURE
+	// From the middle of one arc to the middle of the next, or what goes by it would jump where they meet.
+	if (arm_detail == 3) {
+		float place = (along - best.w) / (first_arc() * pow(arm_shrink, float(its_arc))) - 0.5;
+		int next = clamp(its_arc + (place < 0.0 ? -1 : 1), 0, ARCS - 1);
+		press = 1.0 - mix(best.z, length(spine[which * (ARCS + 1) + next].zw) - STORED, min(abs(place), 0.5)) * off;
+	}
+#endif
+	return along;
 }
 
 // One arm's own frame, in units of its length: x outwards, y up along its root, z across. `h`
@@ -407,17 +425,17 @@ uniform float body_pulse = 0.06;
 uniform float body_bob = 0.0;
 // How wide the arms melt into it.
 uniform float body_blend = 0.08;
-// What grows on the arms up close: 0 suckers on their outer side, 1 warts, 2 small arms.
-uniform int arm_detail = 0;
-// What grows on the body: 0 a net of canals, which light shows, 1 warts, 2 suckers. A body with a
+// What grows on the body: 0 a net of canals, which light shows, 1 warts, 2 suckers, 3 scales. A body with a
 // skin of folds gets more of those instead.
 uniform int body_detail = 0;
 
 float creature_arm(vec3 q, float footprint, float own, out vec4 at) {
 	float thick = mix(arm_radius.x, arm_radius.y, pow(q.y, 0.7));
-	// Rings along it, and a round tip.
-	thick *= 1.0 + 0.1 * sin(q.y * 90.0) * smoothstep(0.1, 0.3, q.y);
-	thick += 0.9 * arm_radius.y * smoothstep(0.9, 0.97, q.y);
+	if (arm_detail != 3) {
+		// Rings along it, and a round tip.
+		thick *= 1.0 + 0.1 * sin(q.y * 90.0) * smoothstep(0.1, 0.3, q.y);
+		thick += 0.9 * arm_radius.y * smoothstep(0.9, 0.97, q.y);
+	}
 	at = vec4(q.y, atan(q.z, q.x), 0.0, thick);
 	return length(q.xz) - max(thick, 0.35 * footprint);
 }
@@ -498,23 +516,42 @@ float creature_body(vec3 p, float footprint, float near, out vec4 at) {
 // What grows on a creature up close (sdf_detail.gdshaderinc), on the arm or body that is nearest to
 // `p`, which `d` is the distance to. `arm`: the place off its middle, along it and across, in units
 // of its length, which is `own.y`; `beyond` as near_spine() gives it; `own.x` its radius there, and
-// two random numbers. `share` is 1 but where arm and body melt into each other.
-float creature_detail(vec3 p, float d, float near, float share, bool of_body, vec3 arm, vec2 beyond, vec4 own, inout vec4 at) {
+// two random numbers; `press` is near_spine()'s. `share` is 1 but where arm and body melt into each other.
+float creature_detail(vec3 p, float d, float near, float share, bool of_body, vec3 arm, vec2 beyond, float press, vec4 own, inout vec4 at) {
 #ifdef SKIN
 	if (of_body) {
 		return d;
 	}
 #endif
+	// 0 suckers, 1 warts, 2 small arms, 3 canals, 4 scales.
 	int what = of_body ? (body_detail == 0 ? 3 : 2 - body_detail) : arm_detail;
 	float around = of_body ? body_ribs * (what == 3 ? 3.0 : 2.0) : (what == 2 ? 7.0 : 6.0);
+	if ((of_body ? body_detail : arm_detail) == 3) {
+		what = 4;
+		around = of_body ? scale_count.y : scale_count.x;
+	}
 	float radius = of_body ? max(length(p.xz), 1e-5) : own.x * own.y;
 	float size = TAU * radius / around;
 	float most = what == 2 ? SMALL_ARMS * size : (what == 3 ? 0.5 * LEAF_CELLS : SKIN_CELLS) * size;
+	if (what == 4) {
+		if (of_body) {
+			// A column's cells are as long as at its widest, but for those on its top.
+			press = body_bell ? 1.0 : mix(clamp(body_half.x / radius, 1.0, 1.4), 1.0, smoothstep(0.75, 0.95, (p.y - body_height) / body_half.y));
+		} else {
+			// The cells go by an arm that gets thinner evenly.
+			press *= mix(arm_radius.x, arm_radius.y, arm.y) / own.x;
+			// None on its round root, where all of it is at one place along the spine; and in the middle of
+			// a tight bend there is no room for any.
+			share *= smoothstep(0.0, own.x, arm.y) * smoothstep(0.1, 0.3, press);
+			press = max(press, 0.1);
+		}
+		most = scale_most(press, of_body ? 0.0 : scale_crest) * size;
+	}
 	// All that is dear comes after this, for the few steps that are near enough.
 	if (near >= 0.2 * size || share <= 0.0) {
 		return d;
 	}
-	if (d > 2.0 * most) {
+	if (d > (what == 4 ? 1.4 : 2.0) * most) {
 		return d - most;
 	}
 	// The cells keep angles, so that they are square wherever they are.
@@ -560,6 +597,17 @@ float creature_detail(vec3 p, float d, float near, float share, bool of_body, ve
 		float tint;
 		d -= 0.5 * share * leaf_cells(g.y, size, g.x * size, near, id, light, tint);
 		at.w = light;
+	} else if (what == 4) {
+		// On the body their ends point down, as a roof's do.
+		vec2 look;
+		float plates = scale_plates(of_body ? vec2(-g.x, g.y) : g, size, d, press, around, of_body ? 0.0 : scale_crest, share, near, id, look);
+		// All of them are within `most` of the skin, which says more than they do from further off.
+		d = min(d, max(plates, d - most));
+		if (of_body) {
+			at.w = pack_scale(look);
+		} else {
+			at.z = pack_scale(look);
+		}
 	} else if (what == 2) {
 		float small = small_arms(g, size, d, radius, share, around, now_life.y, near, id, light);
 		if (small < d) {
@@ -980,6 +1028,7 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 	// The nearest arm, as creature_detail() has it.
 	vec3 its_place = vec3(0.0);
 	vec2 its_beyond = vec2(0.0);
+	float its_press = 1.0;
 	vec4 its_own = vec4(0.0);
 	// How far the others are, at least, and the nearest itself by the same measure.
 	float others = FAR;
@@ -988,9 +1037,9 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 	for (float ring = 0.0; ring < arm_rings; ring++) {
 		float place = turning - 0.5 * ring;
 		float first = floor(place);
-		// The two arms this place is between.
+		// The two arms this place is between, if there are two.
 		float nearer = place - first > 0.5 ? 1.0 : 0.0;
-		for (int k = 0; k < 2; k++) {
+		for (int k = 0; k < (arm_count < 2.0 ? 1 : 2); k++) {
 			vec4 h;
 			float size;
 			vec3 q = into_arm(p, first + (k == 0 ? nearer : 1.0 - nearer), ring, h, size);
@@ -1005,7 +1054,8 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 			}
 			float off;
 			vec2 beyond;
-			float along = near_spine(q.xy, h.z > 0.5 ? 1 : 0, arm_radius, off, beyond);
+			float press;
+			float along = near_spine(q.xy, h.z > 0.5 ? 1 : 0, arm_radius, off, beyond, press);
 			q = vec3(off, along, q.z);
 			vec4 of_trap = vec4(FLESH, h.x, FAR, along);
 			vec4 of_at;
@@ -1028,12 +1078,15 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 #ifdef LIFE_CREATURE
 				its_place = q;
 				its_beyond = beyond;
+				its_press = press;
 				its_own = vec4(of_at.w, size, h.xy);
 #endif
 			}
 		}
-		float beside = place - first;
-		limit = min(limit, away * sin(min((0.4 + min(beside, 1.0 - beside)) * TAU / arm_count, 1.5)) + 0.03 * arm_length);
+		if (arm_count >= 2.0) {
+			float beside = place - first;
+			limit = min(limit, away * sin(min((0.4 + min(beside, 1.0 - beside)) * TAU / arm_count, 1.5)) + 0.03 * arm_length);
+		}
 	}
 	// The other arms are much like these two.
 	trap.z = max(limit, 0.5 * best);
@@ -1054,7 +1107,7 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 			// Shorter where another arm may be as near, whose own would meet them.
 			share *= clamp((others - arm_best) / (0.5 * its_own.x * its_own.y), 0.0, 1.0);
 		}
-		best = creature_detail(p, best, near, share, on_body, its_place, its_beyond, its_own, at);
+		best = creature_detail(p, best, near, share, on_body, its_place, its_beyond, its_press, its_own, at);
 	}
 #endif
 	return best;

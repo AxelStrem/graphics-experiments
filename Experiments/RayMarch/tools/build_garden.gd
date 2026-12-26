@@ -39,6 +39,9 @@ const LIVING := [
 	["life_romanesco", Vector3(3.0, -0.05, -7.4), 0.6, UP, 0.4],
 	["life_succulent", Vector3(2.4, 0, -5.8), 0.7, UP, 0.2],
 	["life_fern", Vector3(5.4, 0, -4.4), 0.9, UP, 0.8],
+	# Between the buds and the reef, what wears scales; it rolls up as one comes near.
+	["life_dragon_tail", Vector3(4.0, 0, -10.0), 1.25, UP, 0.3],
+	["life_pangolin", Vector3(-3.3, 0, -12.9), 0.9, UP, 0.0],
 	# The pool.
 	["life_lotus", Vector3(-3.2, -0.05, -15.0), 1.0, UP, 0.0],
 	["life_lotus", Vector3(-4.6, -0.05, -16.6), 0.8, UP, 0.3],
@@ -53,6 +56,7 @@ const LIVING := [
 	# The far end, where nothing is of this world.
 	["life_fern_night", Vector3(-4.6, 0, -23.4), 1.0, UP, 0.0],
 	["life_fern_night", Vector3(-5.45, 1.5, -26.4), 0.7, Vector3(1.0, 0.4, 0.0), 0.5],
+	["life_basilisk", Vector3(3.5, 0, -24.0), 0.85, UP, 0.0],
 	["life_tendril", Vector3(3.6, 0, -29.6), 1.0, UP, 0.6],
 	["life_hydra", Vector3(0, 0, -34.0), 1.25, UP, 0.0],
 ]
@@ -141,6 +145,10 @@ func _init() -> void:
 	_shot("Shot_D_Pool", Vector3(-0.6, 1.8, -12.8), Vector3(-3.8, 0.7, -17.0), 60)
 	_shot("Shot_E_Reef", Vector3(0.2, 1.7, -13.2), Vector3(4.4, 1.5, -19.0), 66)
 	_shot("Shot_F_Hydra", Vector3(0.2, 1.7, -26.0), Vector3(-0.2, 1.7, -34.0), 66)
+	# These from their other side, which the sun is on.
+	_shot("Shot_H_Tail", Vector3(1.6, 1.7, -12.0), Vector3(3.9, 1.35, -10.0), 60)
+	_shot("Shot_I_Pangolin", Vector3(-1.4, 1.5, -14.4), Vector3(-3.5, 0.3, -12.9), 50)
+	_shot("Shot_J_Basilisk", Vector3(1.6, 1.8, -26.6), Vector3(3.5, 0.9, -24.0), 60)
 	_shot("Shot_G_Aerial", Vector3(10, 9, 5), Vector3(-0.8, 0, -11), 58)
 	_bench([Vector3(0.3, 1.7, 8), Vector3(-0.3, 1.7, 0), Vector3(-0.8, 1.7, -7), Vector3(0.4, 1.7, -14), Vector3(-0.3, 1.7, -21), Vector3(0.1, 1.8, -28.5)], 20.0)
 

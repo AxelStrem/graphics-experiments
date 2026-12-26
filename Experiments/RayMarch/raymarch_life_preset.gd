@@ -17,6 +17,7 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"arm_curl", "arm_curl_from", "arm_curl_open", "arm_shrink", "arm_waves",
 		"frond_width", "frond_bare", "leaflets", "leaflet_lean", "leaflet_droop",
 		"body_half", "body_height", "body_bell", "body_thick", "body_ribs", "body_rib", "body_pulse", "body_bob", "body_blend", "arm_detail", "body_detail",
+		"scale_count", "scale_row", "scale_tilt", "scale_point", "scale_keel", "scale_crest", "scale_rings", "scale_bands", "scale_shine", "scale_shine_color",
 		"column", "vine_height", "vine_rise", "vine_strands", "vine_radius", "vine_wander", "vine_off",
 		"cone_length", "bud_step", "bud_size", "bud_upward", "bud_out", "bud_levels",
 		"petal_rings", "petal_count", "petal_length", "petal_inner", "petal_width", "petal_thick", "petal_closed", "petal_open",
@@ -53,7 +54,7 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 ## Of a FERN, TENDRIL or CREATURE. Radii and leaves are parts of an arm's length.
 @export_group("Arms")
 ## How many in a ring, and how many rings, each arm_inner as long as the one outside it.
-@export_range(3, 24, 1) var arm_count := 9.0
+@export_range(1, 24, 1) var arm_count := 9.0
 @export_range(1, 3, 1) var arm_rings := 1.0
 @export var arm_length := 1.0
 @export var arm_inner := 0.7
@@ -103,8 +104,30 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 @export var body_blend := 0.08
 ## What grows on its arms and on its body up close, as many times over as detail_levels says. Canals
 ## are a net that shows in the light going through. A `skin` gets more of its own folds instead.
-@export_enum("Suckers", "Warts", "Small arms") var arm_detail := 0
-@export_enum("Canals", "Warts", "Suckers") var body_detail := 0
+@export_enum("Suckers", "Warts", "Small arms", "Scales") var arm_detail := 0
+@export_enum("Canals", "Warts", "Suckers", "Scales") var body_detail := 0
+
+## Of a CREATURE with scales, which overlap like the tiles of a roof. Sizes are against a scale's width.
+@export_group("Scales")
+## How many go round an arm, and round the body: whole numbers. Fewer are larger.
+@export var scale_count := Vector2(16, 24)
+## How far one row is from the next.
+@export_range(0.3, 1.2) var scale_row := 0.55
+## How far their free ends are lifted, as the sine of the angle.
+@export_range(0.0, 0.6) var scale_tilt := 0.22
+## From a round end to a pointed one.
+@export_range(0.0, 1.0) var scale_point := 0.3
+## The height of the ridge down the middle of each.
+@export_range(0.0, 0.1) var scale_keel := 0.04
+## How much more those along an arm's outer side are lifted, as a crest.
+@export_range(0.0, 3.0) var scale_crest := 0.0
+## What is on each up close: from small scales, 0, to the rings it grew by, 1.
+@export_range(0.0, 1.0) var scale_rings := 0.0
+## How many bands of the other colour are along an arm or the body; 0 gives each scale some of it by chance.
+@export var scale_bands := 0.0
+## How far the colour changes where one looks along the scales, and to which.
+@export_range(0.0, 1.0) var scale_shine := 0.0
+@export var scale_shine_color := Color(0.1, 0.7, 0.6)
 
 @export_group("Vine")
 ## Half the column's size along x and z less its edges' rounding, and that: 0, 0 and the radius

@@ -533,7 +533,8 @@ func _check() -> void:
 		_open(o, 1.0)
 		var full := await _picture(vp)
 		var seen := _off(full, empty)
-		_holds("  is seen", seen > 1.0)
+		# A thin one covers few pixels. With nothing there, the pictures are the same.
+		_holds("  is seen (%.2f)" % seen, seen > 0.1)
 		_holds("  is still at rate 0", _off(await _picture(vp), full) < 0.01)
 		_open(o, 0.0)
 		_holds("  looks different shut", p.open_near == p.open_far or _off(await _picture(vp), full) > 0.5)

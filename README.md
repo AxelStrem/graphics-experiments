@@ -3599,6 +3599,9 @@ godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- check|sheet|n
 | `life_anemone` | `CREATURE` | arms on a column; shy, it shuts as you come near |
 | `life_jelly` | `CREATURE` | a bell that beats, with arms hanging from it |
 | `life_hydra` | `CREATURE` | its body has the Mandelbox's folds for a skin |
+| `life_dragon_tail` | `CREATURE` | one long arm out of the ground, with scales and a crest |
+| `life_basilisk` | `CREATURE` | banded scales on its arms and its body |
+| `life_pangolin` | `CREATURE` | large raised scales; shy, it rolls up as you come near |
 | `coral_breath` | a `RayMarchPreset` | the coral of the sets above, breathing |
 
 **To use one:** give a `FractalObject` the preset and a box of its `hull_size`, standing on the ground.
@@ -3671,7 +3674,7 @@ Limits:
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down
 to about a pixel. A fir's needle is a twig with needles of its own, and so are those. Leaves get teeth on
 their teeth, and veins with cells between finer veins. A fern's leaflets have leaflets, and buds
-have more buds. `creatures.jpg` there: the anemone, jellyfish and hydra, below. To look at it in a test scene, turn the mouse wheel down: it slows the walker, to 0.02
+have more buds. `creatures.jpg` and `scales.jpg` there: creatures, below. To look at it in a test scene, turn the mouse wheel down: it slows the walker, to 0.02
 of its speed.
 
 ```
@@ -3765,6 +3768,37 @@ the cracks are, `bark_crack` how wide, `bark_lines` turns plates into lines acro
 | `life_vine` | | 1.24 | 1.26 | 1.71 |
 
 Looking at the trunk, or the vine's stem; old and new in turn, 1080p, on a GPU that was slowed down and shared.
+
+**Scales** are real plates that overlap, not a relief (`Screenshots/raymarch_detail/scales.jpg`: `life_dragon_tail`, `life_basilisk`'s
+arms and its body, and `life_pangolin`, from 3, 1, 0.3 and 0.1 m). They are "Scales" in `arm_detail` and `body_detail`:
+
+| In the preset's group "Scales" | |
+|---|---|
+| `scale_count` | how many go round an arm, and round the body: whole numbers |
+| `scale_row`, `scale_tilt`, `scale_point` | from one row to the next, how far the free ends are lifted, and how pointed they are |
+| `scale_keel`, `scale_crest` | a ridge down each, and how much more those along an arm's outer side stand up |
+| `scale_rings` | what is on each: small scales with smaller ones on them, 0, or the rings it grew by, 1 |
+| `scale_bands` | bands of the other colour along it; 0 gives each scale some of it by chance |
+| `scale_shine`, `scale_shine_color` | another colour where one looks along the scales |
+
+- **Three rows and two columns are asked** at each place (`scale_plates()`), and the nearest plate wins. Every other row is shifted by
+  half a scale. They close round it, and move with what they are on.
+- **They get shorter on the inside of a bend** and longer on its outside, by how much the spine bends there. That goes
+  smoothly from one arc to the next, or a line would show where two arcs meet. There are none on an arm's round root.
+- **From afar** they sink into the skin, and only the bands and the shine are left. Shadows are the plain skin's.
+- **One arm alone** works now: `arm_count` can be 1.
+
+| GPU time with scales against none | 6 m | 2 m | 0.5 m | 0.2 m | 0.1 m | 0.05 m |
+|---|---|---|---|---|---|---|
+| `life_dragon_tail` | 1.16 | 1.47 | 1.50 | 1.86 | 2.36 | 2.49 |
+| `life_basilisk` | 1.05 | 1.07 | 1.43 | 1.61 | 1.77 | 1.94 |
+| `life_pangolin` | 1.22 | 1.26 | 2.91 | 3.85 | 4.34 | 1.71 |
+
+They are the dearest detail there is, but one arm costs little to begin with. The other creatures look as before, and
+take about 5% longer up close, as their shader is larger. All measured at 1080p on a GPU that was slowed down and shared.
+
+`overstep` finds up to 1.2% of the pixels changed on the tail, 0.3% on the pangolin and 3.3% on the basilisk, from 0.1 m: thin lines
+where scales are seen from the side. On the way up to them they flicker less than the plain skin does.
 
 ## Rebuilding the baseline scenes
 

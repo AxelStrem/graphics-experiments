@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 5
+arm_detail = 3
+body_detail = 3
+hull_size = Vector3(3.1, 1.3, 0.6)
+body_half = Vector2(0.2, 0.1)
+body_height = -0.3
+body_rib = 0.0
+body_pulse = 0.0
+arm_count = 1
+arm_length = 2.2
+arm_radius = Vector2(0.1, 0.018)
+arm_from = Vector2(-0.7, -0.3)
+arm_lean = 1.1
+arm_bend = 0.5
+arm_curl = 1.2
+arm_curl_from = 0.0
+arm_shrink = 0.92
+arm_waves = 0.6
+life_sway = 0.12
+life_rate = 0.7
+life_variety = 0.0
+scale_count = Vector2(11, 12)
+scale_row = 0.62
+scale_tilt = 0.3
+scale_point = 0.45
+scale_keel = 0.02
+leaf_color = Color(0.48, 0.34, 0.2, 1)
+leaf_tip_color = Color(0.6, 0.45, 0.28, 1)
+leaf_other_color = Color(0.34, 0.23, 0.14, 1)
+leaf_other = 0.6
+body_color = Color(0.48, 0.34, 0.2, 1)
+body_tip_color = Color(0.48, 0.34, 0.2, 1)
+through_energy = 0.0
+life_roughness = 0.6
+solid_part = Vector2(0, 0)
+open_near = 7.0
+open_far = 2.5
+scale_rings = 1.0
+max_steps = 96
