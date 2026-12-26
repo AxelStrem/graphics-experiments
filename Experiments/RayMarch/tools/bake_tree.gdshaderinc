@@ -39,10 +39,11 @@ void fragment() {
 			vec3 p = (vec3(at) + 0.5 - vec3(0.5, 0.0, 0.5) * grid) * texel;
 			vec4 trap;
 			vec4 bark;
+			vec3 crack;
 #ifdef TREE_BROAD
-			d = tree_distance(p, Tree(vec3(0.0, 1.0, 0.0), levels_most, 1.0, 0.0, FAR), trap, bark);
+			d = tree_distance(p, Tree(vec3(0.0, 1.0, 0.0), levels_most, 1.0, 0.0, FAR), trap, bark, crack);
 #else
-			d = tree_distance(p, Tree(vec3(0.0, 1.0, 0.0), 1.0, 1.0, 0.0, FAR), trap, bark);
+			d = tree_distance(p, Tree(vec3(0.0, 1.0, 0.0), 1.0, 1.0, 0.0, FAR), trap, bark, crack);
 #endif
 		} else {
 			const int R = 6;

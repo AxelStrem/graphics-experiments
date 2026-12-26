@@ -39,6 +39,9 @@ uniform vec2 wind_toward = vec2(0.8, 0.6);
 uniform vec3 bark_color : source_color = vec3(0.3, 0.23, 0.17);
 uniform vec3 bark_dark : source_color = vec3(0.1, 0.075, 0.055);
 uniform float bark_depth : hint_range(0.0, 0.3) = 0.12;
+// What is on the floor of the cracks, and how much of leaf_glow shines in them.
+uniform vec3 bark_floor : source_color = vec3(0.05, 0.045, 0.03);
+uniform float bark_glow = 0.0;
 uniform vec3 leaf_color : source_color = vec3(0.2, 0.36, 0.08);
 uniform vec3 leaf_color_b : source_color = vec3(0.4, 0.45, 0.1);
 // What is left of the light that goes through a leaf.
@@ -103,9 +106,9 @@ float field_at(vec3 p) {
 	return textureLod(field, at, 0.0).r * 0.7 - 0.1;
 }
 
-float carved(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
+float carved(vec3 p, Tree tree, out vec4 trap, out vec4 bark, out vec3 crack) {
 	float s = tree_scale * max(grown, 1e-3);
-	float d = tree_distance(to_tree(p), tree, trap, bark) * s;
+	float d = tree_distance(to_tree(p), tree, trap, bark, crack) * s;
 	trap.z *= s;
 	return d;
 }
@@ -219,6 +222,7 @@ void fragment() {
 	float t = 0.0;
 	vec4 trap = vec4(0.0);
 	vec4 bark = vec4(0.0);
+	vec3 crack = vec3(0.0);
 	int used = 0;
 	float d = 0.0;
 	if (grown <= 0.0) {
@@ -244,7 +248,7 @@ void fragment() {
 		if (!IN_SHADOW_PASS) {
 			tree.fine = pixel * (along + t) / s;
 		}
-		d = carved(from + rd * t, tree, trap, bark);
+		d = carved(from + rd * t, tree, trap, bark, crack);
 		// How far it goes on into the next part of space: not past the finest needles there.
 		float over = 3e-3 * s;
 		if (detail_levels > 0.0 && !IN_SHADOW_PASS) {
@@ -288,10 +292,11 @@ void fragment() {
 		float footprint = pixel * (along + t);
 		vec4 unused;
 		vec4 nowhere;
+		vec3 no_crack;
 		vec2 k = vec2(1.0, -1.0);
 		float e = max(eps, detail_levels > 0.0 ? least * s : 5e-4 * s);
-		vec3 n = normalize(k.xyy * carved(hit + k.xyy * e, tree, unused, nowhere) + k.yyx * carved(hit + k.yyx * e, tree, unused, nowhere)
-				+ k.yxy * carved(hit + k.yxy * e, tree, unused, nowhere) + k.xxx * carved(hit + k.xxx * e, tree, unused, nowhere) + 1e-12);
+		vec3 n = normalize(k.xyy * carved(hit + k.xyy * e, tree, unused, nowhere, no_crack) + k.yyx * carved(hit + k.yyx * e, tree, unused, nowhere, no_crack)
+				+ k.yxy * carved(hit + k.yxy * e, tree, unused, nowhere, no_crack) + k.xxx * carved(hit + k.xxx * e, tree, unused, nowhere, no_crack) + 1e-12);
 		vec3 at = to_tree(hit);
 		vec3 of_crown = (at - crown_middle) / crown_half;
 		vec3 outward = normalize(of_crown / crown_half + 1e-6);
@@ -326,11 +331,16 @@ void fragment() {
 			float thick = clamp(where, 0.02, 0.5);
 			vec3 q = bark.xyz * vec3(17.0, 2.6, 17.0);
 			float shown = clamp(0.03 / footprint * s, 0.0, 1.0) * smoothstep(0.015, 0.08, thick) * bark.w;
+			// The real cracks take the place of these as the camera comes near.
+			shown *= 1.0 - crack.z;
 			float ridge = abs(noise(q) - 0.5) * 2.0 + 0.5 * (noise(q * vec3(2.7, 4.0, 2.7)) - 0.5);
 			col = mix(bark_dark, bark_color, mix(0.7, 0.35 + 0.65 * smoothstep(0.0, 0.5, ridge), shown));
 			vec3 slope = vec3(noise(q + vec3(0.2, 0.0, 0.0)) - noise(q - vec3(0.2, 0.0, 0.0)), 0.0,
 					noise(q + vec3(0.0, 0.0, 0.2)) - noise(q - vec3(0.0, 0.0, 0.2)));
 			n = normalize(n - slope * sign(noise(q) - 0.5) * bark_depth * 8.0 * shown);
+			col = mix(col * (1.0 + 0.7 * (crack.y - 0.5) * crack.z), bark_floor, 0.9 * crack.x);
+			ao *= 1.0 - 0.5 * crack.x;
+			EMISSION = leaf_glow * bark_glow * crack.x * crack.x * crack.x;
 			ROUGHNESS = 0.95;
 			SPECULAR = 0.3;
 		}

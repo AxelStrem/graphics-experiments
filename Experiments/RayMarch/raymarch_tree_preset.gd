@@ -15,7 +15,8 @@ const SAME: PackedStringArray = ["tree_seed", "tree_height", "trunk_length", "tr
 		"fork_length", "fork_radius", "fork_tilt", "fork_from", "crooked", "upward", "inward", "levels_most", "levels_least",
 		"leaf_size", "leaf_width", "leaf_gap", "leaf_tilt", "leaf_droop", "leaf_growth",
 		"whorl_gap", "whorl_count", "whorl_uneven", "skirt", "first_whorl", "branch_slope", "branch_lift", "twig_gap", "twig_droop", "needle_size",
-		"bark_color", "bark_dark", "bark_depth", "leaf_color", "leaf_color_b", "leaf_through", "leaf_through_energy", "leaf_roughness",
+		"bark_color", "bark_dark", "bark_depth", "bark_cell", "bark_long", "bark_relief", "bark_crack", "bark_lines", "bark_twist", "bark_floor", "bark_glow",
+		"leaf_color", "leaf_color_b", "leaf_through", "leaf_through_energy", "leaf_roughness",
 		"leaf_glow", "leaf_glow_energy", "crown_middle", "crown_half", "crown_dark",
 		"wind_bend", "wind_wave", "wind_swing", "wind_flutter", "detail_levels"]
 
@@ -39,7 +40,7 @@ const SAME: PackedStringArray = ["tree_seed", "tree_height", "trunk_length", "tr
 ## How much branches differ from each other.
 @export_range(0.0, 1.0) var variety := 0.7
 
-## Ever finer needles, teeth, veins and cells on the leaves for a camera a step away or less: how
+## Ever finer needles, teeth, veins and cells on the leaves, and cracks in the bark, for a camera close by: how
 ## many levels of them (sdf_detail.gdshaderinc). 0 for none.
 @export_range(0, 4) var detail_levels := 3.0
 
@@ -62,6 +63,23 @@ const SAME: PackedStringArray = ["tree_seed", "tree_height", "trunk_length", "tr
 ## How often it forks close by, and how often at least, however far.
 @export_range(1, 10) var levels_most := 7.0
 @export_range(1, 10) var levels_least := 3.0
+@export_group("Bark")
+## Cracks cut into the trunk and the thicker branches, by detail_levels: plates this wide, in metres.
+@export var bark_cell := 0.075
+## How long a plate is against its width.
+@export_range(0.05, 10.0) var bark_long := 4.0
+## How deep the cracks are, against the wood's radius. 0 for none.
+@export_range(0.0, 0.2) var bark_relief := 0.1
+## How wide a crack is to one side, against a plate.
+@export_range(0.02, 0.5) var bark_crack := 0.25
+## From 0, cracks round each plate, to 1, thin lines across smooth bark, as on a birch.
+@export_range(0.0, 1.0) var bark_lines := 0.0
+## How much the plates wind round the wood.
+@export var bark_twist := 0.0
+## The colour of the cracks' floor, and how much of leaf_glow shines out of them.
+@export var bark_floor := Color(0.13, 0.13, 0.08)
+@export var bark_glow := 0.0
+
 @export_group("Leaves")
 ## 0 for a bare tree.
 @export var leaf_size := 0.11

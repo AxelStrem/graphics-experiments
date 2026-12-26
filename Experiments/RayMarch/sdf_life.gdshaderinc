@@ -595,6 +595,9 @@ uniform vec2 vine_radius = vec2(0.045, 0.012);
 uniform float vine_wander = 0.08;
 uniform float vine_off = 0.02;
 
+// The bark of its strands: see sdf_detail.gdshaderinc.
+const Bark VINE_BARK = Bark(0.035, 3.0, 0.14, 0.25, 0.0, 0.4);
+
 float vine(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	vec2 inner = clamp(p.xz, -column.xy, column.xy);
 	vec2 out_of = p.xz - inner;
@@ -642,10 +645,13 @@ float vine(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 		float lift = away - column.z - vine_off - thick * 0.4 - 0.3 * float(turning) * vine_radius.x;
 		float stem = length(vec3(dy, lift, max(along - top, 0.0) / climb)) - max(thick, 0.35 * footprint);
 		limit = min(limit, (0.5 - abs(v - number)) * gap * slope + 0.05 * gap);
+		vec3 crack;
+		stem = barked(stem, VINE_BARK, vec3(lift, along / climb, dy), thick, vine_radius.x, 1.0, near,
+				own_seed() + uint(h.w * 255.0) * 64u + uint(turning), crack);
 		if (stem < best) {
 			best = stem;
 			trap = vec4(STEM, h.y, 0.0, t);
-			at = vec4(along / climb, atan(dy, lift), 0.0, thick);
+			at = vec4(along / climb, atan(dy, lift), crack.x, crack.z);
 		}
 		// Leaves by turns to its two sides.
 		float side = dy < 0.0 ? 0.0 : 1.0;

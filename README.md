@@ -3675,11 +3675,11 @@ have more buds. `creatures.jpg` there: the anemone, jellyfish and hydra, below. 
 of its speed.
 
 ```
-godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- sheet|overstep|approach|motion|bench [--out <dir>] [--preset <a,b>] [--part <leaf|arm|body>] [--away <m,m>] [--high <pixels>]
+godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- sheet|overstep|approach|motion|bench [--out <dir>] [--preset <a,b>] [--part <leaf|arm|body|wood>] [--away <m,m>] [--high <pixels>]
 ```
 
 `detail_levels` in a tree's or living thing's preset is how many levels there are: 3, and 0 for none.
-Bark and stems have none yet.
+Bark has cracks that go on in the same way, below.
 
 **How it works** (`sdf_detail.gdshaderinc`):
 
@@ -3731,6 +3731,40 @@ so there are no milliseconds to go with them.
 Old and new in turn in one process, one or two rounds, 1080p, on a GPU as hot and shared as before. An
 earlier round had up to 1.19 at 2 m. A camera in a creature's box has twice the steps (`max_steps`), or the
 background shows along the edges of its arms.
+
+**Bark** has real cracks, cut into the wood (`Screenshots/raymarch_detail/bark.jpg`: on the left the painted
+bark from 0.3 m, then the cracks from 3, 1, 0.3 and 0.1 m; the vine from 0.15 m, and from 1 to 0.06 m). Plates are cut by finer cracks,
+each about a third as large as the last, six times over. The first come in some 6 to 18 m away, and take the
+place of the painted ones.
+
+| Preset | Its bark |
+|---|---|
+| `tree_broad`, `tree_bare` | long furrows, coarser on the bare tree |
+| `tree_fir` | short plates, on the trunk only |
+| `tree_autumn` | pale and smooth with dark lines across, like a birch |
+| `tree_strange` | plates that wind round it, with light in the cracks |
+| `life_vine` | fine cracks along its strands |
+
+The numbers are in the preset's group "Bark": `bark_cell` and `bark_long` are a plate's width and length, `bark_relief` how deep
+the cracks are, `bark_crack` how wide, `bark_lines` turns plates into lines across, `bark_twist` winds them, and
+`bark_floor` and `bark_glow` colour the cracks. `bark_relief` 0 leaves the painted bark. Nothing has to be baked again.
+
+- **They only go inwards** (`barked()`), so the plain wood is a safe step, and field and shadow stay as they were.
+- **The ridges look woven,** as the cracks along the wood swing to both sides, each its own way, by less than half a plate.
+- **They close round a branch,** with a whole number of plates, and fade out where two branches join.
+- Wood thinner than 1 cm has none, and all of them are there from 3 cm on.
+- Now and then a hairline shows along a seam between branches, mostly where one was before.
+
+| GPU time against the shaders before | under the crown | 2 m | 0.5 m | 0.1 m |
+|---|---|---|---|---|
+| `tree_broad` | 1.09 | 1.08 | 1.20 | 1.44 |
+| `tree_bare` | 1.13 | 1.12 | 1.20 | 1.47 |
+| `tree_fir` | 0.98 | 0.97 | 0.99 | 1.77 |
+| `tree_autumn` | 1.07 | 1.10 | 1.15 | 1.29 |
+| `tree_strange` | 1.11 | 1.16 | 1.23 | 1.43 |
+| `life_vine` | | 1.24 | 1.26 | 1.71 |
+
+Looking at the trunk, or the vine's stem; old and new in turn, 1080p, on a GPU that was slowed down and shared.
 
 ## Rebuilding the baseline scenes
 

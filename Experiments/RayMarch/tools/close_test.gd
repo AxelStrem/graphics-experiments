@@ -2,10 +2,10 @@ extends SceneTree
 ## Looks at the marched trees and living things from a few centimetres, where the levels of
 ## sdf_detail.gdshaderinc come in, and times them there. Run windowed:
 ##
-##   godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- <mode> [--out <dir>] [--preset <a,b>] [--seconds <n>] [--away <m,m>] [--high <pixels>] [--part <leaf|arm|body>] [--set <property>=<value>,...]
+##   godot --path . -s res://Experiments/RayMarch/tools/close_test.gd -- <mode> [--out <dir>] [--preset <a,b>] [--seconds <n>] [--away <m,m>] [--high <pixels>] [--part <leaf|arm|body|wood>] [--set <property>=<value>,...]
 ##
 ## It looks for a leaf, needle or the like in the middle of a view from 1.5 m, and goes up to that
-## one; with --part, for an arm or the body of a creature. Modes (default --out res://Screenshots/raymarch_detail):
+## one; with --part, for an arm or the body of a creature, or for the trunk of a tree or the stem of a vine. Modes (default --out res://Screenshots/raymarch_detail):
 ##   sheet     each preset without the new levels, above, and with them: close_<preset>.png;
 ##             the pictures are --high pixels high, 480 if not given: more pixels show more levels
 ##   overstep  how many pixels change when the steps are a quarter as long, without and with them
@@ -25,7 +25,7 @@ const FULL := Vector2i(1920, 1080)
 const CHANGED := 0.12
 const FOV := 60.0
 ## The kinds of surface there are, as both shaders number them: a leaf is a needle or a petal too.
-const PARTS := {"leaf": 1.0, "arm": 2.0, "body": 3.0}
+const PARTS := {"leaf": 1.0, "arm": 2.0, "body": 3.0, "wood": 0.0}
 
 var _out := "res://Screenshots/raymarch_detail"
 var _presets: PackedStringArray = []
@@ -157,6 +157,8 @@ func _aim(title: String) -> Array:
 	if _part == "body":
 		# Below the arms, or on the bell's side.
 		found = [Vector3(0, p.body_height, p.body_half.x), Vector3(0.3, 0.12, 0.95).normalized()]
+	elif _part == "wood" and p is RayMarchTreePreset:
+		found = [Vector3(0, 1.3, 0), Vector3(0.3, 0.1, 0.95).normalized()]
 	# Again on the way there: the shape is not quite the same from closer by.
 	for away: float in [1.5, 0.4, 0.12]:
 		_go(cam, found, away)

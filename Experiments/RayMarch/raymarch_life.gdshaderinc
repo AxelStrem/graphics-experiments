@@ -198,8 +198,9 @@ void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out f
 		color = mix(stem_color, stem_tip_color, along);
 		thin = 0.15;
 #ifdef LIFE_VINE
-		// Bark that winds along the strand.
-		color *= 1.0 - 0.35 * clamp(0.004 / max(fine, 1e-5), 0.0, 1.0) * (0.5 + 0.5 * sin(at.y * 5.0 + at.x * 14.0));
+		// Bark that winds along the strand, until the camera is near enough for its real cracks.
+		color *= 1.0 - 0.35 * (1.0 - at.w) * clamp(0.004 / max(fine, 1e-5), 0.0, 1.0) * (0.5 + 0.5 * sin(at.y * 5.0 + at.x * 14.0));
+		color *= 1.0 - 0.65 * at.z;
 #endif
 		rough = 0.85;
 	}

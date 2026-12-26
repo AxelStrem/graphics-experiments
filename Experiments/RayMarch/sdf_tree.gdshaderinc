@@ -66,6 +66,18 @@ vec4 hash4(uint n) {
 
 #include "res://Experiments/RayMarch/sdf_detail.gdshaderinc"
 
+// The cracks in the bark of the trunk and the thicker branches: see Bark in sdf_detail.gdshaderinc.
+uniform float bark_cell = 0.075;
+uniform float bark_long = 4.0;
+uniform float bark_relief : hint_range(0.0, 0.2) = 0.1;
+uniform float bark_crack : hint_range(0.02, 0.5) = 0.25;
+uniform float bark_lines : hint_range(0.0, 1.0) = 0.0;
+uniform float bark_twist = 0.0;
+
+Bark bark_kind() {
+	return Bark(bark_cell, bark_long, bark_relief, bark_crack, bark_lines, bark_twist);
+}
+
 // The number that all of a tree is drawn from: `which` is one of several of a preset.
 uint seed_of(int preset_seed, uint which) {
 	return (uint(preset_seed) + which) * 7907u + 1u;
@@ -237,6 +249,8 @@ struct Place {
 	vec2 look;
 	// And the place on it, for the bark; w falls to 0 where it joins another, whose bark differs.
 	vec4 bark;
+	// The wood's radius at that place, and one that is the same all along its branch.
+	vec2 girth;
 	// How far the ray may go before the way here is another.
 	float way_out;
 	// How far everything beyond is at least, if it is too far to go on; else FAR.
@@ -257,6 +271,7 @@ void add_wood(inout Place at, float twig) {
 	if (wood < at.wood) {
 		at.look = vec2(at.h.w, at.r);
 		at.bark = vec4(at.p.xz - bend, at.p.y + 40.0 * at.h.w, apart).xzyw;
+		at.girth = vec2(thick, at.r_end);
 	}
 	at.wood = at.level == 0 ? min(at.wood, wood) : smooth_min(at.wood, wood, 0.7 * at.r);
 }
@@ -317,17 +332,18 @@ void take_fork(inout Place at, int n, float leaf, bool second) {
 
 // The distance to the tree. trap: 0 for wood, 1 for a leaf; a number of its own; how far the
 // ray can go; for wood its radius, and for a leaf how far from its middle line. `bark` is the
-// place on the wood, seen from its branch.
-float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
+// place on the wood, seen from its branch, and `crack` what bark_cut() says of it.
+float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark, out vec3 crack) {
 	int n = int(ceil(tree.levels));
 	float part = tree.levels - float(n - 1);
 	uint id = now_seed;
 	Place root = Place(p, tree.rd, vec3(0.0, 1.0, 0.0), trunk_length,
 			trunk_radius * (1.0 + root_flare * exp(-max(p.y, 0.0) * 0.4 / trunk_radius)), trunk_radius * 0.8,
-			id, hash4(id), 0, FAR, vec2(0.0), vec4(1.0), FAR, FAR);
+			id, hash4(id), 0, FAR, vec2(0.0), vec4(1.0), vec2(0.0), FAR, FAR);
 	add_wood(root, 1.0);
 	Place at = root;
 	take_fork(at, n, tree.leaf, false);
+	float from_middle = abs(at.p.z);
 	// The thick branches of the first fork lean into each other's wedges, where they would end as
 	// if sawn off. So the one in the next wedge is there too, without what grows from it: thinner
 	// ones hardly show the cut, and following it to the last leaf would cost three times as much.
@@ -371,12 +387,37 @@ float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
 	}
 	// Not joined smoothly: in the next wedge the two are the other way round, and have to give
 	// the same.
+	// The cracks fade out along every seam: of either with the trunk, which both know of, and
+	// of the two with each other.
+	float beside = smoothstep(0.0, 0.5 * other.r, abs(other.wood - at.wood));
+	// In the middle of the wedge the second one turns into another. There the trunk keeps its own
+	// cracks, whatever the second one's are, and between the two there are none.
+	float middle = 1.0 - 2.0 * smoothstep(0.0, 0.4 * root.r, from_middle);
+	float of_other = other.bark.w;
+	bool on_trunk = at.girth.y == root.girth.y;
+	if (on_trunk) {
+		of_other = other.girth.y == root.girth.y ? max(of_other, middle) : middle > 0.0 ? middle : min(of_other, -middle);
+	}
+	float share = other.wood < at.wood ? min(of_other, max(at.bark.w, beside)) : min(at.bark.w, max(of_other, beside));
+	if (at.girth.y != root.girth.y && other.girth.y != root.girth.y) {
+		share *= beside;
+	}
+	// The place the cracks go by.
+	vec4 cracked = at.bark;
+	float number = at.look.x;
 	if (other.wood < at.wood) {
 		at.wood = other.wood;
 		at.look = other.look;
 		at.bark = other.bark;
+		if (!(on_trunk && middle > 0.0)) {
+			cracked = other.bark;
+			number = other.look.x;
+			at.girth = other.girth;
+		}
 	}
 	bark = at.bark;
+	at.wood = barked(at.wood, bark_kind(), cracked.xyz, at.girth.x, at.girth.y, share, tree.fine,
+			now_seed + uint(number * 255.0), crack);
 	bool leaf = in_leaves < at.wood;
 	vec2 look = leaf ? of_leaf : at.look;
 	trap = vec4(leaf ? 1.0 : 0.0, look.x, at.way_out, look.y);
@@ -442,7 +483,7 @@ float needles(vec3 p, float len, float size, float coat, float fine, float seed,
 	return mix(needle * 0.8, plain, coat);
 }
 
-float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
+float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark, out vec3 crack) {
 	bark = vec4(p, 1.0);
 	trap = vec4(0.0, 0.0, FAR, trunk_radius);
 	float up = clamp(p.y / tree_height, 0.0, 1.0);
@@ -455,7 +496,7 @@ float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
 	float cone = (around - (tree_height - p.y) * lean - 0.35) / sqrt(1.0 + lean * lean);
 	cone = max(cone, first_whorl - 0.35 + min(branch_slope, 0.0) * skirt - p.y);
 	if (cone > 0.4) {
-		return min(d, cone);
+		return min(barked(d, bark_kind(), p, r, trunk_radius, 1.0, tree.fine, now_seed, crack), cone);
 	}
 	// Layers that slope as the branches do.
 	float reach_here = max((tree_height - p.y) * lean, 0.05);
@@ -481,6 +522,7 @@ float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
 	float which = find_wedge(q.xz, whorl_count, whorl_wedge, any_way(h.xy), to);
 	q.xz = turned(q.xz, to);
 	way_out = min(way_out, leaves_wedge(q.xz, turned(tree.rd.xz, to), whorl_wedge));
+	float to_wedge = q.x * whorl_wedge.w - abs(q.z) * whorl_wedge.z;
 	h = hash4(id + uint(which) * 104729u + 1u);
 	// Each branch a little off the middle of its layer and wedge, and swinging in the wind.
 	float high = first_whorl + n * whorl_gap;
@@ -519,6 +561,10 @@ float tree_distance(vec3 p, Tree tree, out vec4 trap, out vec4 bark) {
 	if (wood < d) {
 		trap.yw = vec2(h.w, branch_r);
 	}
+	// Only the trunk has cracks, and none where a branch melts into it. At the wedge's sides, where the
+	// next one's branch is another, they are all there.
+	float joined = (1.0 - smoothstep(0.025, 0.06, wood - d)) * smoothstep(0.0, 0.03, to_wedge);
+	d = barked(d, bark_kind(), p, r, trunk_radius, 1.0 - joined, tree.fine, now_seed, crack);
 	d = smooth_min(d, wood, 0.03);
 	if (green < d) {
 		trap.x = 1.0;
