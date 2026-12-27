@@ -17,8 +17,8 @@ const CARVED := [
 	["coral_wall", Vector3(1.4, 3.8, 9.0), Vector3(5.6, 1.9, -17.0), Color(0.5, 0.55, 0.6)],
 	["mandelbox_coral", Vector3(1.4, 2.6, 7.0), Vector3(-6.2, 1.3, -25.5), Color(0.5, 0.45, 0.6)],
 ]
-## [preset, where its root is, its size against the preset's, which way it grows, its seed]. The
-## path goes between them along z.
+## [preset, where its root is, its size against the preset's, which way it grows, its seed, and for one
+## with a face how far it is turned round, in degrees, to look at who comes]. The path goes between them along z.
 const UP := Vector3.UP
 const LIVING := [
 	# The gate.
@@ -42,6 +42,13 @@ const LIVING := [
 	# Between the buds and the reef, what wears scales; it rolls up as one comes near.
 	["life_dragon_tail", Vector3(4.0, 0, -10.0), 1.25, UP, 0.3],
 	["life_pangolin", Vector3(-3.3, 0, -12.9), 0.9, UP, 0.0],
+	# What wears fur, and moss at the wall's foot, on its side and on its top.
+	["life_furball", Vector3(2.0, 0, -9.0), 0.8, UP, 0.2, 233.0],
+	["life_caterpillar", Vector3(-3.3, 0, -6.9), 0.9, UP, 0.0, 217.0],
+	["life_moss", Vector3(-4.35, -0.01, -6.0), 1.2, UP, 0.1],
+	["life_moss", Vector3(-3.4, -0.01, -3.6), 0.9, UP, 0.6],
+	["life_moss", Vector3(-4.62, 1.0, -7.2), 1.0, Vector3(1.0, 0.0, 0.0), 0.35],
+	["life_moss", Vector3(-5.1, 3.39, -5.6), 1.1, UP, 0.8],
 	# The pool.
 	["life_lotus", Vector3(-3.2, -0.05, -15.0), 1.0, UP, 0.0],
 	["life_lotus", Vector3(-4.6, -0.05, -16.6), 0.8, UP, 0.3],
@@ -123,6 +130,8 @@ func _init() -> void:
 		var side := Vector3.BACK if absf(up.y) < 0.99 else Vector3.RIGHT
 		var x := up.cross(side).normalized()
 		o.basis = Basis(x, up, x.cross(up))
+		if thing.size() > 5:
+			o.basis = Basis(up, deg_to_rad(thing[5])) * o.basis
 		o.position = thing[1] + up * box.size.y * 0.5
 		o.collider = preset.solid_part != Vector2.ZERO
 		_add(_root, o)
@@ -149,6 +158,9 @@ func _init() -> void:
 	_shot("Shot_H_Tail", Vector3(1.6, 1.7, -12.0), Vector3(3.9, 1.35, -10.0), 60)
 	_shot("Shot_I_Pangolin", Vector3(-1.4, 1.5, -14.4), Vector3(-3.5, 0.3, -12.9), 50)
 	_shot("Shot_J_Basilisk", Vector3(1.6, 1.8, -26.6), Vector3(3.5, 0.9, -24.0), 60)
+	_shot("Shot_K_Caterpillar", Vector3(-1.75, 0.75, -5.6), Vector3(-3.2, 0.3, -6.8), 50)
+	_shot("Shot_L_Moss", Vector3(-2.5, 1.5, -4.4), Vector3(-4.6, 0.5, -6.8), 60)
+	_shot("Shot_M_Furball", Vector3(0.7, 1.2, -7.6), Vector3(2.0, 0.4, -9.0), 50)
 	_shot("Shot_G_Aerial", Vector3(10, 9, 5), Vector3(-0.8, 0, -11), 58)
 	_bench([Vector3(0.3, 1.7, 8), Vector3(-0.3, 1.7, 0), Vector3(-0.8, 1.7, -7), Vector3(0.4, 1.7, -14), Vector3(-0.3, 1.7, -21), Vector3(0.1, 1.8, -28.5)], 20.0)
 

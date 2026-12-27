@@ -105,8 +105,8 @@ void vertex() {
 	float now = TIME * life_speed + life_moment;
 	now_life = vec4(open, now + own_phase, 0.37 * now + 2.0 * own_phase, away);
 #ifdef ARMS
-	vec4 made[14] = make_spines(now_life);
-	for (int i = 0; i < 14; i++) {
+	vec4 made[SPINE_ENDS] = make_spines(now_life);
+	for (int i = 0; i < SPINE_ENDS; i++) {
 		spine[i] = made[i];
 	}
 #endif
@@ -340,18 +340,36 @@ void fragment() {
 
 #ifdef LIFE_FUR
 	if (!IN_SHADOW_PASS) {
-		vec3 q = (hit + to_life) / s - fur_middle();
 		vec3 n = got.normal;
+#ifdef FUR_ARM
+		float size;
+		mat3 turn;
+		vec3 q = fur_into((hit + to_life) / s, size, turn);
+		vec3 up = fur_skin(q, fur_half(), size).n * turn;
+#elif defined(FUR_FLAT)
+		vec3 up = n;
+#else
+		vec3 q = (hit + to_life) / s - fur_middle();
+		vec3 up = normalize(q);
+#endif
 		ALBEDO = got.color;
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
 		// The deeper, the less of the sky is seen.
 		AO = mix(0.25, 1.0, got.high);
 		// The shadow is that of a body half as thick as with the hair.
-		LIGHT_VERTEX = surf_view + (VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(q) * 0.5 * fur_length * s, 0.0)).xyz;
+		LIGHT_VERTEX = surf_view + (VIEW_MATRIX * MODEL_MATRIX * vec4(up * 0.5 * fur_length * s, 0.0)).xyz;
 		if (got.eye) {
+#ifdef FUR_ARM
+			mat3 face = fur_face();
+			vec3 head = vec3(spine[ARCS].xy * size, 0.0);
+			vec3 camera = (fur_into((v_pos - v_ray + to_life) / s, size, turn) - head) * face;
+			ALBEDO = fur_eye((q - head) * face, camera, now_life.x, n);
+			n = (face * n) * turn;
+#elif !defined(FUR_FLAT)
 			vec3 camera = (v_pos - v_ray + to_life) / s - fur_middle();
 			ALBEDO = fur_eye(q, camera, now_life.x, n);
+#endif
 			ROUGHNESS = 0.08;
 			SPECULAR = 0.5;
 			AO = 1.0;

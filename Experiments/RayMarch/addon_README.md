@@ -57,7 +57,8 @@ godot --path . -s res://addons/fractal_object/tools/bake_trees.gd
 
 The `life_*` presets are plants and creatures that move by themselves: `life_fern`, `life_fern_night`,
 `life_tendril`, `life_vine`, `life_romanesco`, `life_buds_ember`, `life_succulent`, `life_lotus`,
-`life_anemone`, `life_jelly`, `life_hydra`, `life_dragon_tail`, `life_basilisk`, `life_pangolin` and `life_furball`. Give the node a box of the preset's `hull_size`, standing on
+`life_anemone`, `life_jelly`, `life_hydra`, `life_dragon_tail`, `life_basilisk`, `life_pangolin`,
+`life_furball`, `life_caterpillar` and `life_moss`. Give the node a box of the preset's `hull_size`, standing on
 the ground, or turned so that its y axis points away from a wall. A box of another height scales it.
 `life_vine` climbs round a column of your own, whose size is `column` in the preset.
 
@@ -72,7 +73,7 @@ Trees and plants grow finer needles, leaflets, teeth, veins and buds as the came
 Bark opens into cracks within cracks; the preset's group "Bark" has their size, depth and kind.
 Creatures grow suckers, warts, small arms, canals or scales: `arm_detail` and `body_detail` choose which.
 Scales overlap, and the preset's group "Scales" has their number, shape and colours; up close they can cost four times the plain skin.
-A creature with a `fur_length` is a round body with fur and two eyes instead, by the group "Fur". TAA or FSR 2 makes its outline soft.
+A creature with a `fur_length` has fur instead, by the group "Fur"; `fur_shape` makes it a ball with eyes, a caterpillar or a cushion of moss. TAA or FSR 2 makes its outline soft.
 `detail_levels` in the preset is how many levels of them there are; 0 turns them off, which is up to
 1.8 times cheaper from 5 cm. Give the camera a `near` of about 0.02 to come that close.
 

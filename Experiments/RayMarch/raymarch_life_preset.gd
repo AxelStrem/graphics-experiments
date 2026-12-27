@@ -9,6 +9,8 @@ extends RayMarchPreset
 ## Of what RayMarchPreset has, it uses `max_steps`, `relaxation`, and `skin` on a CREATURE.
 
 enum Kind { FERN, TENDRIL, VINE, BUDS, ROSETTE, CREATURE }
+## What wears fur: a round body, a long one along an arm, a low cushion.
+enum Fur { BALL, ARM, CUSHION }
 
 ## Exported here as they are in the shader, by these names: material_for() hands them over.
 const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open_near", "open_far", "open_least", "open_most",
@@ -19,7 +21,7 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"body_half", "body_height", "body_bell", "body_thick", "body_ribs", "body_rib", "body_pulse", "body_bob", "body_blend", "arm_detail", "body_detail",
 		"scale_count", "scale_row", "scale_tilt", "scale_point", "scale_keel", "scale_crest", "scale_rings", "scale_bands", "scale_shine", "scale_shine_color",
 		"fur_length", "fur_flat", "fur_count", "fur_thick", "fur_comb", "fur_curl", "fur_clump", "fur_clump_size", "fur_wave", "fur_under",
-		"fur_shine", "fur_gloss", "eye_size", "eye_place",
+		"fur_shine", "fur_gloss", "eye_size", "eye_place", "fur_bands", "fur_tuft",
 		"column", "vine_height", "vine_rise", "vine_strands", "vine_radius", "vine_wander", "vine_off",
 		"cone_length", "bud_step", "bud_size", "bud_upward", "bud_out", "bud_levels",
 		"petal_rings", "petal_count", "petal_length", "petal_inner", "petal_width", "petal_thick", "petal_closed", "petal_open",
@@ -131,9 +133,14 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 @export_range(0.0, 1.0) var scale_shine := 0.0
 @export var scale_shine_color := Color(0.1, 0.7, 0.6)
 
-## Of a CREATURE: with a fur_length it is a round body with hairs all over and two eyes, body_half and body_height
-## of the group above, and has no arms. Lengths in metres.
+## Of a CREATURE: with a fur_length it has hairs all over, and is what fur_shape says. Lengths in metres.
 @export_group("Fur")
+## BALL is a round body with two eyes, body_half and body_height of the group above.
+## ARM is a long one that lies along the first arm's spine, with arm_lean 90 degrees and the numbers arm_length,
+## arm_radius, arm_from and arm_shrink. body_half is half its head. life_sway is the slope of the arm_waves that run
+## through it, and arm_curl how far the head is lifted when open, from arm_curl_from on.
+## CUSHION is moss or the like on the ground: body_half is its radius and its height, life_variety how uneven it is.
+@export var fur_shape := Fur.BALL
 ## The longest hairs, and what is left of that on one that is shut.
 @export_range(0.0, 0.5) var fur_length := 0.0
 @export_range(0.0, 1.0) var fur_flat := 0.6
@@ -157,6 +164,9 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 ## An eye's radius, and how far to the side and up from the front they are, in radians. Their colour is glow_color.
 @export var eye_size := 0.06
 @export var eye_place := Vector2(0.36, 0.25)
+## Of an ARM: rings of longer hair in leaf_other_color, how many along it, and how much shorter it is between them.
+@export var fur_bands := 0.0
+@export_range(0.0, 1.0) var fur_tuft := 0.0
 
 @export_group("Vine")
 ## Half the column's size along x and z less its edges' rounding, and that: 0, 0 and the radius
@@ -242,7 +252,7 @@ func material_for(mesh: Mesh) -> ShaderMaterial:
 
 func _pass(mesh: BoxMesh, which: String) -> ShaderMaterial:
 	var skinned := "_" + RayMarchSolid.FAMILIES[skin.family] if kind == Kind.CREATURE and skin != null else ""
-	var suffix := "_fur" if kind == Kind.CREATURE and fur_length > 0.0 else skinned
+	var suffix: String = ["_fur", "_fur_arm", "_fur_flat"][fur_shape] if kind == Kind.CREATURE and fur_length > 0.0 else skinned
 	var path := "%s/life_%s%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), suffix, which]
 	if not ResourceLoader.exists(path):
 		push_error("RayMarchLifePreset: no shader %s: add it to tools/gen_shaders.py" % path)

@@ -3,7 +3,8 @@
 //   LIFE_FERN      fronds round a root, each with leaflets on both sides, and those with theirs
 //   LIFE_TENDRIL   arms that thin out and curl up at their tips, with a few leaves
 //   LIFE_CREATURE  a column or a bell with arms; with SKIN_* a wall's folds are carved into it
-//   LIFE_FUR       a round body with hairs all over and two eyes (sdf_fur.gdshaderinc)
+//   LIFE_FUR       a round body with hairs all over and two eyes (sdf_fur.gdshaderinc); with FUR_ARM
+//                  a long one along an arm, with FUR_FLAT a cushion on the ground
 //   LIFE_VINE      strands that wind round a column, with leaves
 //   LIFE_BUDS      a cone of buds on a golden-angle spiral, each of them such a cone again
 //   LIFE_ROSETTE   petals or thick leaves round a middle, ring over ring
@@ -114,17 +115,24 @@ float leaf_plate(vec2 p, float long, float outline, float off, float thick, floa
 	return plate(outline + detail.x, off, thick + detail.y) * 0.8;
 }
 
-#if defined(LIFE_FERN) || defined(LIFE_TENDRIL) || defined(LIFE_CREATURE)
+#if defined(LIFE_FERN) || defined(LIFE_TENDRIL) || defined(LIFE_CREATURE) || defined(FUR_ARM)
 #define ARMS
 // A spine: a curve in a plane, made of ARCS arcs of a circle, each a part shorter than the one
 // before, so that with the same bend in each it curls up into a spiral. Life is in how much each
 // of them bends, and the distance to an arc is exact however it does.
 const int ARCS = 6;
 // Two of them, as arms side by side should not do the same.
+#ifdef FUR_ARM
+// It has one arm only, and hairs need varyings of their own.
+const int SPINES = 1;
+#define SPINE_ENDS 7
+#else
 const int SPINES = 2;
+#define SPINE_ENDS 14
+#endif
 // For each arc its start, and there its direction, made longer by STORED + its curvature: a
 // varying has no room for both. The last of each spine is its tip.
-varying flat vec4 spine[14];
+varying flat vec4 spine[SPINE_ENDS];
 const float STORED = 64.0;
 
 // The arms: how many in a ring, how many rings, the first two unlike each other.
@@ -160,12 +168,27 @@ float first_arc() {
 	return (1.0 - arm_shrink) / (1.0 - pow(arm_shrink, float(ARCS)));
 }
 
+#ifdef FUR_ARM
+// How far an arm that lies on the ground, with arm_lean at a right angle, is turned down at a place
+// along it: waves run through it to its head, as in one that crawls. An open one lifts its head, and
+// still looks nearly level.
+float crawl(vec4 life, float along) {
+	float lift = smoothstep(arm_curl_from, mix(arm_curl_from, 1.0, 0.6), along) * (1.0 - 0.8 * smoothstep(0.75, 1.0, along));
+	return -life_sway * cos(along * arm_waves * TAU - life.y) - arm_curl * life.x * lift;
+}
+#endif
+
 // `life` is now_life. A varying can only be set in vertex() itself.
-vec4[14] make_spines(vec4 life) {
-	vec4 made[14];
+vec4[SPINE_ENDS] make_spines(vec4 life) {
+	vec4 made[SPINE_ENDS];
 	for (int which = 0; which < SPINES; which++) {
 		vec2 at = vec2(0.0);
 		float turn = 0.0;
+#ifdef FUR_ARM
+		// As high as the wave is there, so that its lowest places are on the ground.
+		turn = crawl(life, 0.0);
+		at.x = -life_sway / (arm_waves * TAU) * (1.0 - sin(life.y));
+#endif
 		float part = first_arc();
 		float along = 0.0;
 		for (int i = 0; i < ARCS; i++) {
@@ -177,6 +200,9 @@ vec4[14] make_spines(vec4 life) {
 			float bend = mix(curl, arm_bend * part * (0.7 + 0.6 * along) + curl * arm_curl_open * smoothstep(0.5, 0.9, along), open);
 			float phase = life.y - along * arm_waves * TAU + float(which) * 2.4;
 			bend += life_sway * part * (1.0 + 3.0 * along) * (sin(phase) + 0.4 * sin(1.7 * phase + 1.0)) * mix(0.4, 1.0, open);
+#ifdef FUR_ARM
+			bend = crawl(life, along + part) - crawl(life, along);
+#endif
 			bend = clamp(bend, -3.0, 3.0);
 			float curved = bend / part;
 			vec2 way = vec2(sin(turn), cos(turn));

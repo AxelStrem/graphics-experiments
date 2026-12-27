@@ -11,7 +11,8 @@ free_<hull>_<set>_<family>.gdshader for one whose surface is carved by those fol
 A tree has tree_<kind>.gdshader (raymarch_tree.gdshaderinc), and tree_<kind>_inside.gdshader for
 the pass that a camera inside its box sees. So has each living thing, life_<kind>.gdshader
 (raymarch_life.gdshaderinc), life_creature_<family>.gdshader has those folds in its skin,
-and life_creature_fur.gdshader has hairs on it.
+and life_creature_fur.gdshader has hairs on it, as have life_creature_fur_arm.gdshader, which is long,
+and life_creature_fur_flat.gdshader, a cushion.
 
     python Experiments/RayMarch/tools/gen_shaders.py
 
@@ -27,6 +28,8 @@ FREE_SETS = ["bulb", "julia", "kleinian", "path"]
 SKINNED = ["bulb", "julia"]
 TREES = ["broad", "fir"]
 LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature"]
+# What wears fur: a ball, a long body along an arm, a cushion.
+FUR = {"fur": "", "fur_arm": "#define FUR_ARM\n", "fur_flat": "#define FUR_FLAT\n"}
 
 out = Path(__file__).resolve().parent.parent / "shaders"
 out.mkdir(exist_ok=True)
@@ -71,13 +74,13 @@ for kind in TREES:
             '#include "res://Experiments/RayMarch/raymarch_tree.gdshaderinc"\n',
             encoding="utf-8", newline="\n")
         written += 1
-for kind, skin in [(kind, "") for kind in LIVING] + [("creature", family) for family in FAMILIES + ["fur"]]:
+for kind, skin in [(kind, "") for kind in LIVING] + [("creature", family) for family in FAMILIES + list(FUR)]:
     for inside in (False, True):
         modes = "depth_prepass_disabled, " + ("cull_front, shadows_disabled" if inside else "depth_behind")
         (out / f"life_{kind}{'_' + skin if skin else ''}{'_inside' if inside else ''}.gdshader").write_text(
             "// Written by tools/gen_shaders.py; see raymarch_life.gdshaderinc.\n"
-            f"shader_type spatial;\nrender_mode {modes};\n\n#define LIFE_{'FUR' if skin == 'fur' else kind.upper()}\n"
-            + (f"#define SKIN_{skin.upper()}\n" if skin and skin != "fur" else "")
+            f"shader_type spatial;\nrender_mode {modes};\n\n#define LIFE_{'FUR' if skin in FUR else kind.upper()}\n"
+            + (FUR[skin] if skin in FUR else f"#define SKIN_{skin.upper()}\n" if skin else "")
             + ("#define INSIDE\n" if inside else "") +
             '#include "res://Experiments/RayMarch/raymarch_life.gdshaderinc"\n',
             encoding="utf-8", newline="\n")

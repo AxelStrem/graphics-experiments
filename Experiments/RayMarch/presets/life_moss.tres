@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 5
+hull_size = Vector3(1.2, 0.2, 1.2)
+life_variety = 0.6
+life_rate = 0.6
+body_half = Vector2(0.45, 0.08)
+body_height = 0.0
+body_pulse = 0.0
+fur_length = 0.05
+fur_shape = 2
+fur_count = 200.0
+fur_thick = 0.22
+fur_comb = Vector3(0, 0, 0)
+fur_curl = 0.6
+fur_clump = 0.7
+fur_clump_size = 0.05
+fur_wave = 0.03
+fur_under = 0.7
+fur_shine = 0.05
+leaf_color = Color(0.25, 0.38, 0.09, 1)
+leaf_tip_color = Color(0.5, 0.66, 0.2, 1)
+leaf_other_color = Color(0.72, 0.72, 0.28, 1)
+leaf_other = 0.5
+body_color = Color(0.2, 0.26, 0.08, 1)
+body_tip_color = Color(0.12, 0.14, 0.06, 1)
+life_roughness = 0.9
+solid_part = Vector2(0, 0)
+max_steps = 48

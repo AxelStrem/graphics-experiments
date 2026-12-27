@@ -7,8 +7,12 @@
 // Hairs that are wider than a pixel are met one by one, by their distance. Thinner ones are asked
 // only for how dense they are there, or they would flicker.
 
-// The most steps through the layer.
+// The most steps through the layer. With fewer than this, rays along a hump up close end among its tips.
+#if defined(FUR_ARM) || defined(FUR_FLAT)
+uniform int fur_steps = 128;
+#else
 uniform int fur_steps = 96;
+#endif
 // The light along a hair: how strong, and how narrow.
 uniform float fur_shine : hint_range(0.0, 1.0) = 0.3;
 uniform float fur_gloss = 40.0;
@@ -44,32 +48,40 @@ Gathered fur_gather(vec3 from, vec3 rd, float t, float last, float pixel, float 
 	Gathered got = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0, -1.0, false);
 	vec3 half_size = fur_half();
 	vec3 middle = fur_middle();
+	float size = 1.0;
+#ifdef FUR_ARM
+	mat3 turn;
+	from = fur_into(from, size, turn);
+	rd = turn * rd;
+	middle = vec3(0.0);
+#endif
 	float left = 1.0;
 	bool within = false;
 	float even = fur_length / 12.0;
 	// Where hairs are asked for how dense they are, rays do not all start at the same depth, or the
 	// steps would show as rings.
-	float eyes;
-	float len;
-	fur_skin(from + rd * t - middle, half_size, eyes, len);
+	float eyes = fur_skin(from + rd * t - middle, half_size, size).eyes;
 	t += min(even * chance * smoothstep(0.1, 0.4, pixel * (before + t) * fur_count / body_half.x), max(eyes, 0.0));
 	bool back = false;
 	for (int i = 0; i < fur_steps; i++) {
 		vec3 q = from + rd * t - middle;
 		float fine = pixel * (before + t);
-		float skin = fur_skin(q, half_size, eyes, len);
+		Skin its = fur_skin(q, half_size, size);
+		float skin = its.away;
+		float len = its.len;
+		eyes = its.eyes;
 		if (eyes < 0.5 * fine) {
 			got.eye = left > 0.5;
 			got.t = got.t < 0.0 ? t : got.t;
 			if (!got.eye) {
 				got.color += left * leaf_color * 0.5;
-				got.normal += left * normalize(q);
+				got.normal += left * its.n;
 			}
 			got.cover += left;
 			left = 0.0;
 			break;
 		}
-		vec3 n = normalize(q / (half_size * half_size));
+		vec3 n = its.n;
 		if (skin < 0.5 * fine) {
 			// The skin itself.
 			got.color += left * body_color;
@@ -84,9 +96,15 @@ Gathered fur_gather(vec3 from, vec3 rd, float t, float last, float pixel, float 
 		float next;
 		within = skin <= len;
 		if (!within) {
+#if defined(FUR_ARM) || defined(FUR_FLAT)
+			// A ring of longer hair may stand next to here. A ray that runs along the layer for long has to
+			// get on, or it would end there.
+			next = max(0.5 * (skin - len), 0.3 * even * (1.0 + 0.1 * max(float(i - 12), 0.0)));
+#else
 			next = max(skin - len, 0.3 * even);
+#endif
 		} else {
-			Hair hair = fur_hair(q, n, skin, len, fine);
+			Hair hair = fur_hair(its, size, fine);
 			float h = skin / len;
 			// How far they are met one by one.
 			float single = 1.0 - smoothstep(0.25, 0.7, fine / hair.gap);
@@ -140,10 +158,20 @@ Gathered fur_gather(vec3 from, vec3 rd, float t, float last, float pixel, float 
 		}
 	}
 	if (within && left > 0.03 && t <= last) {
+		Skin its = fur_skin(from + rd * t - middle, half_size, size);
+#if defined(FUR_ARM) || defined(FUR_FLAT)
+		// Out of steps among the hairs, along the edge of a hump: the rest is as light as it is there,
+		// and the nearer to the tips, the likelier the ray would have come out.
+		float h = clamp(its.away / its.len, 0.2, 1.0);
+		left *= smoothstep(1.0, 0.4, h);
+		got.color += left * mix(leaf_color, leaf_tip_color, h);
+		got.high += left * h;
+#else
 		// Out of steps among the hairs: the rest is as dark as their roots.
 		got.color += left * leaf_color;
-		got.normal += left * normalize(from + rd * t - middle);
 		got.high += left * 0.2;
+#endif
+		got.normal += left * its.n;
 		got.cover += left;
 	}
 	got.t = got.t < 0.0 ? t : got.t;
@@ -151,10 +179,14 @@ Gathered fur_gather(vec3 from, vec3 rd, float t, float last, float pixel, float 
 	got.high /= max(got.cover, 1e-4);
 	got.normal = normalize(got.normal + 1e-6);
 	got.along = normalize(got.along + 1e-6);
+#ifdef FUR_ARM
+	got.normal = got.normal * turn;
+	got.along = got.along * turn;
+#endif
 	return got;
 }
 
-// An eye at `q` from the body's middle: its colour, and in `n` which way it faces. It looks at `camera`.
+// An eye at `q` from the body's middle, or the head's, in the frame of its face: its colour, and in `n` which way it faces. It looks at `camera`.
 vec3 fur_eye(vec3 q, vec3 camera, float open, out vec3 n) {
 	vec3 way = normalize(vec3(sin(eye_place.x), sin(eye_place.y), cos(eye_place.x)));
 	way.x *= q.x < 0.0 ? -1.0 : 1.0;

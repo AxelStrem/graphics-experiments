@@ -3603,6 +3603,8 @@ godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- check|sheet|n
 | `life_basilisk` | `CREATURE` | banded scales on its arms and its body |
 | `life_pangolin` | `CREATURE` | large raised scales; shy, it rolls up as you come near |
 | `life_furball` | `CREATURE` | a round body with long fur and two eyes that follow you; it wakes and fluffs up as you come near |
+| `life_caterpillar` | `CREATURE` | a furry caterpillar in rings of two colours; waves run through it, and it lifts its head and looks at you |
+| `life_moss` | `CREATURE` | a cushion of moss for the ground, or for a wall with the box turned |
 | `coral_breath` | a `RayMarchPreset` | the coral of the sets above, breathing |
 
 **To use one:** give a `FractalObject` the preset and a box of its `hull_size`, standing on the ground.
@@ -3803,8 +3805,8 @@ where scales are seen from the side. On the way up to them they flicker less tha
 
 **Fur** (`life_furball`; `Screenshots/raymarch_detail/fur.jpg`, first row: from 3, 1, 0.3, 0.1 and 0.04 m). It is not a surface: a ray
 marches to the outside of a layer over the skin, and from there on gathers hairs, front to back. A creature with a `fur_length` above 0
-has fur. It is a round body with two eyes then, has no arms, and uses a shader of its own (`sdf_fur.gdshaderinc`, `raymarch_fur.gdshaderinc`),
-so the others cost what they did.
+has fur, and uses a shader of its own (`sdf_fur.gdshaderinc`, `raymarch_fur.gdshaderinc`), so the others cost what they did. `fur_shape`
+says what it is, each again with its own shader: a round body with two eyes, a long one along an arm, or a cushion on the ground.
 
 - **There is one hair in each cell of the skin.** What combs, clumps and bends the hairs moves a place in the layer back to its hair's
   root, so their number costs nothing. The cells lie on the six faces of a cube round the body and are nearly equal everywhere.
@@ -3831,7 +3833,29 @@ held at 210 MHz and shared, so only the ratios count: 84 ms at its dearest, 0.2 
 Checked: 96 steps against 500 change at most 0.6% of the pixels. In a slow move at 3 to 20 m, against a reference with the same
 detail, 0.3 to 0.5% of the pixels jump without anti-aliasing and 0.2 to 0.4% with TAA or FSR 2, where the romanesco has 0.8 to 1.0% and 0.2 to 1.2%.
 
-Limits: only a round body so far, and hairs do not throw shadows on each other or on the ground one by one.
+**A caterpillar and moss** (`life_caterpillar`, `life_moss`; `Screenshots/raymarch_detail/fur_wearers.jpg`). They share how hairs are combed,
+drawn and lit with the furball. What is their own is the distance to their skin and the cells the hairs' roots are in:
+
+- **The caterpillar** (`fur_shape` ARM) is a tube round an arm's spine, with a ball at its end and a head. All that is on its skin goes by
+  the place along the spine and round it, not by that in space, so hairs and rings stay where they are as it bends.
+- **Its cells** are a whole number round it, each row shifted against the last, or the rows would show. Both ends have the ball's cells.
+- **It crawls on the spot:** `life_sway` is how steep the `arm_waves` that run through it are, and `arm_curl` how far it lifts its head.
+  `fur_bands` and `fur_tuft` make the rings of longer hair.
+- **The moss** (`fur_shape` CUSHION) is a height over the ground with lumps, which make its rim uneven too, and a grid of cells.
+
+| GPU ms at 1080p, GPU held at 210 MHz and shared: only the ratios count | 2 m | 0.5 m | 0.2 m | 0.1 m |
+|---|---|---|---|---|
+| `life_furball` | 2.3 | 25 | 74 | 47 |
+| `life_caterpillar`, with 96 steps | 4.3 | 17 | 168 | 95 |
+| `life_moss`, with 96 steps | 1.9 | 5.3 | 26 | 23 |
+| `life_pangolin` | 8.0 | 16 | 57 | 46 |
+| `life_anemone` | 54 | 124 | 140 | 144 |
+
+They have 128 steps now, which took up to 1.2 times as long. With 96, rays that run along a hump ended among its hairs and drew a
+hard edge; from about 0.25 m, 13% of the caterpillar's pixels were off. With 128 it is 3%, and next to none from further away.
+At 3 to 20 m 0.1 to 0.35% of the pixels jump without anti-aliasing, and 0.02 to 0.22% with TAA or FSR 2.
+
+Limits: hairs do not throw shadows on each other or on the ground one by one, and a caterpillar bends up and down only, not to its sides.
 
 ## Rebuilding the baseline scenes
 
