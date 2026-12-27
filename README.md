@@ -3783,8 +3783,8 @@ so there are no milliseconds to go with them.
 | `life_hydra`, body | 0.99 | 0.89 | 1.06 | 1.10 | 1.12 | 1.33 |
 
 Old and new in turn in one process, one or two rounds, 1080p, on a GPU as hot and shared as before. An
-earlier round had up to 1.19 at 2 m. A camera in a creature's box has twice the steps (`max_steps`), or the
-background shows along the edges of its arms.
+earlier round had up to 1.19 at 2 m. A camera in the box of a creature, a fern or a tree has twice
+the steps (`max_steps`), or the background shows along the edges of its arms and leaves.
 
 **Bark** has real cracks, cut into the wood (`Screenshots/raymarch_detail/bark.jpg`: on the left the painted
 bark from 0.3 m, then the cracks from 3, 1, 0.3 and 0.1 m; the vine from 0.15 m, and from 1 to 0.06 m). Plates are cut by finer cracks,

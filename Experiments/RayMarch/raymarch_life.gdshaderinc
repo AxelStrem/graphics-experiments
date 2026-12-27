@@ -292,9 +292,9 @@ void fragment() {
 	float start = max(max(to_front.x, max(to_front.y, to_front.z)), detail_levels > 0.0 ? min(near_plane, 0.03) : 0.03);
 	from += rd * start;
 	along = start;
-#ifdef LIFE_CREATURE
-	// Rays along the edge of an arm creep past what grows on it: with too few steps, the background
-	// shows there.
+	// Rays along the edge of an arm or a leaf creep past what grows on it: with too few steps, the
+	// background shows there. The others gain little by more, and a vine's leaves get dark specks.
+#if defined(LIFE_CREATURE) || defined(LIFE_FERN)
 	if (detail_levels > 0.0) {
 		steps *= 2;
 	}

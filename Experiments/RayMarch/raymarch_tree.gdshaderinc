@@ -212,6 +212,11 @@ void fragment() {
 	float start = max(max(to_front.x, max(to_front.y, to_front.z)), detail_levels > 0.0 ? min(near_plane, 0.05) : 0.05);
 	from += rd * start;
 	along = start;
+	// Rays that creep along the needles and leaves up close: with too few steps, the background shows
+	// between them, or they come out too thick.
+	if (detail_levels > 0.0) {
+		steps *= 2;
+	}
 #endif
 	vec3 to_back = (sign(safe) * hull_half - from) / safe;
 	float last = min(to_back.x, min(to_back.y, to_back.z));
