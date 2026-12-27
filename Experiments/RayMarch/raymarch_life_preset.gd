@@ -283,6 +283,22 @@ func wrap_material(mesh: BoxMesh) -> ShaderMaterial:
 	return mat
 
 
+## The material that draws the picture that stands for it far away, for a RayMarchImpostors; null where there is none.
+func capture_material(mesh: BoxMesh) -> ShaderMaterial:
+	if not can_impostor():
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = load("%s/capture_%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), _skinned()])
+	_tell(mat, mesh)
+	mat.set_shader_parameter("max_steps", max_steps)
+	return mat
+
+
+## A vine is one with its column, and fur has a light of its own.
+func can_impostor() -> bool:
+	return kind != Kind.VINE and fur_length <= 0.0
+
+
 func can_wrap() -> bool:
 	return wrap_texels > 1 and (kind == Kind.FERN or kind == Kind.TENDRIL or kind == Kind.BUDS or kind == Kind.CREATURE and fur_length <= 0.0)
 

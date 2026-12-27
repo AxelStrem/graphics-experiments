@@ -3787,6 +3787,59 @@ The medians of rounds that take all in turn, on a shared and hot GPU: compare th
   same picture but for rounding. In the garden that alone takes off 10 to 21%, and the wraps up to 11% more;
   seen from above, where all is small, they cost 4% instead.
 
+### Impostors for hundreds of living things
+
+With `impostor` on, a `FractalObject` with a living preset is drawn as a picture of itself once it is less than 140 pixels
+large. **Meadow of hundreds** (`Scenes/Experiments/RayMarchMeadow`, in the menu under Ray marching > Plants and creatures) has 280 of
+them. `Screenshots/raymarch_impostors/compare.jpg` shows them marched and as impostors, and `Meadow/bench.mp4` a walk through.
+
+```
+godot --headless --path . -s res://Experiments/RayMarch/tools/build_meadow.gd
+godot --path . -s res://Experiments/RayMarch/tools/impostor_test.gd -- check|stills|motion|change|cost|walk [--out <dir>] [--preset <a,b>] [--pixels 140,80] [--set below_pixels=200.0]
+```
+
+**To use it:** tick `impostor`. The first such object makes a `RayMarchImpostors` node by itself; put one into the scene to change its
+settings: `below_pixels`, `fade_time`, `most_wrong`, `texels_a_frame`, `fineness`, `atlas_size`, `sun`.
+
+**How it works** (`raymarch_impostors.gd`, `life_capture.gdshaderinc`, `life_impostor.gdshader`):
+
+- **The same formulas draw the picture** (`life_surface.gdshaderinc` is shared), with a ray for each texel: colour, normal, depth, glow,
+  roughness, occlusion and the light that goes through. No light is in it, so sun, shadows and other meshes work on it as on the marched one.
+- **From where the camera is, not from fixed sides.** A thing has an older and a newer picture and shows the one fading into the other. When the
+  newer is about a third of a pixel wrong, by how the view has turned and how the thing sways, the older one is drawn anew. The worst go first, up
+  to 60000 texels a frame. The depth in the picture mends small turns of the view in between.
+- **A third picture from the sun** gives the shadow its true shape.
+- **One atlas and one draw call** for all, 64 MB at 2048 x 2048. The meadow's things use 1.2 to 4 of its 4.2 million texels, so 0.07 to 0.23 MB each.
+  Where it is full, new pictures get coarser.
+- **The change over** takes 0.3 s: each pixel goes from one to the other at a time of its own. It goes back only at 1.15 times the size.
+
+| GPU ms, 1920x1080, RTX 3090, 280 things | ground alone | all marched | with impostors | impostors among them |
+|---|---|---|---|---|
+| Shot A, on the path | 1.4 | 11.9 | 6.1 | 272 |
+| Shot B, the middle | 0.8 | 10.7 | 7.1 | 260 |
+| Shot C, looking back | 0.8 | 9.6 | 4.9 | 265 |
+| Shot D, low | 0.8 | 8.3 | 4.2 | 247 |
+| Shot E, from above | 0.9 | 9.7 | 2.8 | 274 |
+| A walk of 80 m in 10 s, the middle frame | | 17.7 | 8.4 | |
+| its slowest frame | | 26.9 | 18.5 | |
+
+- **The impostors take about 1 ms in all**, 0.5 to 0.6 of it for new pictures (up to 1 ms with the GPU hot). The rest of the time is the 6 to 33 things
+  still marched. On the CPU they take 0.9 to 1.2 ms, on the walk 1.4 and at most 2.5.
+- **`below_pixels = 200`** has 5 to 12 fewer things marched, and in the shots took 15 to 57% of the time of marching all, against 29 to 67% with 140. The pictures
+  are as close, but the swap of a large one is easier to see.
+- **How close:** at 140 pixels the marched and the pictured one differ in fewer pixels than the marched one does from itself seen
+  half a pixel to the side, for all 13 presets (`stills`). At 80 and 40 pixels so for most; the pangolin differs more, and at 40 the tendril and the
+  ember buds a little. With a picture taken 3 degrees off it holds for nearly all; at 8 degrees gaps open between leaves, but it is drawn anew long before.
+- **On the walk** no frame changes more pixels than the same frame marched does (0.92 times as many at most).
+
+The walk and the shots were timed at different heats of the GPU: compare within a row.
+
+Limits:
+
+- Not for the vine, which is one with its column, nor for what wears fur, which has a light of its own: they are marched at any size.
+- One camera, the viewport's current one, and one sun. Other lights are lit by, but their shadows have the shape that the sun sees.
+- When the view turns fast round a thing (30 degrees a second), the frames in which its picture is swapped change about twice as many pixels as a marched one's.
+
 ### Ever finer detail up close
 
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down

@@ -30,6 +30,7 @@ carved as the camera comes near.
 | `pattern_seed` | Makes objects of one preset differ, if the preset has a `drift_seed` (`vertigo`, `overgrown`, `ruins`). |
 | `cell`, `shell_depth` | The size of the pattern's cells and the depth of the carving, in metres. 0: the preset's. |
 | `shadows` | `CHEAP` is hard to tell from `FULL`. `PLAIN` casts the plain mesh's. |
+| `impostor` | For a living thing (`life_*`) without fur: far away, a picture of it is drawn instead, lit and with a shadow. For a scene with hundreds. The node `RayMarchImpostors` has the settings. |
 | `view_scale` | Set it to the viewport's `scaling_3d_scale` when using FSR 2. |
 | `collider` | A collider of the plain mesh. Under a physics body it is a shape of that body. |
 

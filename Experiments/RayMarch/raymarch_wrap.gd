@@ -69,7 +69,7 @@ func tell(parameter: String, value: Variant) -> void:
 func _follow() -> void:
 	var view := _object.get_viewport()
 	var camera := view.get_camera_3d() if view != null else null
-	if camera == null or not _object.is_visible_in_tree() or not _seen(camera):
+	if camera == null or not _object.is_visible_in_tree() or _object.is_only_impostor() or not _seen(camera):
 		render_target_update_mode = UPDATE_DISABLED
 		return
 	var from := camera.get_camera_transform().origin

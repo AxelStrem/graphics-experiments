@@ -14,6 +14,7 @@ the pass that a camera inside its box sees. So has each living thing, life_<kind
 and life_creature_fur.gdshader has hairs on it, as have life_creature_fur_arm.gdshader, which is long,
 and life_creature_fur_flat.gdshader, a cushion. With a wrap (life_wrap.gdshaderinc) there are
 life_<kind>_wrap.gdshader, and wrap_<kind>.gdshader (with a skin <kind>_<family>), which draws it.
+capture_<kind>.gdshader, named alike, draws the picture that stands for it far away (life_capture.gdshaderinc).
 
     python Experiments/RayMarch/tools/gen_shaders.py
 
@@ -31,6 +32,8 @@ TREES = ["broad", "fir"]
 LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature"]
 # Those with a wrap, which is drawn by a shader of its own.
 WRAPPED = [("fern", ""), ("tendril", ""), ("buds", ""), ("creature", "")] + [("creature", family) for family in FAMILIES]
+# Those with an impostor. A vine is one with its column, and fur has a light of its own.
+PICTURED = WRAPPED + [("rosette", "")]
 # What wears fur: a ball, a long body along an arm, a cushion.
 FUR = {"fur": "", "fur_arm": "#define FUR_ARM\n", "fur_flat": "#define FUR_FLAT\n"}
 
@@ -90,12 +93,12 @@ for kind, skin, wrap in ([(kind, "", False) for kind in LIVING] + [("creature", 
             '#include "res://Experiments/RayMarch/raymarch_life.gdshaderinc"\n',
             encoding="utf-8", newline="\n")
         written += 1
-for kind, skin in WRAPPED:
-    (out / f"wrap_{kind}{'_' + skin if skin else ''}.gdshader").write_text(
-        "// Written by tools/gen_shaders.py; see life_wrap.gdshaderinc.\n"
+for what, kind, skin in [("wrap", *of) for of in WRAPPED] + [("capture", *of) for of in PICTURED]:
+    (out / f"{what}_{kind}{'_' + skin if skin else ''}.gdshader").write_text(
+        f"// Written by tools/gen_shaders.py; see life_{what}.gdshaderinc.\n"
         f"shader_type canvas_item;\n\n#define LIFE_{kind.upper()}\n"
         + (f"#define SKIN_{skin.upper()}\n" if skin else "") +
-        '#include "res://Experiments/RayMarch/life_wrap.gdshaderinc"\n',
+        f'#include "res://Experiments/RayMarch/life_{what}.gdshaderinc"\n',
         encoding="utf-8", newline="\n")
     written += 1
 print(f"wrote {written} shaders to {out}")

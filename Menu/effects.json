@@ -270,6 +270,11 @@
 							"title": "Garden of living things",
 							"description": "Ferns that uncurl as you come near, tendrils, vines, flowers, anemones, jellyfish and a hydra, growing from the ground and out of walls carved by the other fractals. All of it formulas, and all of it moves.",
 							"folder": "res://Scenes/Experiments/RayMarchLife"
+						},
+						{
+							"title": "Meadow of hundreds",
+							"description": "280 ferns, flowers, anemones, jellyfish and others on both sides of a path. Those far away are pictures of themselves, drawn anew all the time, lit and with shadows: walk towards one and look for the moment it changes.",
+							"folder": "res://Scenes/Experiments/RayMarchMeadow"
 						}
 					]
 				}

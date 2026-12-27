@@ -30,6 +30,7 @@ FILES = [
     "raymarch_tree_preset.gd", "raymarch_tree.gdshaderinc", "sdf_tree.gdshaderinc", "sdf_detail.gdshaderinc",
     "raymarch_life_preset.gd", "raymarch_life.gdshaderinc", "sdf_life.gdshaderinc",
     "life_pose.gdshaderinc", "life_wrap.gdshaderinc", "raymarch_wrap.gd",
+    "life_surface.gdshaderinc", "impostor_view.gdshaderinc", "life_capture.gdshaderinc", "life_impostor.gdshader", "raymarch_impostors.gd",
     "raymarch_fur.gdshaderinc", "sdf_fur.gdshaderinc",
     "tools/bake_fields.gd", "tools/bake_field.glsl",
     "tools/bake_trees.gd", "tools/bake_tree.gdshaderinc", "tools/bake_tree_broad.gdshader", "tools/bake_tree_fir.gdshader",
@@ -78,7 +79,7 @@ def main():
             # Its table is of this project's models.
             text = once(r'^const SCENE := "[^"]*"$', 'const SCENE := ""', text)
             text = once(r"^const MESHES := \{.*?^\}$", "const MESHES := {}", text)
-        if args.stock and f.parent.name == "shaders" and f.suffix == ".gdshader" and "shader_type spatial" in text:
+        if args.stock and f.suffix == ".gdshader" and "shader_type spatial" in text:
             modes = [line for line in FORK_MODES if line in text]
             if len(modes) != 1:
                 sys.exit(f"export_addon: {name} does not have the render modes to leave out")

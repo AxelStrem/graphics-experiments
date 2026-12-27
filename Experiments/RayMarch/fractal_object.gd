@@ -67,6 +67,13 @@ enum Shadows { FULL, CHEAP, PLAIN }
 		view_scale = value
 		_set_all("view_scale", value)
 
+## Far away, a picture of it is shown instead, lit and with depth, drawn anew as the camera and the thing move
+## (RayMarchImpostors, whose node has the settings): for a scene with very many. For a RayMarchLifePreset without fur that is no VINE.
+@export var impostor := false:
+	set(value):
+		impostor = value
+		_queue_build()
+
 @export_group("Collision")
 ## Makes a collider of the plain mesh when the game runs, or of a tree's trunk or
 ## a creature's body alone. Under a physics body it becomes a
@@ -86,6 +93,8 @@ var _ranges: Array[Dictionary] = []
 var _collision: Node3D
 # Draws what the carved material finds its way by, for a preset that asks for it.
 var _wrap: RayMarchWrap
+# Draws the pictures of it, among those of others.
+var _impostors: RayMarchImpostors
 var _queued := false
 var _preset_seen := 0
 
@@ -105,9 +114,12 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_drop_collider()
+	_leave_impostors()
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and _impostors != null:
+		_impostors.moved(self)
 	# The materials go before the renderer's instance does, which must not ask for them then.
 	if what == NOTIFICATION_PREDELETE:
 		for s in _carved.size():
@@ -148,6 +160,7 @@ func build() -> void:
 	if _wrap != null:
 		_wrap.free()
 		_wrap = null
+	_leave_impostors()
 	if mesh != null and preset != null:
 		var fitted := preset
 		if cell > 0.0 or shell_depth > 0.0:
@@ -160,6 +173,9 @@ func build() -> void:
 		if fitted is RayMarchLifePreset and fitted.can_wrap() and get_carved_material() != null and not Engine.is_editor_hint():
 			_wrap = RayMarchWrap.new(self, fitted, get_carved_material())
 			add_child(_wrap, false, Node.INTERNAL_MODE_BACK)
+		if impostor and is_inside_tree() and fitted is RayMarchLifePreset and fitted.can_impostor() and get_carved_material() != null and not Engine.is_editor_hint():
+			# Once all of the scene is there, as it may have a node with settings of its own.
+			_join_impostors.call_deferred(fitted)
 		_set_all("drift_own_seed", pattern_seed)
 		_set_all("shadow_mode", _shadow_mode())
 		_set_all("view_scale", view_scale)
@@ -167,6 +183,11 @@ func build() -> void:
 	old.clear()
 	_make_collider()
 	update_configuration_warnings()
+
+
+## Whether nothing of it is marched, as it is far away and has an impostor.
+func is_only_impostor() -> bool:
+	return _impostors != null and _impostors.has_all_of(self)
 
 
 ## The carved material of a surface, or null: for a parameter this node does not have.
@@ -267,6 +288,8 @@ func _set_in(mat: ShaderMaterial, parameter: String, value: Variant) -> void:
 		(mat.next_pass as ShaderMaterial).set_shader_parameter(parameter, value)
 	if _wrap != null:
 		_wrap.tell(parameter, value)
+	if _impostors != null:
+		_impostors.tell(self, parameter, value)
 
 
 func _make_collider() -> void:
@@ -301,6 +324,25 @@ func _make_collider() -> void:
 	body.add_child(shape)
 	_collision = body
 	add_child(body, false, Node.INTERNAL_MODE_BACK)
+
+
+func _join_impostors(fitted: RayMarchLifePreset) -> void:
+	var carved := get_carved_material()
+	if _impostors != null or not is_inside_tree() or not impostor or carved == null:
+		return
+	_impostors = RayMarchImpostors.of(get_viewport())
+	_impostors.join(self, fitted)
+	# What it has been told since.
+	for key: String in ["drift_own_seed", "grown", "life_speed", "life_moment", "open_near", "open_far", "open_least", "open_most"]:
+		var value: Variant = carved.get_shader_parameter(key)
+		if value != null:
+			_impostors.tell(self, key, value)
+
+
+func _leave_impostors() -> void:
+	if is_instance_valid(_impostors):
+		_impostors.leave(self)
+	_impostors = null
 
 
 func _drop_collider() -> void:
