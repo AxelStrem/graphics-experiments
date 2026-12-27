@@ -9,6 +9,7 @@ wrap_texels = 64
 hull_size = Vector3(3.3, 2.1, 3.3)
 arm_count = 7
 arm_rings = 2
+arms_asked = 3
 arm_length = 2.6
 arm_inner = 0.75
 arm_radius = Vector2(0.018, 0.0035)

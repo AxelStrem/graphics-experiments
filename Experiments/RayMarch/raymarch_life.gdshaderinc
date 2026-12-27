@@ -47,7 +47,7 @@ uniform int max_steps = 64;
 uniform float relaxation : hint_range(0.1, 1.0) = 0.85;
 uniform float hit_pixels = 0.5;
 // How much more counts as a hit with each step after the first quarter of max_steps.
-uniform float creep = 0.04;
+uniform float creep = 0.01;
 uniform float view_scale = 1.0;
 
 uniform int shadow_mode = 1;
@@ -320,8 +320,8 @@ void fragment() {
 	float little = 0.15 * 2.0 * hull_half.x / (wrap_grid.x - 1.0);
 	if (wrapped) {
 		// The way to it takes none of the steps, so fewer are as good, by the pictures against one of tiny
-		// steps: half of them from afar, and most of them close by.
-		steps = int(float(steps) * mix(0.5, 0.8, 1.0 / (1.0 + away / hull_half.x)));
+		// steps: two thirds of them from afar, and nearly all close by.
+		steps = int(float(steps) * mix(0.67, 1.0, 1.0 / (1.0 + away / hull_half.x)));
 	}
 #endif
 #ifdef COUNTING

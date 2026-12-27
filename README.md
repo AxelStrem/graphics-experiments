@@ -3701,6 +3701,29 @@ In the garden the pool and the reef take about 8% less, the other views 0 to 7%,
   meet. 1.2 gains 0 to 9%; at 1.4 and more, going back costs what is gained. A faster `creep`, or fewer steps, spare next to
   nothing and make the edges worse.
 
+### Missing pieces of living things
+
+Close up, pieces of the tendril's leaves, the ferns' fronds and the jelly's arms used to go missing for moments. There were
+three reasons:
+
+- **The tendril's leaves lean, and the rows they were looked for in did not.** Now the rows lean too, and the leaves have their
+  whole tips, which were cut straight before.
+- **A third arm can be nearer than the two at a place's angle**, as arms slant to their sides. With `arms_asked = 3` a preset
+  asks that one too, where it may matter and the camera is within about 8 m (at 1080p). `life_tendril`, `life_fern` and
+  `life_fern_night` do. The others gain little by it and ask two.
+- **Rays along edges counted as hits too soon.** `creep` is 0.01 instead of 0.04 for all living forms, and with a wrap a
+  third more steps are allowed.
+
+`life_test.gd -- holes` counts places of 16 x 16 pixels with a quarter of them off, in 12 pictures close by, against an exact march:
+
+| without a wrap | two arms asked | three |
+|---|---|---|
+| `life_tendril` | 68 | 21 |
+| `life_fern` | 48 | 4 |
+| `life_fern_night` | 34 | 14 |
+
+It costs these three 14 to 26% more GPU time from 0.4 m, 35 to 40% filling the view, and nothing that can be told from afar.
+
 ### A tight wrap for living things
 
 Most rays through a form's box hit nothing, and find that out by asking its costly formula. With
@@ -3711,7 +3734,7 @@ the formula is only asked close to the thing. `life_fern`, `life_fern_night`, `l
 the romanesco and the ember buds are compact, gain nothing or lose, and go without.
 
 ```
-godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|still|walk|count|cost [--preset <a,b>] [--wrap 32,64,96] [--cells 6,9] [--views far,close] [--vary relaxation=1.0,creep=0.1]
+godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|still|walk|holes|count|cost [--preset <a,b>] [--wrap 32,64,96] [--cells 6,9] [--views far,close] [--vary relaxation=1.0,creep=0.1] [--against arms_asked=3]
 ```
 
 - **It is drawn anew each frame**, in the pose of that frame (`raymarch_wrap.gd`, `life_wrap.gdshaderinc`), by the
@@ -3720,7 +3743,7 @@ godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|still|wa
   first frame), the thing is marched as without it.
 - **It is coarser the smaller the thing is in the picture**, 9 pixels to a cell, and below 120 pixels there is none. Only the
   part of the texture that the grid needs is drawn. The wraps of 30 things take 6 to 9% of the time of drawing them.
-- **Fewer steps.** The way there takes no steps of the march now, so its limit is 20 to 50% lower for the same quality.
+- **Fewer steps.** The way there takes no steps of the march now, so its limit is up to a third lower for the same quality.
 
 | GPU ms, 1920x1080, one thing on the ground | the ground | without | with 64 |
 |---|---|---|---|

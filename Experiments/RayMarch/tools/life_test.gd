@@ -20,6 +20,8 @@ extends SceneTree
 ##             and moments; fails if a wrap is further off than none. Then a walk up to it as it moves,
 ##             drawn without, with, and with such steps, in the same frames
 ##   still, walk   only the one or the other of the above
+##   holes     in how many places something is missing, from 12 places close by and between its parts, each way
+##             against an exact march of its own, so that a change of the shape itself can be tried too
 ##   count     how many steps, and reads of the wrap, the rays take, with each size of wrap
 ##   cost      GPU ms of each with each size of wrap and without, from each view, and of 30 at once
 ##   bench     GPU ms of each filling the view, and of the garden: life_bench.json
@@ -28,7 +30,7 @@ extends SceneTree
 ##
 ## With cost, --cells <n,n> compares pixels to a cell of the wrap instead, and --views <far,close> times only those.
 ##
-## --vary <change,change> has still, walk, count and cost compare the presets as they are with each of these changes
+## --vary <change,change> has still, walk, holes, count and cost compare the presets as they are with each of these changes
 ## instead of the sizes of wrap: a preset's property, a shader's parameter, or in capitals a #define for its
 ## shaders, more than one joined by +, as in relaxation=1.0,creep=0.1+max_steps=48. One that changes nothing, x=1,
 ## shows how far two timings of the same are apart.
@@ -50,6 +52,8 @@ var _set := {}
 var _param := {}
 var _wraps: PackedStringArray = []
 var _vary: PackedStringArray = []
+## What the exact march of holes has besides, as a way of --vary.
+var _against := {}
 ## Shaders with a define added, by their code.
 var _defined := {}
 ## Pixels to a cell of the wrap, and views, for cost.
@@ -78,6 +82,10 @@ func _initialize() -> void:
 				_wraps = args[i + 1].split(",", false); i += 1
 			"--vary":
 				_vary = args[i + 1].split(",", false); i += 1
+			"--against":
+				for pair in args[i + 1].split("+"):
+					_against[pair.get_slice("=", 0)] = str_to_var(pair.get_slice("=", 1))
+				i += 1
 			"--cells":
 				_cells = args[i + 1].split(",", false); i += 1
 			"--views":
@@ -98,7 +106,7 @@ func _initialize() -> void:
 			if load(PRESETS.path_join(f)) is RayMarchLifePreset:
 				_presets.append(f.get_basename())
 	await process_frame
-	if not mode in ["check", "sheet", "near", "overstep", "fit", "motion", "dolly", "bench", "seeds", "wrap", "still", "walk", "count", "cost"]:
+	if not mode in ["check", "sheet", "near", "overstep", "fit", "motion", "dolly", "bench", "seeds", "wrap", "still", "walk", "holes", "count", "cost"]:
 		printerr("life_test: no mode %s" % mode)
 		quit(1)
 		return
@@ -376,7 +384,7 @@ func _with_wraps() -> Array[int]:
 	return sizes
 
 
-## What still, walk and cost compare, the first with each of the others: no wrap with each size of it, or with
+## What still, walk, holes and cost compare, the first with each of the others: no wrap with each size of it, or with
 ## --vary the presets as they are with each of its changes.
 func _ways() -> Array[Dictionary]:
 	var ways: Array[Dictionary] = []
@@ -586,6 +594,61 @@ func _walk_ways(ways: Array[Dictionary]) -> void:
 					% [title, own_seed, ways[i - 1].name, off[i], off[1], cut[i], mended[i], changed[i], most[i]], off[i] < 1.2 * off[1] + 0.02 and cut[i] < 1.5 * mended[i] + 5)
 		for o in things:
 			o.free()
+
+
+## Each way against its own exact march, as walk only says what is cut in one way and not in another. A place
+## is 16 x 16 pixels, and counts where a quarter of them are off: single pixels along edges are no holes.
+func _holes() -> void:
+	const FRAMES := 12
+	var ways := _ways()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var size := Vector2i(640, 480)
+	var stage := _plain(size)
+	for title in _presets:
+		var p := _preset(title, true)
+		var h := p.hull_size
+		for way in ways:
+			var exact := way.duplicate()
+			exact.merge(_against, true)
+			exact.merge({"wrap_texels": 0, "relaxation": p.relaxation * 0.2, "max_steps": 1500, "creep": 0.0}, true)
+			var pair: Array[FractalObject] = [_put_way(stage[0], title, exact, true), _put_way(stage[0], title, way, true)]
+			for o in pair:
+				o.shadows = FractalObject.Shadows.FULL
+				# Its shaders are not ready in the first few frames.
+				await _picture(stage[0], 20)
+				o.visible = false
+			var places := 0
+			var frames := 0
+			var worst := 0
+			var off := 0.0
+			for f in FRAMES:
+				var angle := f * 2.4
+				var out := lerpf(0.25, 0.6, fmod(f * 0.618, 1.0))
+				var high := h.y * lerpf(0.25, 0.8, fmod(f * 0.31, 1.0))
+				_look(stage[1], Vector3(cos(angle) * out * h.x, high, sin(angle) * out * h.z), Vector3(0, h.y * 0.4, 0), 55.0)
+				var pictures: Array[Image] = []
+				for o in pair:
+					o.visible = true
+					o.pattern_seed = fmod(f * 0.37, 1.0)
+					_open(o, [1.0, 0.8, 0.6][f % 3])
+					o._set_all("life_moment", 7.3 * f)
+					var img := await _picture(stage[0], 3)
+					o.visible = false
+					img.convert(Image.FORMAT_RGBA8)
+					pictures.append(img)
+				var numbers := pictures.map(func(img: Image) -> PackedInt32Array: return img.get_data().to_int32_array())
+				var got := _compare(numbers[0], numbers[0], numbers[1], size.x)
+				places += int(got[3])
+				frames += int(got[3] > 0.0)
+				off += got[1] / FRAMES
+				if got[3] > worst:
+					worst = int(got[3])
+					for k in 2:
+						pictures[k].save_png(_out.path_join("holes_%s_%s%s.png" % [title, way.name.replace(" ", "_"), "_exact" if k == 0 else ""]))
+			print("life_test: holes %-16s %-32s %4d places, in %2d of %d pictures, %3d at worst; %.3f%% of the pixels are off" % [title, way.name, places, frames, FRAMES, worst, off])
+			for o in pair:
+				o.free()
+	stage[0].free()
 
 
 ## Of three RGBA8 pictures, each pixel one number: how many pixels are off by the reference without a wrap

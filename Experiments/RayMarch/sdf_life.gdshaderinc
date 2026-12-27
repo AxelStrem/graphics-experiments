@@ -138,6 +138,8 @@ const float STORED = 64.0;
 // The arms: how many in a ring, how many rings, the first two unlike each other.
 uniform float arm_count = 9.0;
 uniform float arm_rings = 1.0;
+// How many of each ring a place asks how far they are, 2 or 3: those nearest by the angle round the axis.
+uniform int arms_asked = 2;
 uniform float arm_length = 1.0;
 // Each ring's length, against the one's outside it.
 uniform float arm_inner = 0.7;
@@ -413,7 +415,9 @@ float tendril(vec3 q, float footprint, float near, float own, inout vec4 trap, o
 	at = vec4(q.y, atan(q.z, q.x), 0.0, thick);
 	if (leaf_size > 0.0) {
 		float side = q.z < 0.0 ? 0.0 : 1.0;
-		float number = 2.0 * floor((q.y / leaf_gap - side) * 0.5 + 0.5) + side;
+		// The rows lean as the leaves do, or a leaf's tip would lie among the next one's places, and be cut.
+		float row = q.y - 0.75 * abs(q.z);
+		float number = 2.0 * floor((row / leaf_gap - side) * 0.5 + 0.5) + side;
 		number = clamp(number, 2.0 + side, 2.0 * floor(0.4 / leaf_gap) + side);
 		vec4 h = hash4(uint(number) + uint(own * 255.0) * 64u);
 		float place = number * leaf_gap;
@@ -427,7 +431,9 @@ float tendril(vec3 q, float footprint, float near, float own, inout vec4 trap, o
 		float tint;
 		float leaf = leaf_plate(p, long, leaf_outline(p, long, long * leaf_width), off, max(leaf_thick, 0.35 * footprint), near,
 				uint(number) + uint(q.z > 0.0), vein, tint) * 0.85;
-		trap.z = 0.5 * leaf_gap + abs(q.z);
+		// The next leaf on this side, at its widest, and those on the other side, which start at the stem.
+		float beside = slope.x * (2.0 * leaf_gap - abs(row - place)) - 1.3 * leaf_size * leaf_width;
+		trap.z = min(max(beside, 0.0), max(abs(q.z), 0.5 * d)) + 0.2 * leaf_gap;
 		if (leaf < d) {
 			d = leaf;
 			trap.x = LEAF;
@@ -1068,21 +1074,38 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 	float others = FAR;
 	float its_apart = FAR;
 #endif
+	// From afar, about 8 m in a picture 1080 pixels high, what a third arm would mend is too small to see.
+	int asked = footprint > 0.008 ? 2 : arms_asked;
+	// The most that an arm slants to its side, and how far from its root this place can be.
+	vec2 slanted = vec2(sin(0.25 * life_variety), cos(0.25 * life_variety));
+	float reach = length(vec2(away + arm_from.x, p.y - arm_from.y));
 	for (float ring = 0.0; ring < arm_rings; ring++) {
 		float place = turning - 0.5 * ring;
-		float first = floor(place);
-		// The two arms this place is between, if there are two.
-		float nearer = place - first > 0.5 ? 1.0 : 0.0;
-		for (int k = 0; k < (arm_count < 2.0 ? 1 : 2); k++) {
+		// The two arms this place is between, if there are two, the nearer first, and the next one beside that.
+		float nearest = floor(place + 0.5);
+		float beside = abs(place - nearest);
+		float to_side = place < nearest ? -1.0 : 1.0;
+		for (int k = 0; k < min(int(arm_count), asked); k++) {
+			if (k == 2) {
+				// How far it is at least: it lies in its plane, but that turns and slants away from where its
+				// angle says. So high up and near the axis it may be the nearest of all.
+				float turned = (1.0 + beside - 0.225 * life_variety) * TAU / arm_count;
+				float rest = away * sin(min(turned, 0.5 * PI)) * slanted.y - reach * slanted.x - ARM_WIDTH * arm_length * pow(arm_inner, ring);
+				if (rest > 0.5 * best) {
+					limit = min(limit, rest);
+					break;
+				}
+			}
 			vec4 h;
 			float size;
-			vec3 q = into_arm(p, first + (k == 0 ? nearer : 1.0 - nearer), ring, h, size);
+			vec3 q = into_arm(p, nearest + (k == 0 ? 0.0 : k == 1 ? to_side : -to_side), ring, h, size);
 			// It lies in its plane, but for its width, and is no longer than its length: often that
 			// says already that it is not the nearest.
 			float apart = max(abs(q.z), length(q) - 1.0) - ARM_WIDTH;
 			if (apart * size > best) {
 #ifdef LIFE_CREATURE
-				others = min(others, apart * size);
+				// Only of the two: the small arms are as long as these leave room for.
+				others = k < 2 ? min(others, apart * size) : others;
 #endif
 				continue;
 			}
@@ -1117,9 +1140,8 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 #endif
 			}
 		}
-		if (arm_count >= 2.0) {
-			float beside = place - first;
-			limit = min(limit, away * sin(min((0.4 + min(beside, 1.0 - beside)) * TAU / arm_count, 1.5)) + 0.03 * arm_length);
+		if (arm_count >= 2.0 && asked < 3) {
+			limit = min(limit, away * sin(min((0.4 + beside) * TAU / arm_count, 1.5)) + 0.03 * arm_length);
 		}
 	}
 	// The other arms are much like these two.

@@ -15,7 +15,7 @@ enum Fur { BALL, ARM, CUSHION }
 ## Exported here as they are in the shader, by these names: material_for() hands them over.
 const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open_near", "open_far", "open_least", "open_most",
 		"leaf_size", "leaf_width", "leaf_gap", "leaf_thick",
-		"arm_count", "arm_rings", "arm_length", "arm_inner", "arm_radius", "arm_from", "arm_lean", "arm_upright", "arm_bend",
+		"arm_count", "arm_rings", "arms_asked", "arm_length", "arm_inner", "arm_radius", "arm_from", "arm_lean", "arm_upright", "arm_bend",
 		"arm_curl", "arm_curl_from", "arm_curl_open", "arm_shrink", "arm_waves",
 		"frond_width", "frond_bare", "leaflets", "leaflet_lean", "leaflet_droop",
 		"body_half", "body_height", "body_bell", "body_thick", "body_ribs", "body_rib", "body_pulse", "body_bob", "body_blend", "arm_detail", "body_detail",
@@ -64,6 +64,9 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 ## How many in a ring, and how many rings, each arm_inner as long as the one outside it.
 @export_range(1, 24, 1) var arm_count := 9.0
 @export_range(1, 3, 1) var arm_rings := 1.0
+## How many arms of each ring the formula asks for every place. With 3, fewer pieces of them go missing close up where
+## arms slant and cross, for about an eighth more GPU time there: `holes` in tools/life_test.gd tells if it pays.
+@export_range(2, 3, 1) var arms_asked := 2
 @export var arm_length := 1.0
 @export var arm_inner := 0.7
 ## The radius at the root and at the tip.
