@@ -1,3 +1,5 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+# Builds of the project (Tools/build.ps1)
+/export/

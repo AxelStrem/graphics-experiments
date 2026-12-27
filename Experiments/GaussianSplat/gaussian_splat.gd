@@ -91,15 +91,24 @@ static func decode(path: String) -> Dictionary:
 	if not DECODERS.has(kind):
 		push_error("GaussianSplat: unknown splat format %s" % path.get_file())
 		return {}
-	var result: Dictionary = load(DECODERS[kind]).decode(path)
+	var file := _file_for(path)
+	var result: Dictionary = load(DECODERS[kind]).decode(file)
 	if kind == "ply" and not result.get("ok", false):
 		# A compressed .ply without the double extension: try that decoder too.
-		result = load(DECODERS["compressed.ply"]).decode(path)
+		result = load(DECODERS["compressed.ply"]).decode(file)
 	if not result.get("ok", false):
 		push_error("GaussianSplat: cannot decode %s: %s" % [path.get_file(), result.get("message", "")])
 		return {}
 	_decoded[path] = result["canonical"]
 	return result["canonical"]
+
+
+## Where to read a splat file from. An exported build has the files of data/, which Godot
+## ignores, beside its executable instead of in the pack (Tools/build.ps1).
+static func _file_for(path: String) -> String:
+	if OS.has_feature("template") and path.begins_with("res://") and not FileAccess.file_exists(path):
+		return OS.get_executable_path().get_base_dir().path_join(path.trim_prefix("res://"))
+	return path
 
 
 ## Draws the given canonical dictionary instead of a file (for generated clouds). It is

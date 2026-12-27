@@ -131,6 +131,37 @@ An effect that needs something at run time (a compositor on the WorldEnvironment
 a script on a node) must have it saved in its scene, as the capture tool needs anyway.
 The menu adds nothing but the walker and the colliders.
 
+## Building
+
+```
+powershell -ExecutionPolicy Bypass -File Tools/build.ps1
+```
+
+exports the project for Windows and Linux and leaves
+`export/graphics-experiments-windows-x86_64.zip` and
+`export/graphics-experiments-linux-x86_64.zip`, each a ready build that opens on the test
+menu; `export/` is not in git. When an export template is missing, or older than the fork's
+editor or last commit, it is rebuilt first, which takes longer: the Linux one in WSL, the
+Windows one with `scons` in the fork's worktree.
+
+- `-Plan` only says which templates are stale and what would be done.
+- `-SkipTemplates` rebuilds none, and stops if one is stale. Agents working on this project
+  use it, as they do not build the fork.
+- `-AllowStaleTemplates` rebuilds none, and exports with a stale one.
+- `-NoSplats` leaves out the Gaussian splat files, for a much smaller build whose Gaussian
+  splat scenes show no splats.
+
+On Linux the build needs `chmod +x graphics-experiments.x86_64` first, as the zip does not
+keep that.
+
+The presets are in `export_presets.cfg`. An export takes along only resources and what
+`include_filter` names: `Menu/effects.json` and the networks' `.json` and `.bin` files. A
+file of another kind that a scene reads by itself must be added there, in both presets. The
+splat files in `Experiments/GaussianSplat/data/` cannot be, as that folder has a
+`.gdignore`: the script copies those that the scenes under `Scenes/` name as `source_path`
+beside the executable, in the same subfolders, so keep them together. They are not in git
+either, and one that is missing on the machine gives a warning.
+
 ## Starting an experiment on a copy
 
 ```
