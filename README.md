@@ -2934,6 +2934,12 @@ is the median of the 2 or 3 bursts that passed; they differ by 0.3 ms in most ca
 the spread of each. For the same reason there is no `bench.json` of the flythrough, which
 cannot tell a disturbed frame from a slow one.
 
+**A ray that misses is thrown away after the march's loop**, not inside it: a `discard` in the loop slows all of
+it. The picture is the same but for rounding. Against the discard inside, both taking turns in one run at
+1920x1080, the GPU time is 15 to 23% less for the walls, 10 to 21% for the gallery, 23 to 36% for the carved
+models, 5 to 28% for a free set filling the view and 2 to 10% for the Citadel, whose rays mostly hit. The
+tables of the solids, sets, prefabs, carved models and trees on this page were measured before this.
+
 ### Looks
 
 `Screenshots/raymarch/themes.jpg` shows Blockout in three more themes, a row each:
@@ -3553,7 +3559,8 @@ distance and new trees from a number, for next to no memory. What they do not gi
 | 1920x1080, an EZ-Tree tree for each | 1.3 | 1.3 | 1.3 | 1.1 | 1.2 |
 
 Each number is the fastest frame of 14 bursts, as other programs used some of the GPU
-(`trees_bench.json`). So a marched tree is for a few that are looked at closely or are meant to be
+(`trees_bench.json`). Since the `discard` left the march's loop (see What it costs, above) one tree takes 2 to
+15% less than here, and the grove 3 to 8% less. So a marched tree is for a few that are looked at closely or are meant to be
 odd; a forest is for polygons. Rays through a crown differ a lot in length, and the
 longest of a group of pixels sets its time. That is why `max_steps` is as low as 64: a ray that
 runs out shows what is behind the tree.

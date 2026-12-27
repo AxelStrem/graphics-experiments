@@ -346,6 +346,8 @@ void fragment() {
 #ifdef SOLID_MESH
 	bool plain = false;
 #endif
+	// Thrown away after the loop only: a discard in it makes all of it slower.
+	bool missed = false;
 	if (IN_SHADOW_PASS && shadow_mode == 2) {
 		t = whole_shell();
 	} else {
@@ -376,7 +378,8 @@ void fragment() {
 					break;
 				}
 #endif
-				discard;
+				missed = true;
+				break;
 			}
 #ifdef DRIFT
 			t += min(d * relaxation, drifted_exit(p, rd, levels));
@@ -387,6 +390,9 @@ void fragment() {
 				eps = max(pixel * (along + t) * hit_pixels, 1e-4);
 			}
 		}
+	}
+	if (missed) {
+		discard;
 	}
 	vec3 hit = v_pos + rd * t;
 	if (IN_SHADOW_PASS) {

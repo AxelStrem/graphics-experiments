@@ -231,6 +231,8 @@ void fragment() {
 	// What the field cannot know: its own coarseness, the thin branches' swing, and the larger
 	// leaves far away.
 	float unsure = field_margin + 0.9 * field_texel + 1.5 * wind_swing + 1.2 * leaf_size * tree.leaf * clamp((tree.leaf - 1.0) * 3.0, 0.0, 1.0);
+	// Thrown away after the loop only: a discard in it makes all of it slower.
+	bool missed = false;
 	for (int i = 0; i < steps; i++) {
 		if (field_trees > 0.0) {
 			for (int k = 0; k < 48 && t <= last; k++) {
@@ -241,7 +243,8 @@ void fragment() {
 				t += open * shorter * s;
 			}
 			if (t > last) {
-				discard;
+				missed = true;
+				break;
 			}
 			eps = IN_SHADOW_PASS ? eps : max(pixel * (along + t) * hit_pixels, least * s);
 		}
@@ -262,11 +265,15 @@ void fragment() {
 		}
 		t += min(d * shorter, trap.z + max(eps, over));
 		if (t > last) {
-			discard;
+			missed = true;
+			break;
 		}
 		if (!IN_SHADOW_PASS) {
 			eps = max(pixel * (along + t) * hit_pixels, least * s);
 		}
+	}
+	if (missed) {
+		discard;
 	}
 	// Out of steps, with nothing here.
 	if (d > 3.0 * eps * (1.0 + creep * 0.75 * float(steps))) {
