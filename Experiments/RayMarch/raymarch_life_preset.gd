@@ -259,7 +259,7 @@ func material_for(mesh: Mesh) -> ShaderMaterial:
 
 
 func _pass(mesh: BoxMesh, which: String) -> ShaderMaterial:
-	var suffix: String = ["_fur", "_fur_arm", "_fur_flat"][fur_shape] if kind == Kind.CREATURE and fur_length > 0.0 else _skinned()
+	var suffix := _skinned()
 	if can_wrap():
 		suffix += "_wrap"
 	var path := "%s/life_%s%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), suffix, which]
@@ -283,10 +283,8 @@ func wrap_material(mesh: BoxMesh) -> ShaderMaterial:
 	return mat
 
 
-## The material that draws the picture that stands for it far away, for a RayMarchImpostors; null where there is none.
+## The material that draws the picture that stands for it far away, for a RayMarchImpostors.
 func capture_material(mesh: BoxMesh) -> ShaderMaterial:
-	if not can_impostor():
-		return null
 	var mat := ShaderMaterial.new()
 	mat.shader = load("%s/capture_%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), _skinned()])
 	_tell(mat, mesh)
@@ -294,17 +292,18 @@ func capture_material(mesh: BoxMesh) -> ShaderMaterial:
 	return mat
 
 
-## A vine is one with its column, and fur has a light of its own.
-func can_impostor() -> bool:
-	return kind != Kind.VINE and fur_length <= 0.0
-
-
 func can_wrap() -> bool:
 	return wrap_texels > 1 and (kind == Kind.FERN or kind == Kind.TENDRIL or kind == Kind.BUDS or kind == Kind.CREATURE and fur_length <= 0.0)
 
 
+func has_fur() -> bool:
+	return kind == Kind.CREATURE and fur_length > 0.0
+
+
 ## What a shader's name has for the skin.
 func _skinned() -> String:
+	if has_fur():
+		return ["_fur", "_fur_arm", "_fur_flat"][fur_shape]
 	return "_" + RayMarchSolid.FAMILIES[skin.family] if kind == Kind.CREATURE and skin != null else ""
 
 

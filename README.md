@@ -3790,18 +3790,18 @@ The medians of rounds that take all in turn, on a shared and hot GPU: compare th
 ### Impostors for hundreds of living things
 
 With `impostor` on, a `FractalObject` with a living preset is drawn as a picture of itself once it is less than 140 pixels
-large. **Meadow of hundreds** (`Scenes/Experiments/RayMarchMeadow`, in the menu under Ray marching > Plants and creatures) has 280 of
-them. `Screenshots/raymarch_impostors/compare.jpg` shows them marched and as impostors, and `Meadow/bench.mp4` a walk through.
+large. **Meadow of hundreds** (`Scenes/Experiments/RayMarchMeadow`, in the menu under Ray marching > Plants and creatures) has 340 of
+them, 60 of these moss. `Screenshots/raymarch_impostors/compare.jpg` shows them marched and as impostors, and `Meadow/bench.mp4` a walk through.
 
 ```
 godot --headless --path . -s res://Experiments/RayMarch/tools/build_meadow.gd
-godot --path . -s res://Experiments/RayMarch/tools/impostor_test.gd -- check|stills|motion|change|cost|walk [--out <dir>] [--preset <a,b>] [--pixels 140,80] [--set below_pixels=200.0]
+godot --path . -s res://Experiments/RayMarch/tools/impostor_test.gd -- check|stills|light|motion|change|cost|crowd|walk [--out <dir>] [--preset <a,b>] [--pixels 140,80] [--set below_pixels=200.0]
 ```
 
 **To use it:** tick `impostor`. The first such object makes a `RayMarchImpostors` node by itself; put one into the scene to change its
 settings: `below_pixels`, `fade_time`, `most_wrong`, `texels_a_frame`, `fineness`, `atlas_size`, `sun`.
 
-**How it works** (`raymarch_impostors.gd`, `life_capture.gdshaderinc`, `life_impostor.gdshader`):
+**How it works** (`raymarch_impostors.gd`, `life_capture.gdshaderinc`, `life_impostor.gdshaderinc`):
 
 - **The same formulas draw the picture** (`life_surface.gdshaderinc` is shared), with a ray for each texel: colour, normal, depth, glow,
   roughness, occlusion and the light that goes through. No light is in it, so sun, shadows and other meshes work on it as on the marched one.
@@ -3810,25 +3810,39 @@ settings: `below_pixels`, `fade_time`, `most_wrong`, `texels_a_frame`, `fineness
   to 60000 texels a frame. The depth in the picture mends small turns of the view in between.
 - **A third picture from the sun** gives the shadow its true shape.
 - **One atlas and one draw call** for all, 64 MB at 2048 x 2048. The meadow's things use 1.2 to 4 of its 4.2 million texels, so 0.07 to 0.23 MB each.
-  Where it is full, new pictures get coarser.
+  Where it is full, new pictures get coarser, and those that are finer than that are drawn anew, to make room.
+- **Fur** has a light of its own, along the hairs, so its impostors have a shader of their own too (`life_impostor_fur.gdshader`, one more draw call
+  where there is any) and their pictures hold which way the hairs go. With ordinary light they were 1.1 to 2.3 times as light as the marched ones
+  from most sides; so they are within 3% (`light`).
+- **A vine's** picture keeps its depth, so its column hides what is behind it as it does of the marched one.
 - **The change over** takes 0.3 s: each pixel goes from one to the other at a time of its own. It goes back only at 1.15 times the size.
 
-| GPU ms, 1920x1080, RTX 3090, 280 things | ground alone | all marched | with impostors | impostors among them |
+| GPU ms, 1920x1080, RTX 3090, 340 things | ground alone | all marched | with impostors | impostors among them |
 |---|---|---|---|---|
-| Shot A, on the path | 1.4 | 11.9 | 6.1 | 272 |
-| Shot B, the middle | 0.8 | 10.7 | 7.1 | 260 |
-| Shot C, looking back | 0.8 | 9.6 | 4.9 | 265 |
-| Shot D, low | 0.8 | 8.3 | 4.2 | 247 |
-| Shot E, from above | 0.9 | 9.7 | 2.8 | 274 |
-| A walk of 80 m in 10 s, the middle frame | | 17.7 | 8.4 | |
+| Shot A, on the path | 1.4 | 11.0 | 6.0 | 332 |
+| Shot B, the middle | 0.8 | 12.2 | 7.0 | 320 |
+| Shot C, looking back | 0.8 | 8.8 | 4.8 | 324 |
+| Shot D, low | 0.8 | 7.0 | 3.7 | 307 |
+| Shot E, from above | 0.8 | 9.1 | 2.8 | 334 |
+| A walk of 80 m in 10 s, the middle frame, without the moss | | 17.7 | 8.4 | |
 | its slowest frame | | 26.9 | 18.5 | |
 
+| GPU ms, 120 of one kind, about 100 pixels large, swaying (`crowd`) | ground alone | all marched | impostors | of that new pictures |
+|---|---|---|---|---|
+| `life_furball` | 0.3 | 2.8 | 0.6 | 0.03 |
+| `life_caterpillar` | 0.3 | 2.1 | 0.7 | 0.24 |
+| `life_moss` | 0.3 | 1.7 | 0.7 | 0.20 |
+| `life_vine`, with columns | 0.3 | 2.0 | 0.7 | 0.21 |
+
+Fur and vines are cheap to march from afar, so they gain less than most: 120 ferns (`life_fern`) go from 10.4 to 0.9 ms. This is with
+`--set atlas_size=4096`: so many so large fill the usual atlas, and their pictures would be coarser.
+
 - **The impostors take about 1 ms in all**, 0.5 to 0.6 of it for new pictures (up to 1 ms with the GPU hot). The rest of the time is the 6 to 33 things
-  still marched. On the CPU they take 0.9 to 1.2 ms, on the walk 1.4 and at most 2.5.
+  still marched. On the CPU they take 1.6 to 1.7 ms with the moss, 0.9 to 1.2 without; on the walk, without it, 1.4 and at most 2.5.
 - **`below_pixels = 200`** has 5 to 12 fewer things marched, and in the shots took 15 to 57% of the time of marching all, against 29 to 67% with 140. The pictures
   are as close, but the swap of a large one is easier to see.
 - **How close:** at 140 pixels the marched and the pictured one differ in fewer pixels than the marched one does from itself seen
-  half a pixel to the side, for all 13 presets (`stills`). At 80 and 40 pixels so for most; the pangolin differs more, and at 40 the tendril and the
+  half a pixel to the side, for all presets but two (`stills`): the furball (2.8 against 2.3%) and the moss (1.8 against 1.3%), whose edges are smooth in the picture, not grainy. At 80 and 40 pixels so for most; the pangolin differs more, and at 40 the tendril and the
   ember buds a little. With a picture taken 3 degrees off it holds for nearly all; at 8 degrees gaps open between leaves, but it is drawn anew long before.
 - **On the walk** no frame changes more pixels than the same frame marched does (0.92 times as many at most).
 
@@ -3836,7 +3850,6 @@ The walk and the shots were timed at different heats of the GPU: compare within 
 
 Limits:
 
-- Not for the vine, which is one with its column, nor for what wears fur, which has a light of its own: they are marched at any size.
 - One camera, the viewport's current one, and one sun. Other lights are lit by, but their shadows have the shape that the sun sees.
 - When the view turns fast round a thing (30 degrees a second), the frames in which its picture is swapped change about twice as many pixels as a marched one's.
 

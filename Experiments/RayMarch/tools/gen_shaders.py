@@ -32,10 +32,10 @@ TREES = ["broad", "fir"]
 LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature"]
 # Those with a wrap, which is drawn by a shader of its own.
 WRAPPED = [("fern", ""), ("tendril", ""), ("buds", ""), ("creature", "")] + [("creature", family) for family in FAMILIES]
-# Those with an impostor. A vine is one with its column, and fur has a light of its own.
-PICTURED = WRAPPED + [("rosette", "")]
 # What wears fur: a ball, a long body along an arm, a cushion.
 FUR = {"fur": "", "fur_arm": "#define FUR_ARM\n", "fur_flat": "#define FUR_FLAT\n"}
+# Those with an impostor.
+PICTURED = WRAPPED + [("rosette", ""), ("vine", "")] + [("creature", fur) for fur in FUR]
 
 out = Path(__file__).resolve().parent.parent / "shaders"
 out.mkdir(exist_ok=True)
@@ -96,8 +96,8 @@ for kind, skin, wrap in ([(kind, "", False) for kind in LIVING] + [("creature", 
 for what, kind, skin in [("wrap", *of) for of in WRAPPED] + [("capture", *of) for of in PICTURED]:
     (out / f"{what}_{kind}{'_' + skin if skin else ''}.gdshader").write_text(
         f"// Written by tools/gen_shaders.py; see life_{what}.gdshaderinc.\n"
-        f"shader_type canvas_item;\n\n#define LIFE_{kind.upper()}\n"
-        + (f"#define SKIN_{skin.upper()}\n" if skin else "") +
+        f"shader_type canvas_item;\n\n#define LIFE_{'FUR' if skin in FUR else kind.upper()}\n"
+        + (FUR[skin] if skin in FUR else f"#define SKIN_{skin.upper()}\n" if skin else "") +
         f'#include "res://Experiments/RayMarch/life_{what}.gdshaderinc"\n',
         encoding="utf-8", newline="\n")
     written += 1

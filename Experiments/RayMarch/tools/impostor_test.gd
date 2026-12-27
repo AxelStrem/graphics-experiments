@@ -7,12 +7,16 @@ extends SceneTree
 ##   check     what FractalObject and RayMarchImpostors promise; fails if any does not hold
 ##   stills    each preset marched, as an impostor just taken, and as one taken 3 and 8 degrees off, at each of
 ##             --pixels: stills.png, and how many pixels are off, against a marched one seen half a pixel to the side
+##   light     each marched and as an impostor, with the sun behind the camera, from the side, and behind the thing: light.png,
+##             how light the one is against the other, and how many pixels are off
 ##   motion    each swaying and turned round, marched and as an impostor: frames in <out>/motion/. Needs --fixed-fps 60 before the "--"
 ##   change    a walk up to each and back, by which it changes over: frames in <out>/change/, the same way
 ##   cost      GPU and CPU ms of the meadow from each of its shots, without its things, marched, and with impostors
 ##   walk      the same along its path: the middle, the 95th percentile and the slowest frame
+##   crowd     120 of each preset at once, swaying, at the first of --pixels: GPU ms marched and with impostors. Needs --fixed-fps 60 too, or
+##             few pictures fall in each frame
 ##
-## --set changes RayMarchImpostors.
+## A vine has a column to climb. --set changes RayMarchImpostors.
 
 const LifeTest := preload("res://Experiments/RayMarch/tools/life_test.gd")
 const PRESETS := "res://Experiments/RayMarch/presets"
@@ -55,11 +59,11 @@ func _initialize() -> void:
 	if _presets.is_empty():
 		for f in DirAccess.get_files_at(PRESETS):
 			var p := load(PRESETS.path_join(f)) as RayMarchLifePreset
-			if p != null and p.can_impostor():
+			if p != null:
 				_presets.append(f.get_basename())
 	await process_frame
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	if not mode in ["check", "stills", "motion", "change", "cost", "walk"]:
+	if not mode in ["check", "stills", "motion", "change", "cost", "walk", "light", "crowd"]:
 		printerr("impostor_test: no mode %s" % mode)
 		quit(1)
 		return
@@ -116,6 +120,14 @@ func _put(under: Node, title: String, still: bool, impostor: bool) -> FractalObj
 	o.impostor = impostor
 	o.position.y = box.size.y * 0.5
 	under.add_child(o)
+	if p.kind == RayMarchLifePreset.Kind.VINE:
+		var column := MeshInstance3D.new()
+		var round_one := CylinderMesh.new()
+		round_one.top_radius = p.column.z
+		round_one.bottom_radius = p.column.z
+		round_one.height = box.size.y
+		column.mesh = round_one
+		o.add_child(column)
 	return o
 
 
@@ -172,10 +184,11 @@ func _stills() -> void:
 		for k in _pixels.size():
 			var pixels := float(_pixels[k])
 			var marched := _put(vp, title, true, false)
-			marched.visible = false
+			# Not `visible`: a vine's column stays.
+			marched.layers = 0
 			_look(cam, marched.preset, pixels, 0.0, size.y)
 			var empty := await _picture(vp)
-			marched.visible = true
+			marched.layers = 1
 			var ours := await _picture(vp)
 			var shots: Array[Image] = [ours]
 			cam.rotate_object_local(Vector3.UP, 0.5 * deg_to_rad(30.0) / size.y)
@@ -201,6 +214,95 @@ func _stills() -> void:
 				sheet.blit_rect(one, Rect2i(0, 0, wide, high), Vector2i(j * wide, k * high))
 		sheet.save_png(_out.path_join("stills_%s.png" % title))
 		print("impostor_test: stills %-18s %% off, half a pixel aside, then taken 0, 3 and 8 degrees off:%s" % [title, report])
+
+
+## How light the pixels are that the thing covers, in the mean.
+func _lightness(a: Image, full: Image, empty: Image) -> float:
+	var sum := 0.0
+	var count := 0
+	for y in a.get_height():
+		for x in a.get_width():
+			if _far(full.get_pixel(x, y), empty.get_pixel(x, y)):
+				sum += a.get_pixel(x, y).srgb_to_linear().get_luminance()
+				count += 1
+	return sum / maxi(count, 1)
+
+
+func _light() -> void:
+	const ZOOM := 3
+	const SUNS := {"front": Vector3(-35, 25, 0), "side": Vector3(-30, 115, 0), "back": Vector3(-30, 205, 0), "above": Vector3(-80, 60, 0)}
+	var size := Vector2i(192, 144)
+	var stage := _stage(size)
+	var vp: SubViewport = stage[0]
+	var sun := vp.find_children("Sun", "DirectionalLight3D", true, false)[0] as DirectionalLight3D
+	var them := _impostors(vp)
+	them.below_pixels = 1000.0
+	them.fade_time = 0.0
+	for title in _presets:
+		var sheet := Image.create_empty(size.x * ZOOM * SUNS.size(), size.y * ZOOM * 2, false, Image.FORMAT_RGB8)
+		var report := ""
+		for k in SUNS.size():
+			sun.rotation_degrees = SUNS.values()[k]
+			var shots: Array[Image] = []
+			var empty: Image
+			for way in 2:
+				var o := _put(vp, title, true, way == 1)
+				_look(stage[1], o.preset, float(_pixels[0]), 0.0, size.y)
+				if way == 0:
+					o.layers = 0
+					empty = await _picture(vp)
+					o.layers = 1
+				shots.append(await _picture(vp, 12))
+				o.free()
+			report += "  %s %.2f, %.1f%%" % [SUNS.keys()[k], _lightness(shots[1], shots[0], empty) / _lightness(shots[0], shots[0], empty), _changed(shots[0], shots[1], empty)]
+			for way in 2:
+				shots[way].resize(size.x * ZOOM, size.y * ZOOM, Image.INTERPOLATE_NEAREST)
+				sheet.blit_rect(shots[way], Rect2i(Vector2i.ZERO, size * ZOOM), Vector2i(k, way) * size * ZOOM)
+		sheet.save_png(_out.path_join("light_%s.png" % title))
+		print("impostor_test: light %-18s" % title, report)
+
+
+func _crowd() -> void:
+	const COUNT := Vector2i(15, 8)
+	Engine.max_fps = 0
+	var stage := _stage(FULL)
+	var vp: SubViewport = stage[0]
+	var them := _impostors(vp)
+	them.fade_time = 0.0
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+	for atlas: SubViewport in [them._shapes, them._colors]:
+		RenderingServer.viewport_set_measure_render_time(atlas.get_viewport_rid(), true)
+	for title in _presets:
+		var things := []
+		for i in COUNT.x * COUNT.y:
+			var o := _put(vp, title, false, true)
+			var room := maxf(o.preset.hull_size.x, o.preset.hull_size.z) * 1.05
+			o.position += Vector3((i % COUNT.x - (COUNT.x - 1) * 0.5) * room, 0.0, (i / COUNT.x - (COUNT.y - 1) * 0.5) * room)
+			o.pattern_seed = fmod(i * 0.618, 1.0)
+			if o._wrap != null:
+				RenderingServer.viewport_set_measure_render_time(o._wrap.get_viewport_rid(), true)
+			things.append(o)
+		_look(stage[1], things[0].preset, float(_pixels[0]), 0.0, FULL.y, 35.0)
+		var results := {"ground": [], "marched": [], "impostors": []}
+		for round in 7:
+			for way: String in results:
+				for o: FractalObject in things:
+					o.layers = 0 if way == "ground" else 1
+				them.below_pixels = 1000.0 if way == "impostors" else 0.0
+				them._mesh.visible = way == "impostors"
+				for f in 90:
+					await RenderingServer.frame_post_draw
+					if f >= 60 and round > 0:
+						results[way].append(_frame_ms(vp, them, things))
+				if round == 0 and way != "ground":
+					vp.get_texture().get_image().save_png(_out.path_join("crowd_%s_%s.png" % [title, way]))
+		# Pictures come in some frames only, so of those the mean.
+		var mean := func(column: int) -> float:
+			return results.impostors.reduce(func(sum: float, r: PackedFloat64Array) -> float: return sum + r[column], 0.0) / results.impostors.size()
+		print("impostor_test: crowd %-18s ground %.2f, marched %.2f, impostors %.2f ms, of that pictures %.2f, %.1f a frame" % [title, _middle_of(results.ground, 0),
+				_middle_of(results.marched, 0), mean.call(0), mean.call(1), mean.call(4)])
+		for o: FractalObject in things:
+			o.free()
 
 
 ## The meadow in a viewport of its own: [viewport, scene, its impostors, its things].
@@ -499,6 +601,20 @@ func _check() -> void:
 	o.free()
 	await _picture(vp, 3)
 	_holds("all gone, all is free", them.taken_texels == 0 and them._forms.is_empty() and _tiles_hold(them) and them._free[0].size() == pow(them.atlas_size / 256.0, 2.0))
+	# Things that stand still, too many for a full atlas: they give room to each other all the same.
+	crowd.clear()
+	for i in 120:
+		crowd.append(_put(vp, "life_furball", true, true))
+		crowd[-1].position += Vector3((i % 15 - 7) * 0.9, 0, (i / 15 - 4) * 0.9)
+	_look(cam, crowd[0].preset, 100.0, 0.0, size.y, 35.0)
+	var until := Time.get_ticks_msec() + 15000
+	var all_have := func() -> bool:
+		return them._forms.size() == 120 and them._forms.all(func(form: RayMarchImpostors.Form) -> bool: return form.shown >= 1.0 and form.pictures[2].cell > 0.0)
+	while Time.get_ticks_msec() < until and not all_have.call():
+		await process_frame
+	_holds("in a full atlas each has its picture and its shadow", all_have.call() and _tiles_hold(them))
+	for one in crowd:
+		one.free()
 	var last := await _picture(vp, 4)
 	_look(cam, p, 60.0, 0.0, size.y)
 	last = await _picture(vp, 4)

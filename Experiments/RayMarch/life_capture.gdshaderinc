@@ -4,9 +4,11 @@
 //
 // It is drawn twice, into two atlases, as each has room for four numbers only:
 //   the shape    the normal in two numbers, how far behind the middle of the box it is, seen
-//                from where the picture is taken, and how much it glows with how rough it is;
+//                from where the picture is taken, and how much it glows with how rough it is, or of fur
+//                which way the hairs go;
 //   the colours  with `coloring`: the colour, and how much light goes through it with what shades it. It
-//                finds the place in the first and does not march again.
+//                finds the place in the first and does not march again, but for fur, whose colour is
+//                gathered all the way through the hairs.
 // All are plain numbers, no light in them. The sun's picture, for the shadow, has the shape alone.
 render_mode unshaded, blend_disabled;
 
@@ -14,6 +16,9 @@ render_mode unshaded, blend_disabled;
 #include "res://Experiments/RayMarch/life_pose.gdshaderinc"
 #include "res://Experiments/RayMarch/life_surface.gdshaderinc"
 #include "res://Experiments/RayMarch/impostor_view.gdshaderinc"
+#ifdef LIFE_FUR
+#include "res://Experiments/RayMarch/fur_gather.gdshaderinc"
+#endif
 
 uniform bool coloring = false;
 uniform sampler2D shapes : filter_nearest, repeat_disable;
@@ -50,6 +55,30 @@ void vertex() {
 #endif
 }
 
+// Along a ray from `t` on, until it meets something; false if it leaves the box, or ends in the open.
+bool march(vec3 rd, float detail, float pixel, float narrow, float last, inout float t, out float eps, out vec4 trap, out vec4 at) {
+	eps = max(pixel * t * hit_pixels, narrow);
+	float d = 0.0;
+	for (int i = 0; i < max_steps; i++) {
+		d = carved(picture_from + rd * t, detail, picture_of_sun ? FAR : pixel * t / (life_scale * max(grown, 1e-3)), trap, at);
+		if (d < eps * (1.0 + creep * max(float(i) - 0.25 * float(max_steps), 0.0))) {
+			break;
+		}
+		t += max(min(d * relaxation, trap.z), 0.5 * eps);
+		if (t > last) {
+			return false;
+		}
+		eps = max(pixel * t * hit_pixels, narrow);
+	}
+#ifdef LIFE_FUR
+	// fur_gather() goes on from anywhere.
+	if (!picture_of_sun) {
+		return true;
+	}
+#endif
+	return d <= 3.0 * eps * (1.0 + creep * 0.75 * float(max_steps));
+}
+
 void fragment() {
 	COLOR = vec4(0.0, 0.0, NOTHING, 0.0);
 	mat3 view = view_of(picture_from);
@@ -72,6 +101,29 @@ void fragment() {
 	vec4 trap = vec4(0.0);
 	vec4 at = vec4(0.0);
 
+#ifdef LIFE_FUR
+	// Where the shape has nothing, there is no colour to look for.
+	bool any = !coloring || texelFetch(shapes, ivec2(FRAGCOORD.xy), 0).b < 0.5 * NOTHING;
+	float eps;
+	if (coloring) {
+		COLOR = vec4(0.0);
+	}
+	if (any && grown > 0.0 && t < last && march(rd, detail, pixel, narrow, last, t, eps, trap, at)) {
+		if (picture_of_sun) {
+			COLOR = vec4(0.0, 0.0, dot(picture_from + rd * t, view[2]), 0.0);
+		} else {
+			vec3 eye = (picture_from + vec3(0.0, hull_half.y, 0.0)) / s;
+			Gathered got = fur_gather(eye, rd, t / s, last / s, pixel, 0.0, 0.5);
+			if (got.cover >= 0.5) {
+				fur_surface(got, eye + rd * got.t, eye);
+				vec2 way_of_hair = fold_normal(got.eye ? got.normal : got.along) * 0.5 + 0.5;
+				// In the place of the light that goes through, whether it is hair.
+				COLOR = coloring ? vec4(got.color, pack_two(fur_open(got), got.eye ? 0.0 : 1.0))
+						: vec4(fold_normal(got.normal), dot(picture_from + rd * got.t * s, view[2]), pack_two(way_of_hair.x, way_of_hair.y));
+			}
+		}
+	}
+#else
 	if (coloring) {
 		float behind = texelFetch(shapes, ivec2(FRAGCOORD.xy), 0).b;
 		COLOR = vec4(0.0);
@@ -88,22 +140,8 @@ void fragment() {
 			COLOR = vec4(color, pack_two(1.0 - life_occlusion(hit, n, s, max(near * s * hit_pixels, narrow), detail), thin));
 		}
 	} else if (grown > 0.0 && t < last) {
-		float eps = max(pixel * t * hit_pixels, narrow);
-		float d = 0.0;
-		bool missed = false;
-		for (int i = 0; i < max_steps; i++) {
-			d = carved(picture_from + rd * t, detail, picture_of_sun ? FAR : pixel * t / s, trap, at);
-			if (d < eps * (1.0 + creep * max(float(i) - 0.25 * float(max_steps), 0.0))) {
-				break;
-			}
-			t += max(min(d * relaxation, trap.z), 0.5 * eps);
-			if (t > last) {
-				missed = true;
-				break;
-			}
-			eps = max(pixel * t * hit_pixels, narrow);
-		}
-		if (!missed && d <= 3.0 * eps * (1.0 + creep * 0.75 * float(max_steps))) {
+		float eps;
+		if (march(rd, detail, pixel, narrow, last, t, eps, trap, at)) {
 			vec3 hit = picture_from + rd * t;
 			float near = pixel * t / s;
 			vec3 n = life_normal(hit, max(eps, detail_levels > 0.0 ? least * s : 3e-4 * s), detail, near);
@@ -115,4 +153,5 @@ void fragment() {
 			COLOR = vec4(fold_normal(n), dot(hit, view[2]), pack_two(0.5 * glow, rough));
 		}
 	}
+#endif
 }

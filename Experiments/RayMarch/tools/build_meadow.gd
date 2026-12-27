@@ -8,6 +8,8 @@ const OUT := "res://Scenes/Experiments/RayMarchMeadow/Meadow"
 const GARDEN := "res://Scenes/Experiments/RayMarchLife/Garden/Garden.tscn"
 const PRESETS := "res://Experiments/RayMarch/presets"
 const COUNT := 280
+## Cushions of moss between them.
+const MOSS := 60
 ## How far to the sides and along z they go, and how wide the path between them is.
 const WIDE := 42.0
 const FROM := 4.0
@@ -40,14 +42,15 @@ func _init() -> void:
 	patches.frequency = 0.03
 	var placed: Array[Vector3] = []
 	var tries := 0
-	while placed.size() < COUNT and tries < 100000:
+	while placed.size() < COUNT + MOSS and tries < 100000:
 		tries += 1
 		var at := Vector3(random.randf_range(-WIDE, WIDE), 0.0, random.randf_range(TO, FROM))
 		if absf(at.x - _path_x(at.z)) < PATH + 0.9:
 			continue
 		var of := clampf(patches.get_noise_2d(at.x, at.z) * 1.4 + 0.5, 0.0, 0.999) * PATCHES.size()
 		var kinds: Array = PATCHES[int(of)]
-		var preset_name := _choose(kinds, random)
+		# The moss last, so that the others stand where they would without it.
+		var preset_name := _choose(kinds, random) if placed.size() < COUNT else "life_moss"
 		var preset := load("%s/%s.tres" % [PRESETS, preset_name]) as RayMarchLifePreset
 		var size := random.randf_range(0.65, 1.2)
 		var room := 0.38 * maxf(preset.hull_size.x, preset.hull_size.z) * size

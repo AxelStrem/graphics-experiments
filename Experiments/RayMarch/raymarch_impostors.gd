@@ -53,6 +53,8 @@ class Picture:
 	var pixels := 0.0
 	var time := -INF
 	var tilt := 0.0
+	# How much coarser it is, as the atlas was full.
+	var squeeze := 1.0
 
 
 class Form:
@@ -60,6 +62,7 @@ class Form:
 	var index := 0
 	# One for its shape and one for its colours.
 	var materials: Array[ShaderMaterial] = []
+	var fur := false
 	var half := Vector3.ONE
 	var place := Transform3D()
 	var to_own := Transform3D()
@@ -94,7 +97,10 @@ var _colors: SubViewport
 var _items: Array[Array] = []
 var _used := 0
 var _mesh: MultiMeshInstance3D
-var _look: ShaderMaterial
+# The same instances once more, for those with fur, which have a light of their own. Only where there are any.
+var _fur_mesh: MultiMeshInstance3D
+var _any_fur := false
+var _looks: Array[ShaderMaterial] = []
 var _clock := 0.0
 var _last := 0.0
 var _frame := 0
@@ -134,8 +140,10 @@ static func of(viewport: Viewport) -> RayMarchImpostors:
 
 func _init() -> void:
 	add_to_group(GROUP)
-	_look = ShaderMaterial.new()
-	_look.shader = load("res://Experiments/RayMarch/life_impostor.gdshader")
+	for title in ["life_impostor", "life_impostor_fur"]:
+		var look := ShaderMaterial.new()
+		look.shader = load("res://Experiments/RayMarch/%s.gdshader" % title)
+		_looks.append(look)
 
 
 func _ready() -> void:
@@ -154,20 +162,24 @@ func _ready() -> void:
 	for y in atlas_size / TILES[0].y:
 		for x in atlas_size / TILES[0].x:
 			_free[0][Vector2i(x, y) * TILES[0]] = true
-	_look.set_shader_parameter("shapes", _shapes.get_texture())
-	_look.set_shader_parameter("colors", _colors.get_texture())
+	_tell_looks("shapes", _shapes.get_texture())
+	_tell_looks("colors", _colors.get_texture())
 	for form in _forms:
 		form.materials[1].set_shader_parameter("shapes", _shapes.get_texture())
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
-	quad.material = _look
 	# The shader puts the corners elsewhere, but within the box.
 	quad.custom_aabb = AABB(-Vector3.ONE, 2.0 * Vector3.ONE)
 	_mesh = MultiMeshInstance3D.new()
 	_mesh.multimesh = MultiMesh.new()
 	_mesh.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_mesh.multimesh.mesh = quad
+	_mesh.material_override = _looks[0]
 	add_child(_mesh, false, Node.INTERNAL_MODE_BACK)
+	_fur_mesh = MultiMeshInstance3D.new()
+	_fur_mesh.multimesh = _mesh.multimesh
+	_fur_mesh.material_override = _looks[1]
+	_mesh.add_child(_fur_mesh)
 	_make_room()
 
 
@@ -232,12 +244,17 @@ func join(object: FractalObject, preset: RayMarchLifePreset) -> void:
 		_free_rows.remove_at(_free_rows.size() - 1)
 	_forms.append(form)
 	_by_object[object] = form
+	form.fur = preset.has_fur()
+	_any_fur = _any_fur or form.fur
 	_make_room()
 	var scale := form.half.y * 2.0 / preset.hull_size.y
 	var through := preset.through_color.srgb_to_linear() * preset.through_energy
 	var glow := preset.glow_color.srgb_to_linear() * preset.glow_energy
 	_put(form, 0, form.half.x, form.half.y, form.half.z, preset.shadow_push * scale)
-	_put(form, 1, through.r, through.g, through.b, 1.0)
+	if preset.has_fur():
+		_put(form, 1, preset.fur_length * scale, preset.fur_shine, preset.fur_gloss, 1.0)
+	else:
+		_put(form, 1, through.r, through.g, through.b, 1.0)
 	_put(form, 2, glow.r, glow.g, glow.b, 0.0)
 
 
@@ -297,6 +314,12 @@ func _make_room() -> void:
 			form.moved = true
 	if _mesh != null:
 		_mesh.multimesh.visible_instance_count = _rows
+		_fur_mesh.visible = _any_fur
+
+
+func _tell_looks(parameter: String, value: Variant) -> void:
+	for look in _looks:
+		look.set_shader_parameter(parameter, value)
 
 
 func _put(form: Form, column: int, x: float, y: float, z: float, w: float) -> void:
@@ -308,9 +331,10 @@ func _put(form: Form, column: int, x: float, y: float, z: float, w: float) -> vo
 	_data_new = true
 
 
-## What each row of the table has: half its box and how far behind it the shadow starts; the light through it and how
+## What each row of the table has: half its box and how far behind it the shadow starts; the light through it (of fur: how long it is,
+## and how it shines) and how
 ## strong its occlusion is; its glow and how much of it is an impostor; when the fade to the newer picture began, by how much it goes on
-## in a second, and which that is; then for each picture where it is from with a texel's size, and its tile.
+## in a second, which that is, and whether it has fur; then for each picture where it is from with a texel's size, and its tile.
 func _tell_form(form: Form, which: int) -> void:
 	var p := form.pictures[which]
 	_put(form, 4 + 2 * which, p.from.x, p.from.y, p.from.z, p.cell)
@@ -391,7 +415,7 @@ func _draw_wrong_ones(delta: float) -> void:
 	if _used > 0:
 		_shapes.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_colors.render_target_update_mode = SubViewport.UPDATE_ONCE
-	_look.set_shader_parameter("now", _clock)
+	_tell_looks("now", _clock)
 
 
 func _upload() -> void:
@@ -400,7 +424,7 @@ func _upload() -> void:
 	var image := Image.create_from_data(FORM_TEXELS, rows, false, Image.FORMAT_RGBAF, _data.to_byte_array())
 	if _table == null:
 		_table = ImageTexture.create_from_image(image)
-		_look.set_shader_parameter("forms", _table)
+		_tell_looks("forms", _table)
 	else:
 		_table.update(image)
 
@@ -433,8 +457,14 @@ func _look_at_form(form: Form, delta: float, wrong: Array[Array]) -> void:
 			off += absf(_opening(form, away) - newest.tilt) * pixels * 0.5
 		if off > most_wrong and not _seen(form):
 			off *= 0.1
-	if off > most_wrong and _clock >= form.waits:
-		wrong.append([off, form, 1 - form.newer, _texels_of(pixels)])
+	# This one makes room, so it does not wait for any.
+	var too_fine := _is_too_fine(form.pictures[0]) or _is_too_fine(form.pictures[1])
+	if too_fine:
+		off = maxf(off, 1.01 * most_wrong)
+	if off > most_wrong and (too_fine or _clock >= form.waits):
+		# With no older one to draw anew, only the newer has room to give.
+		var only_one := too_fine and form.pictures[1 - form.newer].cell <= 0.0
+		wrong.append([off, form, form.newer if only_one else 1 - form.newer, _texels_of(pixels)])
 
 
 func _seen(form: Form) -> bool:
@@ -471,6 +501,8 @@ func _look_at_shadow(form: Form, wrong: Array[Array]) -> void:
 		off = (form.to_own.basis * _to_sun).normalized().distance_to(shade.way) * pixels
 		off += minf(_clock - shade.time, 1.0) * form.restless * pixels * SWAY / SUN_PATIENCE
 		off += absf(pixels / shade.pixels - 1.0) * pixels * 0.05
+		if _is_too_fine(shade):
+			off = maxf(off, 1.01 * most_wrong)
 	if off > most_wrong and _clock >= form.waits:
 		# The thing first, then its shadow.
 		wrong.append([minf(off, 1e6), form, 2, _texels_of(pixels * SUN_FINENESS)])
@@ -479,6 +511,11 @@ func _look_at_shadow(form: Form, wrong: Array[Array]) -> void:
 ## How far open it is, or near to it, as life_now() in life_pose.gdshaderinc has it.
 func _opening(form: Form, away: float) -> float:
 	return smoothstep(form.reach.y, form.reach.x, away)
+
+
+## Whether it takes more of a full atlas than new ones may. What stands still would never give its room to others by itself.
+func _is_too_fine(picture: Picture) -> bool:
+	return picture.cell > 0.0 and _squeeze > 1.3 * picture.squeeze
 
 
 func _texels_of(pixels: float) -> int:
@@ -523,13 +560,14 @@ func _draw(form: Form, which: int) -> void:
 	picture.cell = cell
 	picture.tile = Rect2i(corner, size)
 	picture.pixels = pixels
+	picture.squeeze = _squeeze
 	picture.tilt = _opening(form, away) if form.reach.x != form.reach.y else 0.0
 	if not of_sun:
 		# As long as the one before it was good for, so that a slow sway goes on evenly.
 		var before := form.pictures[form.newer]
 		# One that has been told something else is quick about it.
-		var lasted := clampf(_clock - before.time, 0.02, 0.1 if form.stale else 1.0) if before.cell > 0.0 and form.shown > 0.0 else 0.0
-		_put(form, 3, _clock, 1.0 / (0.9 * lasted) if lasted > 0.0 else 1e6, which, 0.0)
+		var lasted := clampf(_clock - before.time, 0.02, 0.1 if form.stale else 1.0) if before != picture and before.cell > 0.0 and form.shown > 0.0 else 0.0
+		_put(form, 3, _clock, 1.0 / (0.9 * lasted) if lasted > 0.0 else 1e6, which, 1.0 if form.fur else 0.0)
 		form.newer = which
 		form.stale = false
 	else:

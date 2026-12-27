@@ -68,7 +68,7 @@ enum Shadows { FULL, CHEAP, PLAIN }
 		_set_all("view_scale", value)
 
 ## Far away, a picture of it is shown instead, lit and with depth, drawn anew as the camera and the thing move
-## (RayMarchImpostors, whose node has the settings): for a scene with very many. For a RayMarchLifePreset without fur that is no VINE.
+## (RayMarchImpostors, whose node has the settings): for a scene with very many. For a RayMarchLifePreset.
 @export var impostor := false:
 	set(value):
 		impostor = value
@@ -173,7 +173,7 @@ func build() -> void:
 		if fitted is RayMarchLifePreset and fitted.can_wrap() and get_carved_material() != null and not Engine.is_editor_hint():
 			_wrap = RayMarchWrap.new(self, fitted, get_carved_material())
 			add_child(_wrap, false, Node.INTERNAL_MODE_BACK)
-		if impostor and is_inside_tree() and fitted is RayMarchLifePreset and fitted.can_impostor() and get_carved_material() != null and not Engine.is_editor_hint():
+		if impostor and is_inside_tree() and fitted is RayMarchLifePreset and get_carved_material() != null and not Engine.is_editor_hint():
 			# Once all of the scene is there, as it may have a node with settings of its own.
 			_join_impostors.call_deferred(fitted)
 		_set_all("drift_own_seed", pattern_seed)

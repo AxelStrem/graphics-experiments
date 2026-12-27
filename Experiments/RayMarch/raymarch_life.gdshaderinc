@@ -267,42 +267,15 @@ void fragment() {
 
 #ifdef LIFE_FUR
 	if (!IN_SHADOW_PASS) {
-		vec3 n = got.normal;
-#ifdef FUR_ARM
-		float size;
-		mat3 turn;
-		vec3 q = fur_into((hit + to_life) / s, size, turn);
-		vec3 up = fur_skin(q, fur_half(), size).n * turn;
-#elif defined(FUR_FLAT)
-		vec3 up = n;
-#else
-		vec3 q = (hit + to_life) / s - fur_middle();
-		vec3 up = normalize(q);
-#endif
+		vec3 up = fur_surface(got, (hit + to_life) / s, (v_pos - v_ray + to_life) / s);
 		ALBEDO = got.color;
-		ROUGHNESS = 1.0;
-		SPECULAR = 0.0;
-		// The deeper, the less of the sky is seen.
-		AO = mix(0.25, 1.0, got.high);
+		ROUGHNESS = got.eye ? 0.08 : 1.0;
+		SPECULAR = got.eye ? 0.5 : 0.0;
+		AO = fur_open(got);
 		// The shadow is that of a body half as thick as with the hair.
 		LIGHT_VERTEX = surf_view + (VIEW_MATRIX * MODEL_MATRIX * vec4(up * 0.5 * fur_length * s, 0.0)).xyz;
-		if (got.eye) {
-#ifdef FUR_ARM
-			mat3 face = fur_face();
-			vec3 head = vec3(spine[ARCS].xy * size, 0.0);
-			vec3 camera = (fur_into((v_pos - v_ray + to_life) / s, size, turn) - head) * face;
-			ALBEDO = fur_eye((q - head) * face, camera, now_life.x, n);
-			n = (face * n) * turn;
-#elif !defined(FUR_FLAT)
-			vec3 camera = (v_pos - v_ray + to_life) / s - fur_middle();
-			ALBEDO = fur_eye(q, camera, now_life.x, n);
-#endif
-			ROUGHNESS = 0.08;
-			SPECULAR = 0.5;
-			AO = 1.0;
-		}
 		mat4 to_view = VIEW_MATRIX * MODEL_MATRIX;
-		NORMAL = normalize((to_view * vec4(n, 0.0)).xyz);
+		NORMAL = normalize((to_view * vec4(got.normal, 0.0)).xyz);
 		v_hair = normalize((to_view * vec4(got.along, 0.0)).xyz);
 		v_fur = vec2(1.0 - got.high, got.eye ? 0.0 : 1.0);
 		if (debug_view == 1) {
