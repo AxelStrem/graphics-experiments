@@ -531,8 +531,10 @@ func _overstep() -> void:
 		tests.clear()
 	for f in DirAccess.get_files_at(Apply.PRESETS):
 		if not f.begins_with("paving") and (_presets.is_empty() or _presets.has(f.get_basename())):
-			# The two pictures are taken at different times: nothing may move by that.
-			tests.append([f.get_basename(), _with(f.get_basename(), {"spin_speed": 0.0, "breathe_rate": 0.0, "drift_speed": 0.0, "drift_noise_speed": 0.0})])
+			# The two pictures are taken at different times: nothing may move by that. Only trees
+			# have a wind_rate and only living forms a life_rate; the others ignore them.
+			tests.append([f.get_basename(), _with(f.get_basename(), {"spin_speed": 0.0, "breathe_rate": 0.0, "drift_speed": 0.0,
+					"drift_noise_speed": 0.0, "run_rate": 0.0, "wind_rate": 0.0, "life_rate": 0.0})])
 	if _close:
 		await _overstep_close(tests)
 		return
