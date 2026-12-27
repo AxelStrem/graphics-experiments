@@ -452,7 +452,9 @@ func _wear(scene: Node, preset: RayMarchPreset) -> void:
 	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if mi.material_override is ShaderMaterial and not Apply.is_ground(mi.mesh):
 			var old := mi.get_active_material(0) as ShaderMaterial
-			mi.material_override = RayMarchSolid.material_for(mi.mesh, old.get_shader_parameter("color_surface"), preset)
+			# Trees and living forms have colours of their own, and no color_surface to hand on.
+			var albedo: Variant = old.get_shader_parameter("color_surface")
+			mi.material_override = RayMarchSolid.material_for(mi.mesh, ALBEDO if albedo == null else albedo, preset)
 
 
 func _drift() -> void:
