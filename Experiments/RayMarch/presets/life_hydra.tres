@@ -53,3 +53,4 @@ open_least = 0.1
 life_seed = 5
 glow_spots = 14
 skin = SubResource("skin")
+relaxation = 1.0

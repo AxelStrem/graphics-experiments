@@ -42,3 +42,4 @@ solid_part = Vector2(0.4, 0.7)
 open_near = 6.0
 open_far = 2.2
 open_least = 0.05
+relaxation = 1.0

@@ -31,3 +31,4 @@ glow_energy = 1.2
 open_near = 3.0
 open_far = 10.0
 open_least = 0.0
+relaxation = 1.0

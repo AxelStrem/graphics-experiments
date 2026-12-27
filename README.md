@@ -3679,6 +3679,28 @@ Limits:
 - TAA and FSR 2 are told nothing of the movement, so what moves fast smears a little.
 - Forward+ only, as with all marched objects.
 
+### Longer steps for living things
+
+A living form's march takes 0.85 of the distance its formula gives (`relaxation`), as some formulas say a little too much.
+`life_anemone`, `life_jelly`, `life_hydra`, `life_lotus` and `life_succulent` take all of it: 11 to 16% less GPU time
+from 0.4 m (6 to 12% filling the view), and close up fewer pixels off than before.
+
+| GPU ms from 0.4 m, 1920x1080, the ground included | 0.85 | 1.0 |
+|---|---|---|
+| `life_anemone` | 29.5 | 25.7 |
+| `life_jelly` | 26.0 | 21.8 |
+| `life_hydra` | 31.3 | 27.5 |
+| `life_lotus` | 45.0 | 40.3 |
+| `life_succulent` | 59.0 | 51.9 |
+
+In the garden the pool and the reef take about 8% less, the other views 0 to 7%, which is hardly more than noise.
+
+- **Not for the others.** The romanesco, the tendril, the fern and the ember buds get up to 1.7 times as many pixels off. The
+  pangolin, the dragon's tail and the vine gain under 10%.
+- **Tried and left out:** stepping 1.2 to 1.6 times as far, and going back where the empty balls of two places do not
+  meet. 1.2 gains 0 to 9%; at 1.4 and more, going back costs what is gained. A faster `creep`, or fewer steps, spare next to
+  nothing and make the edges worse.
+
 ### A tight wrap for living things
 
 Most rays through a form's box hit nothing, and find that out by asking its costly formula. With
@@ -3689,7 +3711,7 @@ the formula is only asked close to the thing. `life_fern`, `life_fern_night`, `l
 the romanesco and the ember buds are compact, gain nothing or lose, and go without.
 
 ```
-godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|still|walk|count|cost [--preset <a,b>] [--wrap 32,64,96] [--cells 6,9] [--views far,close]
+godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|still|walk|count|cost [--preset <a,b>] [--wrap 32,64,96] [--cells 6,9] [--views far,close] [--vary relaxation=1.0,creep=0.1]
 ```
 
 - **It is drawn anew each frame**, in the pose of that frame (`raymarch_wrap.gd`, `life_wrap.gdshaderinc`), by the

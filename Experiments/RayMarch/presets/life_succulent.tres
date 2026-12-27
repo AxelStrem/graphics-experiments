@@ -24,3 +24,4 @@ life_roughness = 0.6
 open_near = 2.5
 open_far = 9.0
 open_least = 0.25
+relaxation = 1.0

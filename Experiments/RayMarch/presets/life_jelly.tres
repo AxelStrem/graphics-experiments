@@ -43,3 +43,4 @@ glow_color = Color(0.3, 0.75, 1, 1)
 glow_energy = 1.8
 life_roughness = 0.2
 life_rate = 1.4
+relaxation = 1.0

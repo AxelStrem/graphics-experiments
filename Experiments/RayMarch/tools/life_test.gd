@@ -28,6 +28,11 @@ extends SceneTree
 ##
 ## With cost, --cells <n,n> compares pixels to a cell of the wrap instead, and --views <far,close> times only those.
 ##
+## --vary <change,change> has still, walk, count and cost compare the presets as they are with each of these changes
+## instead of the sizes of wrap: a preset's property, a shader's parameter, or in capitals a #define for its
+## shaders, more than one joined by +, as in relaxation=1.0,creep=0.1+max_steps=48. One that changes nothing, x=1,
+## shows how far two timings of the same are apart.
+##
 ## --set changes the presets, and --param the shader's parameters, for trying things out.
 
 const PRESETS := "res://Experiments/RayMarch/presets"
@@ -44,6 +49,9 @@ var _seconds := 45.0
 var _set := {}
 var _param := {}
 var _wraps: PackedStringArray = []
+var _vary: PackedStringArray = []
+## Shaders with a define added, by their code.
+var _defined := {}
 ## Pixels to a cell of the wrap, and views, for cost.
 var _cells: PackedStringArray = []
 var _only: PackedStringArray = []
@@ -68,6 +76,8 @@ func _initialize() -> void:
 				_opened = float(args[i + 1]); i += 1
 			"--wrap":
 				_wraps = args[i + 1].split(",", false); i += 1
+			"--vary":
+				_vary = args[i + 1].split(",", false); i += 1
 			"--cells":
 				_cells = args[i + 1].split(",", false); i += 1
 			"--views":
@@ -309,6 +319,7 @@ func _fit() -> void:
 func _overstep() -> void:
 	var size := Vector2i(640, 480)
 	var stage := _plain(size)
+	var given := _param.duplicate()
 	for title in _presets:
 		var report := ""
 		var got := {}
@@ -346,7 +357,7 @@ func _overstep() -> void:
 				got[v].save_png(_out.path_join("overstep_%s_%s.png" % [title, v]))
 				img.save_png(_out.path_join("overstep_%s_%s_short.png" % [title, v]))
 			o.free()
-			_param.erase("creep")
+			_param = given.duplicate()
 		print("life_test: overstep %-12s pixels off," % title, report)
 
 
@@ -363,6 +374,64 @@ func _with_wraps() -> Array[int]:
 			can.append(title)
 	_presets = can
 	return sizes
+
+
+## What still, walk and cost compare, the first with each of the others: no wrap with each size of it, or with
+## --vary the presets as they are with each of its changes.
+func _ways() -> Array[Dictionary]:
+	var ways: Array[Dictionary] = []
+	if not _vary.is_empty():
+		ways.append({"name": "as it is"})
+		for way in _vary:
+			var of := {"name": way}
+			for pair in way.split("+"):
+				of[pair.get_slice("=", 0)] = str_to_var(pair.get_slice("=", 1))
+			ways.append(of)
+		return ways
+	ways.append({"name": "none", "wrap_texels": 0})
+	var sizes := _with_wraps()
+	for c in _cells:
+		ways.append({"name": "cell " + c, "wrap_texels": sizes[0], "pixels_a_cell": float(c)})
+	if _cells.is_empty():
+		for n in sizes:
+			ways.append({"name": "wrap %d" % n, "wrap_texels": n})
+	return ways
+
+
+## A preset changed in one of those ways: a property of its own, a parameter of its shaders, or in capitals
+## something they are compiled with. In the tree, as only there does it have its wrap.
+func _put_way(under: Node, title: String, way: Dictionary, still := false, seed_of := 0.0) -> FractalObject:
+	var p := _preset(title, still)
+	for key: String in way:
+		if key in p:
+			p.set(key, way[key])
+	var o := _put(under, p, seed_of)
+	var defines := ""
+	for key: String in way:
+		if key == "name" or key in p:
+			continue
+		if key == "pixels_a_cell":
+			if o._wrap != null:
+				o._wrap.pixels_a_cell = way[key]
+		elif key == key.to_upper():
+			defines += "#define %s %s\n" % [key, var_to_str(way[key])]
+		else:
+			o._set_all(key, way[key])
+	if defines != "":
+		var first: ShaderMaterial = o.get_carved_material()
+		for mat: ShaderMaterial in [first, first.next_pass]:
+			var code := mat.shader.code.replace("#define LIFE_", defines + "#define LIFE_")
+			if not _defined.has(code):
+				_defined[code] = Shader.new()
+				_defined[code].code = code
+			mat.shader = _defined[code]
+	return o
+
+
+## One with steps a quarter as long as the preset's own, and no wrap, to compare the others with.
+func _put_reference(under: Node, title: String, still := false, seed_of := 0.0) -> FractalObject:
+	var p := _preset(title, still)
+	return _put_way(under, title, {"wrap_texels": 0, "relaxation": p.relaxation * 0.25, "max_steps": 1500, "creep": 0.0}, still, seed_of)
 
 
 ## As _stage(), but with a plain sky: the clouds move between two pictures.
@@ -396,22 +465,15 @@ func _wrap() -> void:
 
 
 func _still() -> void:
-	var sizes := _with_wraps()
+	var ways := _ways()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var size := Vector2i(960, 720)
 	var stage := _plain(size)
 	for title in _presets:
-		# [the reference, without, with each size]
+		# [the reference, each way]
 		var all: Array[FractalObject] = []
-		for n: int in [-1, 0] + sizes:
-			var p := _preset(title, true)
-			p.wrap_texels = maxi(n, 0)
-			if n < 0:
-				p.relaxation *= 0.25
-				p.max_steps = 1500
-			var o := _put(stage[0], p)
-			if n < 0:
-				o._set_all("creep", 0.0)
+		for n in ways.size() + 1:
+			var o := _put_reference(stage[0], title, true) if n == 0 else _put_way(stage[0], title, ways[n - 1], true)
 			# Not to compare the shadows' own cap on steps.
 			o.shadows = FractalObject.Shadows.FULL
 			o.visible = false
@@ -436,7 +498,7 @@ func _still() -> void:
 					if which == 0:
 						continue
 					var off := _changed(pictures[0], pictures[which])
-					var at := "%s %d" % [v, ([0] + sizes)[which - 1]]
+					var at := "%s %s" % [v, ways[which - 1].name]
 					sum[at] = sum.get(at, 0.0) + off / 9.0
 					# The worst is where it is off the most and the march without is not.
 					if which > 1:
@@ -447,10 +509,10 @@ func _still() -> void:
 						img.save_png(path + ".png")
 						Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pictures[0]).save_png(path + "_reference.png")
 						Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pictures[1]).save_png(path + "_none.png")
-			var none: float = sum[v + " 0"]
-			for n in sizes:
-				var off: float = sum["%s %d" % [v, n]]
-				_holds("%s wrap %d %s: %.3f%% of the pixels are off, without %.3f%%; at worst %.3f%% more" % [title, n, v, off, none, worst["%s %d" % [v, n]]],
+			var none: float = sum["%s %s" % [v, ways[0].name]]
+			for way in ways.slice(1):
+				var off: float = sum["%s %s" % [v, way.name]]
+				_holds("%s %s %s: %.3f%% of the pixels are off, without %.3f%%; at worst %.3f%% more" % [title, way.name, v, off, none, worst["%s %s" % [v, way.name]]],
 						off < 1.1 * none + 0.01)
 		for o in all:
 			o.free()
@@ -458,37 +520,28 @@ func _still() -> void:
 
 
 func _walk() -> void:
-	await _wrap_walk(_with_wraps())
+	await _walk_ways(_ways())
 
 
 ## All that a wrap has to follow at once: the camera, by which the thing opens, and its waves. One
 ## that is of another moment would cut off what is not where it was. Without a wrap a frame is off too, so
 ## it is against a reference with steps a quarter as long that a wrap must not be further off.
-func _wrap_walk(sizes: Array[int]) -> void:
+func _walk_ways(ways: Array[Dictionary]) -> void:
 	const FRAMES := 60
 	var size := Vector2i(640, 480)
-	# [the reference, without, with each size]
+	# [the reference, each way]
 	var stages := []
-	for n: int in [-1, 0] + sizes:
+	for n in ways.size() + 1:
 		stages.append(_plain(size))
 	for walk in _presets.size() * 3:
 		var title := _presets[walk / 3]
 		var own_seed: float = [0.2, 0.55, 0.85][walk % 3]
 		var things: Array[FractalObject] = []
 		for i in stages.size():
-			var p := _preset(title)
-			p.life_rate = 3.0
-			p.wrap_texels = 0 if i < 2 else sizes[i - 2]
-			if i == 0:
-				p.relaxation *= 0.25
-				p.max_steps = 1500
-			var o := _put(stages[i][0], p, own_seed)
+			var o := _put_reference(stages[0][0], title, false, own_seed) if i == 0 else _put_way(stages[i][0], title, ways[i - 1], false, own_seed)
+			o._set_all("life_speed", 3.0)
 			# Not to compare the shadows' own cap on steps.
 			o.shadows = FractalObject.Shadows.FULL
-			if i == 0:
-				o._set_all("creep", 0.0)
-			elif i > 1 and not _cells.is_empty() and o._wrap != null:
-				o._wrap.pixels_a_cell = float(_cells[0])
 			things.append(o)
 		var far := maxf(maxf(things[0].preset.open_near, things[0].preset.open_far), 5.0)
 		# Of each size: how many pixels are not as without, and how many are off, and without, by the reference.
@@ -527,10 +580,10 @@ func _wrap_walk(sizes: Array[int]) -> void:
 				if got[5] > hole[i]:
 					hole[i] = got[5]
 					for k in [0, 1, i]:
-						pictures[k].save_png(_out.path_join("walk_%s_%d_%d%s.png" % [title, walk % 3, sizes[i - 2], "_reference" if k == 0 else "_none" if k == 1 else ""]))
+						pictures[k].save_png(_out.path_join("walk_%s_%d_%s%s.png" % [title, walk % 3, ways[i - 1].name.replace(" ", "_"), "_reference" if k == 0 else "_none" if k == 1 else ""]))
 		for i in range(2, stages.size()):
-			_holds("%s seed %.2f wrap %d on a walk: %.3f%% of the pixels are off, without %.3f%%; %d places cut that are not without, %d the other way; %.3f%% are not as without, %.3f%% at worst"
-					% [title, own_seed, sizes[i - 2], off[i], off[1], cut[i], mended[i], changed[i], most[i]], off[i] < 1.2 * off[1] + 0.02 and cut[i] < 1.5 * mended[i] + 5)
+			_holds("%s seed %.2f %s on a walk: %.3f%% of the pixels are off, without %.3f%%; %d places cut that are not without, %d the other way; %.3f%% are not as without, %.3f%% at worst"
+					% [title, own_seed, ways[i - 1].name, off[i], off[1], cut[i], mended[i], changed[i], most[i]], off[i] < 1.2 * off[1] + 0.02 and cut[i] < 1.5 * mended[i] + 5)
 		for o in things:
 			o.free()
 
@@ -582,7 +635,7 @@ func _changed(a: PackedByteArray, b: PackedByteArray) -> float:
 
 
 func _count() -> void:
-	var sizes := _with_wraps()
+	var ways := _ways()
 	var vp := _viewport(Vector2i(960, 540))
 	vp.use_hdr_2d = true
 	var cam := Camera3D.new()
@@ -598,11 +651,9 @@ func _count() -> void:
 			_look(cam, views[v][0], views[v][1], views[v][2])
 			var report := ""
 			var without := 0.0
-			for n: int in [0] + sizes:
+			for way in ways:
 				# It moves: a wrap that lagged behind would not be used, and have no reads.
-				var p := _preset(title)
-				p.wrap_texels = n
-				var o := _put(vp, p)
+				var o := _put_way(vp, title, way)
 				_open(o, 1.0)
 				for mat: ShaderMaterial in [o.get_carved_material(), o.get_carved_material().next_pass]:
 					var counting := Shader.new()
@@ -626,54 +677,39 @@ func _count() -> void:
 						if data[i + 2] * 256.0 > 1.5:
 							hits += 1
 				steps += 7.0 * hits
-				if n == 0:
+				if way == ways[0]:
 					without = steps
-					report += "%.0f%% of the rays hit;  none: %.1f a ray" % [100.0 * hits / maxi(rays, 1), steps / maxi(rays, 1)]
-				else:
-					report += ";  %d: %.1f and %.1f reads, %.2f times fewer" % [n, steps / maxi(rays, 1), reads / maxi(rays, 1), without / maxf(steps, 1.0)]
+					report += "%.0f%% of the rays hit" % (100.0 * hits / maxi(rays, 1))
+				report += ";  %s: %.1f a ray and %.1f reads" % [way.name, steps / maxi(rays, 1), reads / maxi(rays, 1)]
+				if way != ways[0]:
+					report += ", %.2f times fewer" % (without / maxf(steps, 1.0))
 				o.free()
 			print("life_test: count %-14s %-8s " % [title, v], report)
 
 
 func _cost() -> void:
-	var sizes := _with_wraps()
-	var cells: Array[float] = []
-	if not _cells.is_empty():
-		# One size of wrap, with each of these.
-		var size := sizes[0]
-		sizes.clear()
-		for c in _cells:
-			cells.append(float(c))
-			sizes.append(size)
+	var ways := _ways()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var stage := _stage(FULL)
 	var vp: SubViewport = stage[0]
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 	for title in _presets:
-		# By size of wrap, and first of all nothing at all.
+		# By the way, and first of all nothing at all.
 		var groups: Array[Node3D] = [Node3D.new()]
-		for g in sizes.size() + 1:
-			var n := 0 if g == 0 else sizes[g - 1]
+		for way in ways:
 			var group := Node3D.new()
+			group.visible = false
+			vp.add_child(group)
 			for i in 30:
-				var p := _preset(title)
-				p.wrap_texels = n
-				var o := _put(group, p, i / 30.0)
+				var o := _put_way(group, title, way, false, i / 30.0)
 				_open(o, 1.0)
 				# One in the middle, and rows of it for the crowd.
 				if i > 0:
 					o.position += Vector3((i % 6 - 2.5) * 3.0, 0, -(i / 6) * 3.0)
-			groups.append(group)
-		for group in groups:
-			group.visible = false
-			vp.add_child(group)
 			_measure_wraps(group.get_children())
-			var g := groups.find(group) - 2
-			for o: FractalObject in group.get_children():
-				# Only now, in the tree, does it have its wrap.
-				if g >= 0 and not cells.is_empty() and o._wrap != null:
-					o._wrap.pixels_a_cell = cells[g]
+			groups.append(group)
+		vp.add_child(groups[0])
 		var views := _views_of(_preset(title))
 		views["30 of it"] = [Vector3(0, 6, 9), Vector3(0, 0, -5), 55.0]
 		for v: String in views.keys():
@@ -690,7 +726,11 @@ func _cost() -> void:
 			var start := Time.get_ticks_msec()
 			while rounds.size() < 4 or Time.get_ticks_msec() - start < _seconds * 1000.0 / (views.size() * _presets.size()):
 				var round_of := []
-				for group in groups:
+				round_of.resize(groups.size())
+				# Another first each time: what is drawn first takes a little longer.
+				for turn in groups.size():
+					var g := (turn + rounds.size()) % groups.size()
+					var group := groups[g]
 					group.visible = true
 					var got: Array[Vector2] = []
 					for f in 6:
@@ -699,7 +739,7 @@ func _cost() -> void:
 							var of_wraps := _wraps_ms(group.get_children())
 							got.append(Vector2(RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()) + of_wraps, of_wraps))
 					got.sort()
-					round_of.append(got[1])
+					round_of[g] = got[1]
 					group.visible = false
 				rounds.append(round_of)
 			rounds.remove_at(0)
@@ -710,8 +750,8 @@ func _cost() -> void:
 				var all := good.map(func(r: Array) -> Vector2: return r[g])
 				all.sort()
 				var middle: Vector2 = all[all.size() / 2]
-				report += "  %s %.2f" % ["ground" if g == 0 else "none" if g == 1 else str(sizes[g - 2]) if cells.is_empty() else "cell " + _cells[g - 2], middle.x]
-				if g > 1:
+				report += "  %s %.2f" % ["ground" if g == 0 else ways[g - 1].name, middle.x]
+				if middle.y > 0.0:
 					report += " (%.2f)" % middle.y
 			print("life_test: cost %-14s %-8s ms, and of that the wraps: %s, %d of %d rounds" % [title, v, report, good.size(), rounds.size()])
 		for group in groups:

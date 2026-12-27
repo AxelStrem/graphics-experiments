@@ -240,6 +240,7 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 func _init() -> void:
 	free_standing = true
 	max_steps = 64
+	# 1.0 is faster, and right for forms whose distance is never too long: `still` in tools/life_test.gd tells.
 	relaxation = 0.85
 
 
