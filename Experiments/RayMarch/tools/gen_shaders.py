@@ -13,7 +13,7 @@ the pass that a camera inside its box sees. So has each living thing, life_<kind
 (raymarch_life.gdshaderinc), life_creature_<family>.gdshader has those folds in its skin,
 and life_creature_fur.gdshader has hairs on it, as have life_creature_fur_arm.gdshader, which is long,
 and life_creature_fur_flat.gdshader, a cushion. With a wrap (life_wrap.gdshaderinc) there are
-life_<kind>_wrap.gdshader, and wrap_<kind>.gdshader, which draws it.
+life_<kind>_wrap.gdshader, and wrap_<kind>.gdshader (with a skin <kind>_<family>), which draws it.
 
     python Experiments/RayMarch/tools/gen_shaders.py
 
@@ -30,7 +30,7 @@ SKINNED = ["bulb", "julia"]
 TREES = ["broad", "fir"]
 LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature"]
 # Those with a wrap, which is drawn by a shader of its own.
-WRAPPED = ["fern", "buds", "creature"]
+WRAPPED = [("fern", ""), ("tendril", ""), ("buds", ""), ("creature", "")] + [("creature", family) for family in FAMILIES]
 # What wears fur: a ball, a long body along an arm, a cushion.
 FUR = {"fur": "", "fur_arm": "#define FUR_ARM\n", "fur_flat": "#define FUR_FLAT\n"}
 
@@ -78,7 +78,7 @@ for kind in TREES:
             encoding="utf-8", newline="\n")
         written += 1
 for kind, skin, wrap in ([(kind, "", False) for kind in LIVING] + [("creature", family, False) for family in FAMILIES + list(FUR)]
-                         + [(kind, "", True) for kind in WRAPPED]):
+                         + [(kind, skin, True) for kind, skin in WRAPPED]):
     for inside in (False, True):
         modes = "depth_prepass_disabled, " + ("cull_front, shadows_disabled" if inside else "depth_behind")
         (out / f"life_{kind}{'_' + skin if skin else ''}{'_wrap' if wrap else ''}{'_inside' if inside else ''}.gdshader").write_text(
@@ -90,10 +90,11 @@ for kind, skin, wrap in ([(kind, "", False) for kind in LIVING] + [("creature", 
             '#include "res://Experiments/RayMarch/raymarch_life.gdshaderinc"\n',
             encoding="utf-8", newline="\n")
         written += 1
-for kind in WRAPPED:
-    (out / f"wrap_{kind}.gdshader").write_text(
+for kind, skin in WRAPPED:
+    (out / f"wrap_{kind}{'_' + skin if skin else ''}.gdshader").write_text(
         "// Written by tools/gen_shaders.py; see life_wrap.gdshaderinc.\n"
         f"shader_type canvas_item;\n\n#define LIFE_{kind.upper()}\n"
+        + (f"#define SKIN_{skin.upper()}\n" if skin else "") +
         '#include "res://Experiments/RayMarch/life_wrap.gdshaderinc"\n',
         encoding="utf-8", newline="\n")
     written += 1

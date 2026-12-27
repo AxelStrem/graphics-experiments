@@ -26,6 +26,11 @@ uniform vec3 wrap_eye = vec3(0.0);
 uniform float relaxation = 0.85;
 
 void vertex() {
+	// Nothing where a coarser grid leaves the texture empty. The other rect is the last row.
+	if (UV.y > 0.5 && VERTEX.y < float(wrap_last) + 0.5) {
+		VERTEX.y = ceil(wrap_grid.y / wrap_columns) * wrap_grid.z;
+	}
+	VERTEX.x = min(VERTEX.x, wrap_columns * wrap_grid.x);
 	now_life = life_now(wrap_camera, wrap_place, wrap_eye, TIME);
 #ifdef ARMS
 	vec4 made[SPINE_ENDS] = make_spines(now_life);

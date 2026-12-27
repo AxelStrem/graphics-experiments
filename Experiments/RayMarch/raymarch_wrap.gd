@@ -6,7 +6,7 @@ extends SubViewport
 
 ## So many pixels of the thing's own size go to one cell of the grid, if it is not as fine as it may be then: a
 ## finer one costs more to draw than it saves. And one smaller than this in the picture has none.
-const PIXELS_A_CELL := 6.0
+const PIXELS_A_CELL := 9.0
 const LEAST_PIXELS := 120.0
 
 var _object: FractalObject
@@ -16,6 +16,8 @@ var _box: Vector3
 var _columns: float
 var _most: int
 var _texels := 0
+## For tools/life_test.gd, to compare others.
+var pixels_a_cell := PIXELS_A_CELL
 
 
 func _init(object: FractalObject, preset: RayMarchLifePreset, carved: ShaderMaterial) -> void:
@@ -30,16 +32,24 @@ func _init(object: FractalObject, preset: RayMarchLifePreset, carved: ShaderMate
 	use_hdr_2d = true
 	size = Vector2i(int(_columns * grid.x), int(ceilf(grid.y / _columns) * grid.z) + 1)
 	render_target_update_mode = UPDATE_DISABLED
-	var rect := ColorRect.new()
-	rect.size = size
-	rect.material = _bake
-	add_child(rect)
+	# The slices, which the shader makes only as large as the grid in use needs (a rect resized just before the
+	# picture is drawn anew a frame too late), and the row that says for which pose they are.
+	_rect(Rect2(Vector2.ZERO, size - Vector2i(0, 1)))
+	_rect(Rect2(0, size.y - 1, 3, 1))
 	tell("wrap_columns", _columns)
 	tell("wrap_last", size.y - 1)
 	_carved = [carved, carved.next_pass]
 	for mat in _carved:
 		mat.set_shader_parameter("wrap_columns", _columns)
 		mat.set_shader_parameter("wrap", get_texture())
+
+
+func _rect(where: Rect2) -> void:
+	var rect := ColorRect.new()
+	rect.position = where.position
+	rect.size = where.size
+	rect.material = _bake
+	add_child(rect)
 
 
 func _enter_tree() -> void:
@@ -74,12 +84,13 @@ func _follow() -> void:
 		render_target_update_mode = UPDATE_DISABLED
 		return
 	render_target_update_mode = UPDATE_ALWAYS
-	var texels := clampi(ceili(pixels / PIXELS_A_CELL / 8.0) * 8, mini(16, _most), _most)
+	var texels := clampi(ceili(pixels / pixels_a_cell / 8.0) * 8, mini(16, _most), _most)
 	if texels != _texels:
 		_texels = texels
-		tell("wrap_grid", _grid(texels))
+		var grid := _grid(texels)
+		tell("wrap_grid", grid)
 		for mat in _carved:
-			mat.set_shader_parameter("wrap_grid", _grid(texels))
+			mat.set_shader_parameter("wrap_grid", grid)
 	tell("wrap_pixel", pixel)
 	tell("wrap_camera", from)
 	tell("wrap_place", place.origin)

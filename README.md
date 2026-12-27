@@ -3683,18 +3683,21 @@ Limits:
 
 Most rays through a form's box hit nothing, and find that out by asking its costly formula. With
 `wrap_texels` in a `RayMarchLifePreset`, a coarse grid over the box says how far a ray may safely go, and
-the formula is only asked close to the thing. `life_fern` and `life_anemone` have one, of 64 points along the longest side; the
-default is 0, none. A `FERN`, `BUDS` and a `CREATURE` without a `skin` or fur can have one.
+the formula is only asked close to the thing. `life_fern`, `life_fern_night`, `life_anemone`, `life_jelly`, `life_basilisk`,
+`life_tendril` and `life_hydra` have one, of 64 points along the longest side; the default is 0, none. A `FERN`, `TENDRIL`,
+`BUDS` and a `CREATURE` without fur can have one. It pays for what is spread out, with arms: the dragon's tail, the pangolin,
+the romanesco and the ember buds are compact, gain nothing or lose, and go without.
 
 ```
-godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|count|cost [--preset <a,b>] [--wrap 32,64,96]
+godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|still|walk|count|cost [--preset <a,b>] [--wrap 32,64,96] [--cells 6,9] [--views far,close]
 ```
 
 - **It is drawn anew each frame**, in the pose of that frame (`raymarch_wrap.gd`, `life_wrap.gdshaderinc`), by the
   same formula: 0.1 to 0.25 ms for 64 points, about 1 MB. So it fits however the arms bend.
 - **It says for which pose it is.** Where that is not the one being drawn (a second camera, the editor, the
   first frame), the thing is marched as without it.
-- **It is coarser the smaller the thing is in the picture**, and below 120 pixels there is none.
+- **It is coarser the smaller the thing is in the picture**, 9 pixels to a cell, and below 120 pixels there is none. Only the
+  part of the texture that the grid needs is drawn. The wraps of 30 things take 6 to 9% of the time of drawing them.
 - **Fewer steps.** The way there takes no steps of the march now, so its limit is 20 to 50% lower for the same quality.
 
 | GPU ms, 1920x1080, one thing on the ground | the ground | without | with 64 |
@@ -3709,6 +3712,23 @@ godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|count|co
 | 30 of them | 2.2 | 50.3 | 34.0 |
 | `life_romanesco`, filling the view | 0.9 | 3.6 | 4.4 |
 | from 0.4 m | 1.5 | 19.1 | 17.5 |
+| `life_jelly`, filling the view | 6.1 | 25.4 | 19.3 |
+| from 0.4 m | 8.6 | 59.8 | 37.3 |
+| 30 of them | 2.8 | 63.9 | 41.3 |
+| `life_basilisk`, filling the view | 6.2 | 30.3 | 22.6 |
+| from 0.4 m | 8.2 | 65.0 | 48.5 |
+| 30 of them | 2.3 | 47.8 | 29.9 |
+| `life_fern_night`, from 0.4 m | 2.9 | 41.0 | 26.6 |
+| 30 of them | 1.9 | 19.5 | 14.8 |
+| `life_tendril`, filling the view | 3.7 | 38.3 | 20.4 |
+| from 0.4 m | 8.1 | 68.7 | 35.3 |
+| 30 of them | 5.8 | 45.4 | 28.1 |
+| `life_hydra`, filling the view | 4.3 | 31.9 | 24.2 |
+| from 0.4 m | 7.6 | 60.4 | 43.9 |
+| 30 of them | 4.4 | 43.6 | 30.2 |
+
+From afar, about 160 pixels large, these five are as fast with as without. In the garden their wraps take a quarter to a third
+off the views of the hydra, the basilisk and the reef, and add 2 to 5% to the one from above.
 
 The medians of rounds that take all in turn, on a shared and hot GPU: compare them within a row, not with other tables.
 
@@ -3716,6 +3736,8 @@ The medians of rounds that take all in turn, on a shared and hot GPU: compare th
   is asking it close by, along the edges, and no grid saves that. The romanesco is compact, and gains next to nothing.
 - **The picture** (`wrap`), against a march of steps a quarter as long: with 64 points as many pixels are off as
   without, or fewer (the fern filling the view 0.23% both, the anemone 0.19 against 0.20%).
+- **On a walk** up to each as it moves (`walk`), against such a reference, a wrap cuts a piece off a leaf or an arm in fewer places
+  than the march without one does. Both do it: the forms' own distances are a little too long in places, the tendril's leaves most.
 - **A `discard` inside the march's loop slows all of it.** It comes after the loop now, for every living thing, with the
   same picture but for rounding. In the garden that alone takes off 10 to 21%, and the wraps up to 11% more;
   seen from above, where all is small, they cost 4% instead.
