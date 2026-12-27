@@ -3672,6 +3672,47 @@ Limits:
 - TAA and FSR 2 are told nothing of the movement, so what moves fast smears a little.
 - Forward+ only, as with all marched objects.
 
+### A tight wrap for living things
+
+Most rays through a form's box hit nothing, and find that out by asking its costly formula. With
+`wrap_texels` in a `RayMarchLifePreset`, a coarse grid over the box says how far a ray may safely go, and
+the formula is only asked close to the thing. `life_fern` and `life_anemone` have one, of 64 points along the longest side; the
+default is 0, none. A `FERN`, `BUDS` and a `CREATURE` without a `skin` or fur can have one.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- wrap|count|cost [--preset <a,b>] [--wrap 32,64,96]
+```
+
+- **It is drawn anew each frame**, in the pose of that frame (`raymarch_wrap.gd`, `life_wrap.gdshaderinc`), by the
+  same formula: 0.1 to 0.25 ms for 64 points, about 1 MB. So it fits however the arms bend.
+- **It says for which pose it is.** Where that is not the one being drawn (a second camera, the editor, the
+  first frame), the thing is marched as without it.
+- **It is coarser the smaller the thing is in the picture**, and below 120 pixels there is none.
+- **Fewer steps.** The way there takes no steps of the march now, so its limit is 20 to 50% lower for the same quality.
+
+| GPU ms, 1920x1080, one thing on the ground | the ground | without | with 64 |
+|---|---|---|---|
+| `life_fern`, filling the view | 1.0 | 7.4 | 6.2 |
+| from afar | 1.1 | 2.3 | 2.0 |
+| from 0.4 m | 1.3 | 30.3 | 18.0 |
+| 30 of them | 1.2 | 12.5 | 10.8 |
+| `life_anemone`, filling the view | 1.2 | 20.2 | 11.1 |
+| from afar | 1.3 | 4.0 | 3.1 |
+| from 0.4 m | 1.9 | 63.2 | 31.4 |
+| 30 of them | 2.2 | 50.3 | 34.0 |
+| `life_romanesco`, filling the view | 0.9 | 3.6 | 4.4 |
+| from 0.4 m | 1.5 | 19.1 | 17.5 |
+
+The medians of rounds that take all in turn, on a shared and hot GPU: compare them within a row, not with other tables.
+
+- **Asked 2 to 4 times less often, but not 2 to 4 times faster.** Far from the thing the formula is cheap; what costs
+  is asking it close by, along the edges, and no grid saves that. The romanesco is compact, and gains next to nothing.
+- **The picture** (`wrap`), against a march of steps a quarter as long: with 64 points as many pixels are off as
+  without, or fewer (the fern filling the view 0.23% both, the anemone 0.19 against 0.20%).
+- **A `discard` inside the march's loop slows all of it.** It comes after the loop now, for every living thing, with the
+  same picture but for rounding. In the garden that alone takes off 10 to 21%, and the wraps up to 11% more;
+  seen from above, where all is small, they cost 4% instead.
+
 ### Ever finer detail up close
 
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down

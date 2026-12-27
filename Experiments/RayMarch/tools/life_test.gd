@@ -15,7 +15,15 @@ extends SceneTree
 ##             <out>/motion/. Needs --fixed-fps 60 before the "--"
 ##   dolly     a slow move at 3, 8 and 20 m, 5 mm a frame, against a reference drawn 4x4
 ##             as large: frames for shimmer.py, in <out>/dolly/
+##   wrap      each preset without a wrap and with, against a reference with steps a quarter as long, still:
+##             how many pixels are off, shut, half open and open, from far, near and inside, for 3 seeds
+##             and moments; fails if a wrap is further off than none. Then a walk up to it as it moves,
+##             drawn without and with in the same frames
+##   count     how many steps, and reads of the wrap, the rays take, with each size of wrap
+##   cost      GPU ms of each with each size of wrap and without, from each view, and of 30 at once
 ##   bench     GPU ms of each filling the view, and of the garden: life_bench.json
+##
+## --wrap <n,n> is the sizes of wrap for the last four but bench, which takes the first for all that can have one.
 ##
 ## --set changes the presets, and --param the shader's parameters, for trying things out.
 
@@ -32,6 +40,7 @@ var _presets: PackedStringArray = []
 var _seconds := 45.0
 var _set := {}
 var _param := {}
+var _wraps: PackedStringArray = []
 ## How open they are, for overstep and seeds.
 var _opened := 1.0
 var _failed := 0
@@ -51,6 +60,8 @@ func _initialize() -> void:
 				_seconds = float(args[i + 1]); i += 1
 			"--open":
 				_opened = float(args[i + 1]); i += 1
+			"--wrap":
+				_wraps = args[i + 1].split(",", false); i += 1
 			"--set", "--param":
 				var into := _set if args[i] == "--set" else _param
 				for pair in args[i + 1].split(",", false):
@@ -67,7 +78,7 @@ func _initialize() -> void:
 			if load(PRESETS.path_join(f)) is RayMarchLifePreset:
 				_presets.append(f.get_basename())
 	await process_frame
-	if not mode in ["check", "sheet", "near", "overstep", "fit", "motion", "dolly", "bench", "seeds"]:
+	if not mode in ["check", "sheet", "near", "overstep", "fit", "motion", "dolly", "bench", "seeds", "wrap", "count", "cost"]:
 		printerr("life_test: no mode %s" % mode)
 		quit(1)
 		return
@@ -287,14 +298,7 @@ func _fit() -> void:
 
 func _overstep() -> void:
 	var size := Vector2i(640, 480)
-	var stage := _stage(size)
-	# The clouds move between two pictures.
-	var plain := Environment.new()
-	plain.background_mode = Environment.BG_COLOR
-	plain.background_color = Color(0.5, 0.65, 0.85)
-	plain.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	plain.ambient_light_color = Color(0.6, 0.65, 0.75)
-	((stage[0] as Node).find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment = plain
+	var stage := _plain(size)
 	for title in _presets:
 		var report := ""
 		var got := {}
@@ -334,6 +338,299 @@ func _overstep() -> void:
 			o.free()
 			_param.erase("creep")
 		print("life_test: overstep %-12s pixels off," % title, report)
+
+
+## The sizes of wrap to look at, and those of the presets that can have one.
+func _with_wraps() -> Array[int]:
+	var sizes: Array[int] = []
+	for n in (_wraps if not _wraps.is_empty() else PackedStringArray(["32", "64"])):
+		sizes.append(int(n))
+	var can: PackedStringArray = []
+	for title in _presets:
+		var p := _preset(title)
+		p.wrap_texels = sizes[0]
+		if p.can_wrap():
+			can.append(title)
+	_presets = can
+	return sizes
+
+
+## As _stage(), but with a plain sky: the clouds move between two pictures.
+func _plain(size: Vector2i) -> Array:
+	var stage := _stage(size)
+	var plain := Environment.new()
+	plain.background_mode = Environment.BG_COLOR
+	plain.background_color = Color(0.5, 0.65, 0.85)
+	plain.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	plain.ambient_light_color = Color(0.6, 0.65, 0.75)
+	((stage[0] as Node).find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment = plain
+	return stage
+
+
+## Where to look at a preset from, and to, and how wide: as in bench, and from inside its box.
+func _views_of(p: RayMarchLifePreset) -> Dictionary:
+	var size := p.hull_size
+	var far := maxf(size.x, size.y * 1.2)
+	var middle := Vector3(0, size.y * 0.42, 0)
+	return {
+		"filling": [Vector3(0.35, 0.55, 0.95) * far, middle, 55.0],
+		"far": [Vector3(1.5, 1.2, 6.0) * far, middle, 55.0],
+		"close": [Vector3(0.15, size.y * 0.5 + 0.2, 0.3 * size.z + 0.4), Vector3(0, size.y * 0.5, 0.3 * size.z), 65.0],
+		"inside": [Vector3(0.1 * size.x, size.y * 0.9, 0.3 * size.z), Vector3(0, size.y * 0.3, 0), 65.0],
+	}
+
+
+func _wrap() -> void:
+	var sizes := _with_wraps()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var size := Vector2i(960, 720)
+	var stage := _plain(size)
+	for title in _presets:
+		# [the reference, without, with each size]
+		var all: Array[FractalObject] = []
+		for n: int in [-1, 0] + sizes:
+			var p := _preset(title, true)
+			p.wrap_texels = maxi(n, 0)
+			if n < 0:
+				p.relaxation *= 0.25
+				p.max_steps = 1500
+			var o := _put(stage[0], p)
+			if n < 0:
+				o._set_all("creep", 0.0)
+			# Not to compare the shadows' own cap on steps.
+			o.shadows = FractalObject.Shadows.FULL
+			o.visible = false
+			all.append(o)
+		var views := _views_of(_preset(title))
+		var worst := {}
+		var sum := {}
+		for v: String in views:
+			_look(stage[1], views[v][0], views[v][1], views[v][2])
+			for k in 9:
+				var own_seed := [0.0, 0.35, 0.7][k % 3] as float
+				var pictures: Array[PackedByteArray] = []
+				for o in all:
+					o.visible = true
+					o.pattern_seed = own_seed
+					_open(o, [0.0, 0.5, 1.0][k / 3])
+					o._set_all("life_moment", 7.3 * k)
+					var img := await _picture(stage[0], 3)
+					o.visible = false
+					pictures.append(img.get_data())
+					var which := pictures.size() - 1
+					if which == 0:
+						continue
+					var off := _changed(pictures[0], pictures[which])
+					var at := "%s %d" % [v, ([0] + sizes)[which - 1]]
+					sum[at] = sum.get(at, 0.0) + off / 9.0
+					# The worst is where it is off the most and the march without is not.
+					if which > 1:
+						off -= _changed(pictures[0], pictures[1])
+					if off > worst.get(at, -INF):
+						worst[at] = off
+						var path := _out.path_join("wrap_%s_%s" % [title, at.replace(" ", "_")])
+						img.save_png(path + ".png")
+						Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pictures[0]).save_png(path + "_reference.png")
+						Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pictures[1]).save_png(path + "_none.png")
+			var none: float = sum[v + " 0"]
+			for n in sizes:
+				var off: float = sum["%s %d" % [v, n]]
+				_holds("%s wrap %d %s: %.3f%% of the pixels are off, without %.3f%%; at worst %.3f%% more" % [title, n, v, off, none, worst["%s %d" % [v, n]]],
+						off < 1.1 * none + 0.01)
+		for o in all:
+			o.free()
+	stage[0].free()
+	await _wrap_walk(sizes)
+
+
+## All that a wrap has to follow at once: the camera, by which the thing opens, and its waves. One
+## that is of another moment would cut off what is not where it was.
+func _wrap_walk(sizes: Array[int]) -> void:
+	const FRAMES := 60
+	var size := Vector2i(640, 480)
+	var stages := [_plain(size)]
+	for n in sizes:
+		stages.append(_plain(size))
+	for title in _presets:
+		var things: Array[FractalObject] = []
+		for i in stages.size():
+			var p := _preset(title)
+			p.life_rate = 3.0
+			p.wrap_texels = 0 if i == 0 else sizes[i - 1]
+			things.append(_put(stages[i][0], p, 0.2))
+		var far := maxf(maxf(things[0].preset.open_near, things[0].preset.open_far), 5.0)
+		var sum := []
+		sum.resize(stages.size())
+		sum.fill(0.0)
+		var worst := sum.duplicate()
+		for f in FRAMES + 4:
+			var way := lerpf(far, 0.3, float(f) / (FRAMES + 3))
+			for s in stages:
+				_look(s[1], Vector3(0.3 * way, 0.8 + 0.2 * way, way), Vector3(0, 0.5, 0), 55.0)
+			await RenderingServer.frame_post_draw
+			if f < 4:
+				continue
+			var pictures: Array[PackedByteArray] = []
+			for s in stages:
+				var img: Image = s[0].get_texture().get_image()
+				img.convert(Image.FORMAT_RGB8)
+				pictures.append(img.get_data())
+			for i in range(1, stages.size()):
+				var off := _changed(pictures[0], pictures[i])
+				sum[i] += off / FRAMES
+				worst[i] = maxf(worst[i], off)
+		for i in range(1, stages.size()):
+			_holds("%s wrap %d on a walk: %.3f%% of the pixels change, %.3f%% at worst" % [title, sizes[i - 1], sum[i], worst[i]], worst[i] < 4.0)
+		for o in things:
+			o.free()
+
+
+## How many of the pixels of two RGB8 pictures differ by more than CHANGED, in percent.
+func _changed(a: PackedByteArray, b: PackedByteArray) -> float:
+	if a == b:
+		return 0.0
+	var off := 0
+	var most := int(CHANGED * 255.0)
+	for i in range(0, a.size(), 3):
+		if absi(a[i] - b[i]) > most or absi(a[i + 1] - b[i + 1]) > most or absi(a[i + 2] - b[i + 2]) > most:
+			off += 1
+	return 300.0 * off / a.size()
+
+
+func _count() -> void:
+	var sizes := _with_wraps()
+	var vp := _viewport(Vector2i(960, 540))
+	vp.use_hdr_2d = true
+	var cam := Camera3D.new()
+	cam.near = 0.02
+	var plain := Environment.new()
+	plain.background_mode = Environment.BG_COLOR
+	plain.background_color = Color.BLACK
+	cam.environment = plain
+	vp.add_child(cam)
+	for title in _presets:
+		var views := _views_of(_preset(title))
+		for v: String in views:
+			_look(cam, views[v][0], views[v][1], views[v][2])
+			var report := ""
+			var without := 0.0
+			for n: int in [0] + sizes:
+				# It moves: a wrap that lagged behind would not be used, and have no reads.
+				var p := _preset(title)
+				p.wrap_texels = n
+				var o := _put(vp, p)
+				_open(o, 1.0)
+				for mat: ShaderMaterial in [o.get_carved_material(), o.get_carved_material().next_pass]:
+					var counting := Shader.new()
+					counting.code = mat.shader.code.replace("#define LIFE_", "#define COUNTING\n#define LIFE_")
+					mat.shader = counting
+				for f in 6:
+					await RenderingServer.frame_post_draw
+				var img := vp.get_texture().get_image()
+				img.convert(Image.FORMAT_RGBAF)
+				var data := img.get_data().to_float32_array()
+				var steps := 0.0
+				var reads := 0.0
+				var rays := 0
+				var hits := 0
+				for i in range(0, data.size(), 4):
+					if data[i + 2] > 0.0:
+						rays += 1
+						steps += data[i] * 256.0
+						reads += data[i + 1] * 256.0
+						# Its normal and occlusion ask 7 times more.
+						if data[i + 2] * 256.0 > 1.5:
+							hits += 1
+				steps += 7.0 * hits
+				if n == 0:
+					without = steps
+					report += "%.0f%% of the rays hit;  none: %.1f a ray" % [100.0 * hits / maxi(rays, 1), steps / maxi(rays, 1)]
+				else:
+					report += ";  %d: %.1f and %.1f reads, %.2f times fewer" % [n, steps / maxi(rays, 1), reads / maxi(rays, 1), without / maxf(steps, 1.0)]
+				o.free()
+			print("life_test: count %-14s %-8s " % [title, v], report)
+
+
+func _cost() -> void:
+	var sizes := _with_wraps()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var stage := _stage(FULL)
+	var vp: SubViewport = stage[0]
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
+	for title in _presets:
+		# By size of wrap, and first of all nothing at all.
+		var groups: Array[Node3D] = [Node3D.new()]
+		for n: int in [0] + sizes:
+			var group := Node3D.new()
+			for i in 30:
+				var p := _preset(title)
+				p.wrap_texels = n
+				var o := _put(group, p, i / 30.0)
+				_open(o, 1.0)
+				# One in the middle, and rows of it for the crowd.
+				if i > 0:
+					o.position += Vector3((i % 6 - 2.5) * 3.0, 0, -(i / 6) * 3.0)
+			groups.append(group)
+		for group in groups:
+			group.visible = false
+			vp.add_child(group)
+			_measure_wraps(group.get_children())
+		var views := _views_of(_preset(title))
+		views["30 of it"] = [Vector3(0, 6, 9), Vector3(0, 0, -5), 55.0]
+		for v: String in views:
+			_look(stage[1], views[v][0], views[v][1], views[v][2])
+			for group in groups:
+				for i in group.get_child_count():
+					(group.get_child(i) as Node3D).visible = i == 0 or v == "30 of it"
+			# Each round has all of them one after the other, for whatever else uses the GPU, and its heat, to
+			# meet them all alike. Those count in which the ground took no longer than it can.
+			var rounds: Array[Array] = []
+			var start := Time.get_ticks_msec()
+			while rounds.size() < 4 or Time.get_ticks_msec() - start < _seconds * 1000.0 / (views.size() * _presets.size()):
+				var round_of := []
+				for group in groups:
+					group.visible = true
+					var got: Array[Vector2] = []
+					for f in 6:
+						await RenderingServer.frame_post_draw
+						if f >= 3:
+							var of_wraps := _wraps_ms(group.get_children())
+							got.append(Vector2(RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()) + of_wraps, of_wraps))
+					got.sort()
+					round_of.append(got[1])
+					group.visible = false
+				rounds.append(round_of)
+			rounds.remove_at(0)
+			var quiet: float = rounds.map(func(r: Array) -> float: return r[0].x).min()
+			var good := rounds.filter(func(r: Array) -> bool: return r[0].x < 1.4 * quiet)
+			var report := ""
+			for g in groups.size():
+				var all := good.map(func(r: Array) -> Vector2: return r[g])
+				all.sort()
+				var middle: Vector2 = all[all.size() / 2]
+				report += "  %s %.2f" % ["ground" if g == 0 else "none" if g == 1 else str(sizes[g - 2]), middle.x]
+				if g > 1:
+					report += " (%.2f)" % middle.y
+			print("life_test: cost %-14s %-8s ms, and of that the wraps: %s, %d of %d rounds" % [title, v, report, good.size(), rounds.size()])
+		for group in groups:
+			group.free()
+
+
+func _measure_wraps(all: Array) -> void:
+	for o: Node in all:
+		if o is FractalObject and o._wrap != null:
+			RenderingServer.viewport_set_measure_render_time(o._wrap.get_viewport_rid(), true)
+
+
+## What the wraps that were drawn took, in GPU ms.
+func _wraps_ms(all: Array) -> float:
+	var ms := 0.0
+	for o: Node in all:
+		var w := o._wrap as RayMarchWrap if o is FractalObject else null
+		if w != null and w.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			ms += RenderingServer.viewport_get_measured_render_time_gpu(w.get_viewport_rid())
+	return ms
 
 
 ## The fastest frame of a short burst, in GPU ms.

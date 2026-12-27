@@ -6,25 +6,10 @@
 //   - each kind of its surface has colours of its own, light goes through what is thin, and
 //     spots glow, along which pulses run from the root to the tips;
 //   - with INSIDE it draws the box's back faces, for a camera in the box, which sees no front
-//     of it. Such a pass draws nothing for a camera outside, and casts no shadow.
+//     of it. Such a pass draws nothing for a camera outside, and casts no shadow;
+//   - with WRAP it crosses what is empty of the box on a grid made each frame (life_wrap.gdshaderinc).
 #include "res://Experiments/RayMarch/sdf_life.gdshaderinc"
-
-// Half the box's size.
-uniform vec3 hull_half = vec3(1.0);
-// Local units for each of its metres, and how much of it has grown.
-uniform float life_scale = 1.0;
-uniform float grown : hint_range(0.0, 1.0) = 1.0;
-// How fast its waves go, in radians a second. The name holds "speed" for Tools/capture, which
-// stops what moves by that.
-uniform float life_speed = 1.0;
-// Added to the time: with life_speed 0, the moment of its sway it stands still at.
-uniform float life_moment = 0.0;
-// How far open it is: `open_most` with the camera at open_near metres, `open_least` at open_far.
-// With open_near the larger it is shy instead. Both 0: always open_most.
-uniform float open_near = 0.0;
-uniform float open_far = 0.0;
-uniform float open_least : hint_range(0.0, 1.0) = 0.0;
-uniform float open_most : hint_range(0.0, 1.0) = 1.0;
+#include "res://Experiments/RayMarch/life_pose.gdshaderinc"
 
 // A stem or strand from its root to its tip, and how much its rings or bark show.
 uniform vec3 stem_color : source_color = vec3(0.3, 0.25, 0.12);
@@ -77,6 +62,40 @@ uniform float ao_direct : hint_range(0.0, 1.0) = 0.3;
 uniform float ao_reach = 0.12;
 uniform int debug_view = 0;
 
+#ifdef WRAP
+// The grid, as life_wrap.gdshaderinc draws it, and how many reads one step of the march may take.
+uniform sampler2D wrap : filter_linear, repeat_disable;
+uniform vec3 wrap_grid = vec3(32.0);
+uniform float wrap_columns = 6.0;
+uniform int wrap_reads = 48;
+
+// Whether the grid is of this pose, seen from here. It is not for a second camera in the same world, nor in
+// the editor, nor before it is first drawn: then all is marched as without it.
+bool wrap_fits(vec4 life, vec3 eye) {
+	int row = textureSize(wrap, 0).y - 1;
+	vec3 pose = texelFetch(wrap, ivec2(0, row), 0).xyz;
+	vec3 from = texelFetch(wrap, ivec2(1, row), 0).xyz;
+	float phase = mod(life.y, 1024.0);
+	return texelFetch(wrap, ivec2(2, row), 0).g == 1.0 && abs(pose.x - life.x) < 2e-3 && abs(pose.y + pose.z - phase) < 4e-3
+			&& distance(from, eye) < 0.01 + 0.01 * length(eye);
+}
+
+// How far a ray may go from `p`, by the points around it. Each says so for itself, so that much less
+// the way to it is right for `p`: at most 0.87 of a cell, in the mean of the eight.
+float wrap_room(vec3 p) {
+	vec3 at = clamp(p / hull_half * 0.5 + 0.5, 0.0, 1.0) * (wrap_grid - 1.0);
+	float slice = min(floor(at.y), wrap_grid.y - 2.0);
+	vec2 texel = 1.0 / vec2(textureSize(wrap, 0));
+	vec2 below = vec2(mod(slice, wrap_columns), floor(slice / wrap_columns)) * wrap_grid.xz;
+	vec2 above = vec2(mod(slice + 1.0, wrap_columns), floor((slice + 1.0) / wrap_columns)) * wrap_grid.xz;
+	float up = at.y - slice;
+	vec3 part = vec3(fract(at.x), up, fract(at.z));
+	vec3 cell = 2.0 * hull_half / (wrap_grid - 1.0);
+	return mix(textureLod(wrap, (below + at.xz + 0.5) * texel, 0.0).r, textureLod(wrap, (above + at.xz + 0.5) * texel, 0.0).r, up)
+			- sqrt(dot(part * (1.0 - part), cell * cell));
+}
+#endif
+
 varying vec3 v_pos;
 varying vec3 v_ray;
 
@@ -93,21 +112,20 @@ void vertex() {
 	mat4 to_local = inverse(MODEL_MATRIX);
 	vec3 camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	vec3 eye = (to_local * vec4(camera, 1.0)).xyz;
-	float away = length(max(abs(eye) - hull_half, vec3(0.0)));
-	vec3 place = MODEL_MATRIX[3].xyz;
-	float open = open_most;
-	if (open_near != open_far) {
-		float near = clamp((open_far - distance(camera, place)) / (open_far - open_near), 0.0, 1.0);
-		open = mix(open_least, open_most, near * near * (3.0 - 2.0 * near));
-	}
-	// Things next to each other are not in step.
-	float own_phase = TAU * drift_own_seed + dot(place, vec3(0.9, 0.7, 1.3));
-	float now = TIME * life_speed + life_moment;
-	now_life = vec4(open, now + own_phase, 0.37 * now + 2.0 * own_phase, away);
+	now_life = life_now(camera, MODEL_MATRIX[3].xyz, eye, TIME);
+#ifdef INSIDE
+	float away = now_life.w;
+#endif
 #ifdef ARMS
 	vec4 made[SPINE_ENDS] = make_spines(now_life);
 	for (int i = 0; i < SPINE_ENDS; i++) {
 		spine[i] = made[i];
+	}
+#endif
+#ifdef WRAP
+	// There is no varying left for this: with no grid to go by, the distance is less than 0.
+	if (!wrap_fits(now_life, eye)) {
+		now_life.w = -1.0 - now_life.w;
 	}
 #endif
 
@@ -250,13 +268,18 @@ void fragment() {
 	int steps = max_steps;
 	// One size of detail for all of it, so that its shadow has the same.
 	float detail;
+	float away = now_life.w;
+#ifdef WRAP
+	bool wrapped = away >= 0.0;
+	away = wrapped ? away : -1.0 - away;
+#endif
 	if (IN_SHADOW_PASS) {
-		detail = shadow_pixel * now_life.w / s;
+		detail = shadow_pixel * away / s;
 		steps = shadow_mode == 0 ? max_steps : shadow_steps;
 	} else {
 		pixel = view_scale * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 		along = length(v_ray);
-		detail = pixel * now_life.w / s;
+		detail = pixel * away / s;
 	}
 	// Where the ray leaves the box.
 	vec3 safe = mix(rd, vec3(1e-6), lessThan(abs(rd), vec3(1e-6)));
@@ -287,7 +310,47 @@ void fragment() {
 	vec4 at = vec4(0.0);
 	int used = 0;
 	float d = 0.0;
+#ifdef WRAP
+	// The shape goes by a pixel's width too: the shadow's is about the picture's, another view's need not be.
+	float its_pixel = texelFetch(wrap, ivec2(2, textureSize(wrap, 0).y - 1), 0).r;
+	float mine = IN_SHADOW_PASS ? shadow_pixel : pixel;
+	wrapped = wrapped && mine < 2.0 * its_pixel && its_pixel < 2.0 * mine;
+	// What the two widths may make different. And where so little room is left, the thing itself is asked.
+	float unsure = 0.5 * abs(mine - its_pixel) * away;
+	float little = 0.15 * 2.0 * hull_half.x / (wrap_grid.x - 1.0);
+	if (wrapped) {
+		// The way to it takes none of the steps, so fewer are as good, by the pictures against one of tiny
+		// steps: half of them from afar, and most of them close by.
+		steps = int(float(steps) * mix(0.5, 0.8, 1.0 / (1.0 + away / hull_half.x)));
+	}
+#endif
+#ifdef COUNTING
+	int reads = 0;
+#endif
+	// Thrown away after the loop only: a discard in it makes all of it slower.
+	bool missed = false;
 	for (int i = 0; i < steps; i++) {
+#ifdef WRAP
+		if (wrapped) {
+			for (int k = 0; k < wrap_reads && t <= last; k++) {
+				float room = wrap_room(from + rd * t) - unsure;
+#ifdef COUNTING
+				reads++;
+#endif
+				if (room < little) {
+					break;
+				}
+				t += room;
+			}
+			if (t > last) {
+				missed = true;
+				break;
+			}
+			if (!IN_SHADOW_PASS) {
+				eps = max(pixel * (along + t) * hit_pixels, least * s);
+			}
+		}
+#endif
 		d = carved(from + rd * t, detail, IN_SHADOW_PASS ? FAR : pixel * (along + t) / s, trap, at);
 		used = i + 1;
 		// A ray that creeps along something counts as a hit sooner and sooner: the few that need
@@ -297,11 +360,21 @@ void fragment() {
 		}
 		t += max(min(d * relaxation, trap.z), 0.5 * eps);
 		if (t > last) {
-			discard;
+			missed = true;
+			break;
 		}
 		if (!IN_SHADOW_PASS) {
 			eps = max(pixel * (along + t) * hit_pixels, least * s);
 		}
+	}
+#ifdef COUNTING
+	// For tools/life_test.gd: how many steps and reads of the grid each ray took, whether it hit or not.
+	ALBEDO = vec3(0.0);
+	SPECULAR = 0.0;
+	EMISSION = vec3(float(used), float(reads), missed ? 1.0 : 2.0) / 256.0;
+#else
+	if (missed) {
+		discard;
 	}
 	// Out of steps, with nothing here.
 #ifdef LIFE_FUR
@@ -442,5 +515,6 @@ void fragment() {
 			EMISSION = vec3(length(surf_view), trap.x, 1.0);
 		}
 	}
+#endif
 #endif
 }

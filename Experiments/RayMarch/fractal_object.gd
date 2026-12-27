@@ -84,6 +84,8 @@ var _built_mesh: Mesh
 var _carved: Array[ShaderMaterial] = []
 var _ranges: Array[Dictionary] = []
 var _collision: Node3D
+# Draws what the carved material finds its way by, for a preset that asks for it.
+var _wrap: RayMarchWrap
 var _queued := false
 var _preset_seen := 0
 
@@ -143,6 +145,9 @@ func build() -> void:
 	var old := _carved
 	_carved = []
 	_ranges = []
+	if _wrap != null:
+		_wrap.free()
+		_wrap = null
 	if mesh != null and preset != null:
 		var fitted := preset
 		if cell > 0.0 or shell_depth > 0.0:
@@ -151,6 +156,10 @@ func build() -> void:
 			fitted.shell_depth = shell_depth if shell_depth > 0.0 else preset.shell_depth
 		for s in mesh.get_surface_count():
 			_carve(get_active_material(s), fitted)
+		# The editor's own camera is not one it could follow.
+		if fitted is RayMarchLifePreset and fitted.can_wrap() and get_carved_material() != null and not Engine.is_editor_hint():
+			_wrap = RayMarchWrap.new(self, fitted, get_carved_material())
+			add_child(_wrap, false, Node.INTERNAL_MODE_BACK)
 		_set_all("drift_own_seed", pattern_seed)
 		_set_all("shadow_mode", _shadow_mode())
 		_set_all("view_scale", view_scale)
@@ -256,6 +265,8 @@ func _set_in(mat: ShaderMaterial, parameter: String, value: Variant) -> void:
 	mat.set_shader_parameter(parameter, value)
 	if mat.next_pass is ShaderMaterial:
 		(mat.next_pass as ShaderMaterial).set_shader_parameter(parameter, value)
+	if _wrap != null:
+		_wrap.tell(parameter, value)
 
 
 func _make_collider() -> void:

@@ -46,6 +46,10 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 ## Ever finer leaflets, teeth, veins, cells, buds, suckers and small arms for a camera a step away or less: how many
 ## levels of them (sdf_detail.gdshaderinc). 0 for none.
 @export_range(0, 4) var detail_levels := 3.0
+## Points along the longest side, at most, of a grid that is drawn anew each frame and says where the box is
+## empty, so that rays cross that cheaply (raymarch_wrap.gd). The picture is as good as without. 0 for none, 64 to use it. For a
+## FERN, BUDS and a CREATURE without a `skin` or fur; the others go without.
+@export_range(0, 128, 1) var wrap_texels := 0
 
 @export_group("Opening")
 ## It is as open as open_most with the camera open_near metres away, and as open_least from
@@ -253,18 +257,41 @@ func material_for(mesh: Mesh) -> ShaderMaterial:
 func _pass(mesh: BoxMesh, which: String) -> ShaderMaterial:
 	var skinned := "_" + RayMarchSolid.FAMILIES[skin.family] if kind == Kind.CREATURE and skin != null else ""
 	var suffix: String = ["_fur", "_fur_arm", "_fur_flat"][fur_shape] if kind == Kind.CREATURE and fur_length > 0.0 else skinned
+	if can_wrap():
+		suffix = "_wrap"
 	var path := "%s/life_%s%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), suffix, which]
 	if not ResourceLoader.exists(path):
 		push_error("RayMarchLifePreset: no shader %s: add it to tools/gen_shaders.py" % path)
 		return null
 	var mat := ShaderMaterial.new()
 	mat.shader = load(path)
+	_tell(mat, mesh)
+	mat.set_shader_parameter("max_steps", max_steps)
+	return mat
+
+
+## The material that draws the wrap, for a RayMarchWrap; null where there is none.
+func wrap_material(mesh: BoxMesh) -> ShaderMaterial:
+	if not can_wrap():
+		return null
+	var mat := ShaderMaterial.new()
+	mat.shader = load("%s/wrap_%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower()])
+	_tell(mat, mesh)
+	return mat
+
+
+func can_wrap() -> bool:
+	return wrap_texels > 1 and (kind == Kind.FERN or kind == Kind.BUDS or kind == Kind.CREATURE and skin == null and fur_length <= 0.0)
+
+
+## What its shape and pose go by, and its colours.
+func _tell(mat: ShaderMaterial, mesh: BoxMesh) -> void:
 	for key in SAME:
 		mat.set_shader_parameter(key, get(key))
 	if kind == Kind.BUDS:
 		mat.set_shader_parameter("cone_slope", Vector2.from_angle(PI / 2 - deg_to_rad(cone_angle)))
 		mat.set_shader_parameter("bud_neighbours", _neighbours())
-	if skinned:
+	if kind == Kind.CREATURE and skin != null:
 		mat.set_shader_parameter("skin_cell", skin.cell)
 		mat.set_shader_parameter("skin_depth", skin.shell_depth)
 		mat.set_shader_parameter("skin_iterations", float(skin.iterations))
@@ -275,9 +302,7 @@ func _pass(mesh: BoxMesh, which: String) -> ShaderMaterial:
 	mat.set_shader_parameter("hull_half", mesh.size * 0.5)
 	mat.set_shader_parameter("life_scale", mesh.size.y / hull_size.y)
 	mat.set_shader_parameter("life_speed", life_rate)
-	mat.set_shader_parameter("max_steps", max_steps)
 	mat.set_shader_parameter("relaxation", relaxation)
-	return mat
 
 
 ## The part in that box that stops a player: [its radius, its height], 0 for none.
