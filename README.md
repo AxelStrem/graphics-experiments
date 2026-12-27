@@ -3602,6 +3602,7 @@ godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- check|sheet|n
 | `life_dragon_tail` | `CREATURE` | one long arm out of the ground, with scales and a crest |
 | `life_basilisk` | `CREATURE` | banded scales on its arms and its body |
 | `life_pangolin` | `CREATURE` | large raised scales; shy, it rolls up as you come near |
+| `life_furball` | `CREATURE` | a round body with long fur and two eyes that follow you; it wakes and fluffs up as you come near |
 | `coral_breath` | a `RayMarchPreset` | the coral of the sets above, breathing |
 
 **To use one:** give a `FractalObject` the preset and a box of its `hull_size`, standing on the ground.
@@ -3674,7 +3675,7 @@ Limits:
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down
 to about a pixel. A fir's needle is a twig with needles of its own, and so are those. Leaves get teeth on
 their teeth, and veins with cells between finer veins. A fern's leaflets have leaflets, and buds
-have more buds. `creatures.jpg` and `scales.jpg` there: creatures, below. To look at it in a test scene, turn the mouse wheel down: it slows the walker, to 0.02
+have more buds. `creatures.jpg`, `scales.jpg` and `fur.jpg` there: creatures, below. To look at it in a test scene, turn the mouse wheel down: it slows the walker, to 0.02
 of its speed.
 
 ```
@@ -3799,6 +3800,38 @@ take about 5% longer up close, as their shader is larger. All measured at 1080p 
 
 `overstep` finds up to 1.2% of the pixels changed on the tail, 0.3% on the pangolin and 3.3% on the basilisk, from 0.1 m: thin lines
 where scales are seen from the side. On the way up to them they flicker less than the plain skin does.
+
+**Fur** (`life_furball`; `Screenshots/raymarch_detail/fur.jpg`, first row: from 3, 1, 0.3, 0.1 and 0.04 m). It is not a surface: a ray
+marches to the outside of a layer over the skin, and from there on gathers hairs, front to back. A creature with a `fur_length` above 0
+has fur. It is a round body with two eyes then, has no arms, and uses a shader of its own (`sdf_fur.gdshaderinc`, `raymarch_fur.gdshaderinc`),
+so the others cost what they did.
+
+- **There is one hair in each cell of the skin.** What combs, clumps and bends the hairs moves a place in the layer back to its hair's
+  root, so their number costs nothing. The cells lie on the six faces of a cube round the body and are nearly equal everywhere.
+- **Up close hairs are met one by one,** by their distance. **From afar,** where a hair is thinner than a pixel, a ray only asks how dense
+  they are there. It goes smoothly from one to the other.
+- **The outline is soft by chance:** a ray that leaves with half its cover is there in every other pixel. With TAA or FSR 2 the pattern
+  changes each frame and they make a soft edge of it. Without them it is a fine dither that stands still.
+- **Light** falls on hairs as on threads (Kajiya and Kay), in a `light()` that only this shader has. Roots are darker, as the hair above
+  takes light away. Its shadow is that of a smooth body half as thick as the hair makes it.
+- **Up close** hairs split in three at the tip and have rings, by `detail_levels`.
+
+The group "Fur" in the preset has length, number, thickness, comb, curl, clumps, waves and shine. Colours are `leaf_color` at the
+roots, `leaf_tip_color`, and `leaf_other_color` in patches; `glow_color` is the eyes'.
+
+| Tried on the same ball (rows 2 to 4 of the picture, from 5, 1.5, 0.5, 0.2 and 0.1 m) | 5 m | 1.5 m | 0.5 m | 0.2 m | 0.1 m |
+|---|---|---|---|---|---|
+| A, hairs one by one at any distance: a hard dark edge from afar | 1.6 | 3.6 | 7.9 | 11.0 | 11.7 |
+| B, even steps through the layer: soft from afar, misses the hairs up close | 1.2 | 1.9 | 4.3 | 5.1 | 4.7 |
+| Both, as it is now | 1.2 | 2.2 | 8.0 | 11.1 | 11.8 |
+
+GPU time against the same ball without hair, 1080p, before the split tips and rings. The finished one, in the same run as others, on a GPU
+held at 210 MHz and shared, so only the ratios count: 84 ms at its dearest, 0.2 m away; `life_pangolin` 66, `life_anemone` 167 at its dearest.
+
+Checked: 96 steps against 500 change at most 0.6% of the pixels. In a slow move at 3 to 20 m, against a reference with the same
+detail, 0.3 to 0.5% of the pixels jump without anti-aliasing and 0.2 to 0.4% with TAA or FSR 2, where the romanesco has 0.8 to 1.0% and 0.2 to 1.2%.
+
+Limits: only a round body so far, and hairs do not throw shadows on each other or on the ground one by one.
 
 ## Rebuilding the baseline scenes
 

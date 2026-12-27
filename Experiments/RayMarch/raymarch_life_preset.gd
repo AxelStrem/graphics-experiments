@@ -18,6 +18,8 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"frond_width", "frond_bare", "leaflets", "leaflet_lean", "leaflet_droop",
 		"body_half", "body_height", "body_bell", "body_thick", "body_ribs", "body_rib", "body_pulse", "body_bob", "body_blend", "arm_detail", "body_detail",
 		"scale_count", "scale_row", "scale_tilt", "scale_point", "scale_keel", "scale_crest", "scale_rings", "scale_bands", "scale_shine", "scale_shine_color",
+		"fur_length", "fur_flat", "fur_count", "fur_thick", "fur_comb", "fur_curl", "fur_clump", "fur_clump_size", "fur_wave", "fur_under",
+		"fur_shine", "fur_gloss", "eye_size", "eye_place",
 		"column", "vine_height", "vine_rise", "vine_strands", "vine_radius", "vine_wander", "vine_off",
 		"cone_length", "bud_step", "bud_size", "bud_upward", "bud_out", "bud_levels",
 		"petal_rings", "petal_count", "petal_length", "petal_inner", "petal_width", "petal_thick", "petal_closed", "petal_open",
@@ -129,6 +131,33 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 @export_range(0.0, 1.0) var scale_shine := 0.0
 @export var scale_shine_color := Color(0.1, 0.7, 0.6)
 
+## Of a CREATURE: with a fur_length it is a round body with hairs all over and two eyes, body_half and body_height
+## of the group above, and has no arms. Lengths in metres.
+@export_group("Fur")
+## The longest hairs, and what is left of that on one that is shut.
+@export_range(0.0, 0.5) var fur_length := 0.0
+@export_range(0.0, 1.0) var fur_flat := 0.6
+## How many hairs there are along a quarter of the way round, and a hair's radius at its root against the way
+## from one to the next.
+@export_range(20, 600) var fur_count := 160.0
+@export_range(0.02, 0.3) var fur_thick := 0.14
+## Where the hairs are combed to, and how far their tips go there, against their length.
+@export var fur_comb := Vector3(0, -0.7, 0)
+@export_range(0.0, 1.0) var fur_curl := 0.3
+## How much the tips gather in clumps, and how far one is from the next.
+@export_range(0.0, 1.0) var fur_clump := 0.6
+@export var fur_clump_size := 0.07
+## How far waves of wind move the tips, against their length.
+@export_range(0.0, 0.6) var fur_wave := 0.15
+## How dense the short soft hair between the roots is.
+@export_range(0.0, 1.0) var fur_under := 0.5
+## The light that runs along the hairs: how strong, and how narrow.
+@export_range(0.0, 1.0) var fur_shine := 0.3
+@export var fur_gloss := 40.0
+## An eye's radius, and how far to the side and up from the front they are, in radians. Their colour is glow_color.
+@export var eye_size := 0.06
+@export var eye_place := Vector2(0.36, 0.25)
+
 @export_group("Vine")
 ## Half the column's size along x and z less its edges' rounding, and that: 0, 0 and the radius
 ## for a round one.
@@ -213,7 +242,8 @@ func material_for(mesh: Mesh) -> ShaderMaterial:
 
 func _pass(mesh: BoxMesh, which: String) -> ShaderMaterial:
 	var skinned := "_" + RayMarchSolid.FAMILIES[skin.family] if kind == Kind.CREATURE and skin != null else ""
-	var path := "%s/life_%s%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), skinned, which]
+	var suffix := "_fur" if kind == Kind.CREATURE and fur_length > 0.0 else skinned
+	var path := "%s/life_%s%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), suffix, which]
 	if not ResourceLoader.exists(path):
 		push_error("RayMarchLifePreset: no shader %s: add it to tools/gen_shaders.py" % path)
 		return null

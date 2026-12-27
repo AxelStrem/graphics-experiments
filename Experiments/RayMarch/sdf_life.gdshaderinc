@@ -3,6 +3,7 @@
 //   LIFE_FERN      fronds round a root, each with leaflets on both sides, and those with theirs
 //   LIFE_TENDRIL   arms that thin out and curl up at their tips, with a few leaves
 //   LIFE_CREATURE  a column or a bell with arms; with SKIN_* a wall's folds are carved into it
+//   LIFE_FUR       a round body with hairs all over and two eyes (sdf_fur.gdshaderinc)
 //   LIFE_VINE      strands that wind round a column, with leaves
 //   LIFE_BUDS      a cone of buds on a golden-angle spiral, each of them such a cone again
 //   LIFE_ROSETTE   petals or thick leaves round a middle, ring over ring
@@ -40,6 +41,7 @@ const float STEM = 0.0;
 const float LEAF = 1.0;
 const float FLESH = 2.0;
 const float BODY = 3.0;
+const float EYE = 4.0;
 
 // The number that all of its random ones are drawn from.
 uint own_seed() {
@@ -1000,6 +1002,10 @@ float rosette(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 }
 #endif
 
+#ifdef LIFE_FUR
+#include "res://Experiments/RayMarch/sdf_fur.gdshaderinc"
+#endif
+
 // What life_distance() gives: the distance at `p`. In `trap`: which kind of surface is nearest, a
 // random number of its own, how far any other part is at least, and the place from the root, 0,
 // to the tip, 1. In `at` the place on the part, for its colours. `footprint` is a pixel's width for
@@ -1013,6 +1019,8 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 	return buds(p, footprint, near, trap, at);
 #elif defined(LIFE_ROSETTE)
 	return rosette(p, footprint, near, trap, at);
+#elif defined(LIFE_FUR)
+	return furry(p, near, trap, at);
 #else
 	float best = FAR;
 	float turning = atan(p.z, p.x) / TAU * arm_count;

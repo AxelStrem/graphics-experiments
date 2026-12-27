@@ -233,6 +233,10 @@ void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out f
 	glow *= pulse;
 }
 
+#ifdef LIFE_FUR
+#include "res://Experiments/RayMarch/raymarch_fur.gdshaderinc"
+#endif
+
 void fragment() {
 	if (grown <= 0.0) {
 		discard;
@@ -300,9 +304,27 @@ void fragment() {
 		}
 	}
 	// Out of steps, with nothing here.
+#ifdef LIFE_FUR
+	// fur_gather() goes on from anywhere.
+	if (IN_SHADOW_PASS && d > 3.0 * eps * (1.0 + creep * 0.75 * float(steps))) {
+#else
 	if (d > 3.0 * eps * (1.0 + creep * 0.75 * float(steps))) {
+#endif
 		discard;
 	}
+#ifdef LIFE_FUR
+	// So far it is at the outside of the hairs, or at an eye.
+	Gathered got;
+	vec3 to_life = vec3(0.0, hull_half.y, 0.0);
+	if (!IN_SHADOW_PASS) {
+		float chance = fur_chance(FRAGCOORD.xy, PROJECTION_MATRIX);
+		got = fur_gather((from + to_life) / s, rd, t / s, last / s, pixel, along / s, chance);
+		if (got.cover < 0.02 + 0.96 * chance) {
+			discard;
+		}
+		t = got.t * s;
+	}
+#endif
 	vec3 hit = from + rd * t;
 	if (IN_SHADOW_PASS) {
 		t += shadow_push * s;
@@ -316,6 +338,38 @@ void fragment() {
 	DEPTH = min(clip.z / clip.w, FRAGCOORD.z);
 #endif
 
+#ifdef LIFE_FUR
+	if (!IN_SHADOW_PASS) {
+		vec3 q = (hit + to_life) / s - fur_middle();
+		vec3 n = got.normal;
+		ALBEDO = got.color;
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+		// The deeper, the less of the sky is seen.
+		AO = mix(0.25, 1.0, got.high);
+		// The shadow is that of a body half as thick as with the hair.
+		LIGHT_VERTEX = surf_view + (VIEW_MATRIX * MODEL_MATRIX * vec4(normalize(q) * 0.5 * fur_length * s, 0.0)).xyz;
+		if (got.eye) {
+			vec3 camera = (v_pos - v_ray + to_life) / s - fur_middle();
+			ALBEDO = fur_eye(q, camera, now_life.x, n);
+			ROUGHNESS = 0.08;
+			SPECULAR = 0.5;
+			AO = 1.0;
+		}
+		mat4 to_view = VIEW_MATRIX * MODEL_MATRIX;
+		NORMAL = normalize((to_view * vec4(n, 0.0)).xyz);
+		v_hair = normalize((to_view * vec4(got.along, 0.0)).xyz);
+		v_fur = vec2(1.0 - got.high, got.eye ? 0.0 : 1.0);
+		if (debug_view == 1) {
+			ALBEDO = vec3(0.0);
+			EMISSION = vec3(float(used) / float(max_steps));
+		} else if (debug_view == 2) {
+			ALBEDO = vec3(0.0);
+			SPECULAR = 0.0;
+			EMISSION = vec3(length(surf_view), got.eye ? EYE : BODY, 1.0);
+		}
+	}
+#else
 	if (!IN_SHADOW_PASS) {
 		vec4 unused;
 		vec4 nowhere;
@@ -370,4 +424,5 @@ void fragment() {
 			EMISSION = vec3(length(surf_view), trap.x, 1.0);
 		}
 	}
+#endif
 }
