@@ -22,7 +22,8 @@ const float GOLDEN_ANGLE = 2.39996323;
 
 // How far open the thing is, from 0 to 1; where its waves are, in radians; how far its slow ones
 // are; and how far the camera is from its box, in local units. In one, as the spines below take
-// nearly all the varyings that a shader may have.
+// all the varyings that a shader may have on Metal: 31, of which the engine takes 15. Others allow
+// 32, and one too many leaves a white box: `life_test.gd check` counts them.
 varying flat vec4 now_life;
 uniform int life_seed = 1;
 // Tells things of one preset apart, from 0 to 1.
@@ -128,12 +129,24 @@ const int SPINES = 1;
 #define SPINE_ENDS 7
 #else
 const int SPINES = 2;
-#define SPINE_ENDS 14
+#define SPINE_ENDS 13
 #endif
 // For each arc its start, and there its direction, made longer by STORED + its curvature: a
 // varying has no room for both. The last of each spine is its tip.
+// Two spines share the first entry, which has the curvature of the first arc of each and no more, as
+// both start at the origin and straight up. Entry i of a spine, from 1 on, is at which * ARCS + i.
 varying flat vec4 spine[SPINE_ENDS];
 const float STORED = 64.0;
+
+// Where the arc `i` of a spine starts, and its direction there, whichever way it is kept.
+vec4 arc_start(int which, int i) {
+#ifndef FUR_ARM
+	if (i == 0) {
+		return vec4(0.0, 0.0, 0.0, STORED + spine[0][which]);
+	}
+#endif
+	return spine[which * ARCS + i];
+}
 
 // The arms: how many in a ring, how many rings, the first two unlike each other.
 uniform float arm_count = 9.0;
@@ -183,6 +196,7 @@ float crawl(vec4 life, float along) {
 // `life` is now_life. A varying can only be set in vertex() itself.
 vec4[SPINE_ENDS] make_spines(vec4 life) {
 	vec4 made[SPINE_ENDS];
+	made[0] = vec4(0.0);
 	for (int which = 0; which < SPINES; which++) {
 		vec2 at = vec2(0.0);
 		float turn = 0.0;
@@ -208,7 +222,14 @@ vec4[SPINE_ENDS] make_spines(vec4 life) {
 			bend = clamp(bend, -3.0, 3.0);
 			float curved = bend / part;
 			vec2 way = vec2(sin(turn), cos(turn));
-			made[which * (ARCS + 1) + i] = vec4(at, way * (STORED + curved));
+#ifndef FUR_ARM
+			if (i == 0) {
+				made[0][which] = curved;
+			} else
+#endif
+			{
+				made[which * ARCS + i] = vec4(at, way * (STORED + curved));
+			}
 			// To its end: the chord, and half of the bend to its side.
 			float chord = abs(bend) < 1e-3 ? part : 2.0 * sin(0.5 * bend) / curved;
 			at += chord * vec2(sin(turn + 0.5 * bend), cos(turn + 0.5 * bend));
@@ -216,7 +237,7 @@ vec4[SPINE_ENDS] make_spines(vec4 life) {
 			along += part;
 			part *= arm_shrink;
 		}
-		made[which * (ARCS + 1) + ARCS] = vec4(at, STORED * vec2(sin(turn), cos(turn)));
+		made[which * ARCS + ARCS] = vec4(at, STORED * vec2(sin(turn), cos(turn)));
 	}
 	return made;
 }
@@ -235,9 +256,9 @@ float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond,
 	vec4 best = vec4(0.0, 0.0, 0.0, 0.0);
 	int its_arc = 0;
 	off = 0.0;
-	vec4 from = spine[which * (ARCS + 1)];
+	vec4 from = arc_start(which, 0);
 	for (int i = 0; i < ARCS; i++) {
-		vec4 to = spine[which * (ARCS + 1) + i + 1];
+		vec4 to = spine[which * ARCS + i + 1];
 		float stored = length(from.zw);
 		float curved = stored - STORED;
 		vec2 way = from.zw / stored;
@@ -279,7 +300,7 @@ float near_spine(vec2 p, int which, vec2 radius, out float off, out vec2 beyond,
 	if (arm_detail == 3) {
 		float place = (along - best.w) / (first_arc() * pow(arm_shrink, float(its_arc))) - 0.5;
 		int next = clamp(its_arc + (place < 0.0 ? -1 : 1), 0, ARCS - 1);
-		press = 1.0 - mix(best.z, length(spine[which * (ARCS + 1) + next].zw) - STORED, min(abs(place), 0.5)) * off;
+		press = 1.0 - mix(best.z, length(arc_start(which, next).zw) - STORED, min(abs(place), 0.5)) * off;
 	}
 #endif
 	return along;

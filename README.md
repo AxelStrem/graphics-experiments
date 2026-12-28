@@ -3801,6 +3801,10 @@ godot --headless --path . -s res://Experiments/RayMarch/tools/build_garden.gd
 godot --path . -s res://Experiments/RayMarch/tools/life_test.gd -- check|sheet|near|seeds|fit|overstep|motion|dolly|bench [--out <dir>] [--preset <a,b>]
 ```
 
+**On a Mac** a shader may have 31 varyings, of which the engine takes 15; Windows allows 32. One too many, and
+the thing is a plain white box. Those with arms have exactly 31, so a new varying needs another to go: `check`
+fails on Windows too if a `life_*` shader has more. The one shader error it prints at its start is meant to be.
+
 | Preset | `kind` | What it is |
 |---|---|---|
 | `life_fern`, `life_fern_night` | `FERN` | a fern that uncurls, and a violet one with lights running to its tips |

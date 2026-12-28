@@ -42,8 +42,11 @@ const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
 const GARDEN := "res://Scenes/Experiments/RayMarchLife/Garden/Garden.tscn"
 const ViewScaling := preload("res://Tools/view_scaling.gd")
 const FULL := Vector2i(1920, 1080)
+const SHADERS := "res://Experiments/RayMarch/shaders"
 ## A pixel counts as changed from here on.
 const CHANGED := 0.12
+## The fewest varyings of all drivers that these have to run on, those that the engine itself takes included: Metal's.
+const VARYINGS := 31
 
 var _out := "res://Screenshots/raymarch_life"
 var _presets: PackedStringArray = []
@@ -1011,7 +1014,64 @@ func _off(a: Image, b: Image) -> float:
 	return a.compute_image_metrics(b, false).mean
 
 
+## What the engine says of shaders it refuses: it is only printed, and from any thread.
+class ShaderErrors extends Logger:
+	var _lock := Mutex.new()
+	var _said := ""
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+		_lock.lock()
+		_said += code + " " + rationale + "\n"
+		_lock.unlock()
+
+	## All since it was last asked.
+	func take() -> String:
+		_lock.lock()
+		var said := _said
+		_said = ""
+		_lock.unlock()
+		return said
+
+
+## A shader with more varyings than the driver allows is refused, and leaves a white box. Metal allows fewer than
+## others, so each is given as many more here as this driver has beyond Metal's.
+func _check_varyings() -> void:
+	const TOO_MANY := "Too many varyings"
+	var errors := ShaderErrors.new()
+	OS.add_logger(errors)
+	# How many it allows is only said to one that has too many.
+	print("life_test: the next shader error is meant to be")
+	var greedy := Shader.new()
+	greedy.code = "shader_type spatial;\nvarying flat vec4 many[200];\nvoid vertex() {\n\tmany[0] = vec4(1.0);\n}\nvoid fragment() {\n\tALBEDO = many[0].rgb;\n}\n"
+	# It is compiled only once someone asks for it.
+	greedy.get_rid()
+	await RenderingServer.frame_post_draw
+	var number := RegEx.create_from_string("maximum supported is (\\d+)").search(errors.take())
+	_holds("the driver says how many varyings it allows", number != null)
+	if number != null:
+		var allowed := int(number.get_string(1))
+		var more := ""
+		for i in allowed - VARYINGS:
+			more += "varying flat float one_more_%d;\n" % i
+		var tried := 0
+		var refused: PackedStringArray = []
+		for f in DirAccess.get_files_at(SHADERS):
+			if not f.begins_with("life_") or f.get_extension() != "gdshader":
+				continue
+			var shader := Shader.new()
+			shader.code = (load(SHADERS.path_join(f)) as Shader).code.replace("#define LIFE_", more + "#define LIFE_")
+			shader.get_rid()
+			await RenderingServer.frame_post_draw
+			tried += 1
+			if errors.take().contains(TOO_MANY):
+				refused.append(f.get_basename())
+		_holds("each of %d shaders does with the %d varyings of Metal, where this driver allows %d%s" % [tried, VARYINGS, allowed, "" if refused.is_empty() else ", but not " + ", ".join(refused)],
+				tried > 0 and refused.is_empty())
+	OS.remove_logger(errors)
+
+
 func _check() -> void:
+	await _check_varyings()
 	var vp := _viewport(Vector2i(480, 480))
 	var cam := Camera3D.new()
 	cam.near = 0.05

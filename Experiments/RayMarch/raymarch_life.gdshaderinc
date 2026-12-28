@@ -83,7 +83,7 @@ void vertex() {
 	}
 #endif
 #ifdef WRAP
-	// There is no varying left for this: with no grid to go by, the distance is less than 0.
+	// There is no varying left for this on Metal: with no grid to go by, the distance is less than 0.
 	if (!wrap_fits(now_life, eye)) {
 		now_life.w = -1.0 - now_life.w;
 	}
