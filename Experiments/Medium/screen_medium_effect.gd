@@ -1,0 +1,382 @@
+@tool
+class_name ScreenMediumEffect
+extends PostFXEffect
+## A layer between the viewer and the scene: a picture kept from frame to frame and shown
+## instead of the scene. A random share of the frame's pixels gets into it each frame, each
+## into its own place, and from then on they live by the layer's rules: they gather by colour, fall,
+## drift, are painted over by snakes, or fight wars between hues.
+##
+## All chances and speeds are for a frame, so it goes faster at a higher frame rate. All lengths
+## are in the layer's own cells, `cell_px` wide.
+##
+## Two textures hold the layer, and each pass reads one and writes the other (medium_inc.glslinc).
+##
+## It is measured and checked by these variables:
+##   MEDIUM_SET="name=value,..."  overrides the parameters;
+##   MEDIUM_TIMES=<file>          writes the GPU time of the layer, and of showing it, each frame;
+##   MEDIUM_CHECK=1               says every 60 frames whether the layer still holds the same
+##                                colours as 60 frames before, as it must while none are let in
+##                                and pixels only change places.
+
+const DIR := "res://Experiments/Medium/"
+const PASSES := ["enter", "hues", "swap", "fall", "flow", "snakes", "wars", "frost"]
+const MAX_SNAKES := 16384
+const SNAKE_BYTES := 32
+
+enum Behaviour {
+	STILL, ## Nothing moves: the scene only seeps through.
+	CLUSTER, ## Pixels change places to be near their like, or away from it.
+	FALL, ## Pixels come loose, fall and pile up.
+	SLIDE, ## The whole layer slides one way.
+	CHAOS, ## Pixels wander at random and are stirred by eddies.
+	SNAKES, ## Lines crawl over the layer and paint it in the colour they started from.
+	HUE_WARS, ## Kinds of hue take each other's places in a circle.
+	FROST, ## Snowflakes grow over whatever is of one colour.
+}
+enum Start { SCENE, BLACK, MEAN_COLOUR }
+enum Way { DOWN, UP, LEFT, RIGHT }
+enum Pattern { CORNERS, WAVES, SPIRALS, SAME_COLOUR }
+
+## What the pixels do once they are in the layer.
+@export var behaviour := Behaviour.CLUSTER
+## The chance of each pixel of the scene to get into the layer in a frame. The lower, the more
+## the layer goes its own way, and the longer the scene takes to show through.
+@export_range(0.0, 1.0, 0.001) var entry := 0.02
+## Width of the clumps pixels get in by; 1 lets them in one by one.
+@export_range(1, 32, 1) var entry_size := 1
+## Lets in more pixels where the layer differs from the scene, so that it follows what moves.
+@export_range(0.0, 1.0, 0.01) var catch_up := 0.0
+## Steps a frame: how fast everything but the entry goes.
+@export_range(0.0, 32.0, 0.05) var speed := 4.0
+## Size of the layer's pixels, in pixels of a 1080-high frame.
+@export_range(1, 16, 1) var cell_px := 1
+@export_range(0.0, 1.0, 0.01) var amount := 1.0
+## What the layer holds at first.
+@export var start := Start.SCENE
+## Changing it, on or off, starts the layer again.
+@export var restart := false
+
+@export_group("Cluster")
+## Above 0, similar colours gather and different ones part. At 0 they mix. Below 0,
+## different colours seek each other, so the picture dissolves into an even weave.
+@export_range(-1.0, 1.0, 0.01) var attraction := 1.0
+## Swings the attraction to its opposite and back in this many seconds at 60 frames a second, so
+## that the picture dissolves and gathers again. 0 keeps it steady, and then a view that stands still settles into
+## nearly the plain scene.
+@export_range(0.0, 60.0, 0.1) var breath_seconds := 0.0
+## How often pixels move the wrong way.
+@export_range(0.0, 1.0, 0.005) var heat := 0.02
+## How far apart two pixels that change places may be.
+@export_range(1, 64, 1) var reach := 6
+
+@export_group("Fall and slide")
+@export var way := Way.DOWN
+## The share of resting pixels that come loose each frame.
+@export_range(0.0, 0.05, 0.0001) var loosen := 0.0001
+## The chance of a falling pixel to leave its colour behind in each place it passes. Without
+## it, it changes places with what it falls through.
+@export_range(0.0, 1.0, 0.01) var trail := 1.0
+## How much some pixels, or columns when sliding, are slower than others.
+@export_range(0.0, 1.0, 0.01) var uneven := 0.5
+## How much falling pixels stray sideways.
+@export_range(0.0, 1.0, 0.01) var scatter := 0.1
+## How long pixels stay in the pile at the bottom, in seconds at 60 frames a second.
+@export_range(0.1, 60.0, 0.1) var pile_seconds := 4.0
+## Width of the columns that slide as one.
+@export_range(1, 256, 1) var column_width := 1
+
+@export_group("Chaos")
+## The share of pixels that change places at random in each step.
+@export_range(0.0, 1.0, 0.01) var jitter := 0.2
+## How far they go in one step.
+@export_range(1, 64, 1) var jitter_reach := 2
+## Strength of the eddies.
+@export_range(0.0, 4.0, 0.01) var swirl := 1.0
+@export_range(8.0, 1000.0, 1.0) var eddy_size := 120.0
+## How fast the eddies change.
+@export_range(0.0, 4.0, 0.01) var restlessness := 0.5
+
+@export_group("Snakes")
+## Corners turn at right angles; waves; spirals wind outwards; same colour follows what is of
+## its colour in the scene, and so draws the scene.
+@export var pattern := Pattern.SAME_COLOUR
+@export_range(1, 16384, 1) var snakes := 1600
+@export_range(1.0, 48.0, 0.5) var snake_width := 9.0
+## How far one goes before another starts elsewhere.
+@export_range(10.0, 4000.0, 10.0) var snake_length := 180.0
+## The way between two corners, or half a wave.
+@export_range(4.0, 400.0, 1.0) var turn_length := 40.0
+## How dark a snake's edges are.
+@export_range(0.0, 1.0, 0.01) var rim := 0.3
+
+@export_group("Hue wars")
+@export_range(3, 8, 1) var kinds := 3
+## How many neighbours of the kind that beats it a pixel falls to.
+@export_range(1, 5, 1) var threshold := 3
+## The chance of a pixel to hold out for a step: ragged fronts instead of straight ones.
+@export_range(0.0, 0.95, 0.01) var disorder := 0.0
+## Draws the borders between the kinds so that each has as many pixels of the scene. Off, the hue circle
+## is cut in equal parts, and in a scene of few hues one kind may have it all.
+@export var equal_shares := true
+## Where on the hue circle the first border is.
+@export_range(0.0, 1.0, 0.005) var hue_turn := 0.0
+
+@export_group("Frost")
+## How many crystals start: the chance of a pixel in a frame, in millionths.
+@export_range(0.0, 200.0, 0.5) var seeds := 0.5
+## How different from the crystal's colour the scene may be where it grows.
+@export_range(0.0, 1.0, 0.005) var tolerance := 0.15
+@export_range(0.1, 30.0, 0.1) var melt_seconds := 4.0
+## How much lighter ice is than what it covers.
+@export_range(0.0, 1.0, 0.01) var shine := 0.5
+
+var _shaders := {}
+var _pipelines := {}
+var _layer: Array[RID] = [RID(), RID()]
+## Which of the two holds the layer now.
+var _now := 0
+var _memory: RID
+var _size := Vector2i.ZERO
+var _cell := 1
+## The settings that start the layer again when they change.
+var _began := []
+## Steps not yet taken, below 1, when `speed` is no whole number.
+var _due := 0.0
+## How far a slide has come, and the eddies' clock.
+var _travelled := 0.0
+var _clock := 0.0
+var _step := 0
+var _env_read := false
+var _times: FileAccess
+var _checking := false
+var _checked := PackedInt64Array()
+
+
+func _init() -> void:
+	super()
+	needs_color_copy = true
+
+
+func _get_shader_path() -> String:
+	return DIR + "screen_medium.glsl"
+
+
+func _get_params() -> PackedFloat32Array:
+	_read_env()
+	_cell = maxi(roundi(cell_px * _raster_size.y / 1080.0), 1)
+	return PackedFloat32Array([_cell, amount, shine if behaviour == Behaviour.FROST else 0.0])
+
+
+func _notification(what: int) -> void:
+	# The method calls of the script are gone by now, so everything is freed here inline.
+	if what == NOTIFICATION_PREDELETE and _rd:
+		for rid in [_layer[0], _layer[1], _memory]:
+			if rid.is_valid():
+				_rd.free_rid(rid)
+		# Freeing a shader frees the pipeline made from it.
+		for rid in _shaders.values():
+			_rd.free_rid(rid)
+
+
+func _render_callback(callback_type: int, render_data: RenderData) -> void:
+	_stamp("layer")
+	super(callback_type, render_data)
+	_stamp("end")
+
+
+func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: int) -> void:
+	if _shaders.is_empty() and not _load_passes():
+		_failed = true
+	if _failed:
+		return
+	_log_times(raster)
+	var size := (raster + Vector2i(_cell - 1, _cell - 1)) / _cell
+	if size != _size:
+		_make_layer(size)
+	var begins := [size, behaviour, start, restart, kinds, equal_shares, hue_turn]
+	var fresh := begins != _began
+	_began = begins
+	_step = 0
+	# The frame is the fifth of the uniforms: PostFXEffect's copy of it.
+	var frame: RID = uniforms[4].get_ids()[1]
+	if fresh:
+		_due = 0.0
+		_rd.buffer_clear(_memory, 0, MAX_SNAKES * SNAKE_BYTES)
+
+	if behaviour == Behaviour.HUE_WARS:
+		_pass("hues", frame, frame_number, [0.0, hue_turn], _groups(size / 4 + Vector2i.ONE), false)
+		_pass("hues", frame, frame_number, [1.0, hue_turn, 1.0 if fresh else 0.05], Vector2i.ONE, false)
+	var own := []
+	match behaviour:
+		Behaviour.FALL:
+			own = [loosen, 1.0 / maxf(pile_seconds * 60.0, 1.0)]
+		Behaviour.HUE_WARS:
+			own = [kinds, hue_turn, 1.0 if equal_shares else 0.0]
+		Behaviour.FROST:
+			own = [seeds * 1.0e-6, melt_seconds * 60.0]
+	_pass("enter", frame, frame_number, [entry, entry_size, catch_up, start + 1.0 if fresh else 0.0, behaviour] + own, _groups(size))
+
+	_due += speed
+	var steps := int(_due)
+	_due -= steps
+	_travelled = fmod(_travelled + speed, 65536.0)
+	_clock = fmod(_clock + restlessness / 60.0, 4096.0)
+	_move(frame, frame_number, size, steps)
+	if _checking:
+		_check(frame_number)
+	_stamp("show")
+
+
+## The steps of a frame.
+func _move(frame: RID, number: int, size: Vector2i, steps: int) -> void:
+	var groups := _groups(size)
+	var down: Vector2i = [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT][way]
+	match behaviour:
+		Behaviour.CLUSTER:
+			var pull := attraction
+			if breath_seconds > 0.0:
+				pull *= cos(TAU * number / (breath_seconds * 60.0))
+			for i in steps:
+				var pair := _pair(number, i, reach)
+				_pass("swap", frame, number, [pull, heat, 1.0, 0.0, pair.x, pair.y, pair.z], groups)
+		Behaviour.FALL:
+			for i in steps:
+				_pass("fall", frame, number, [0.0, trail, uneven, scatter, down.x, down.y], groups)
+				# Either side in turn.
+				_pass("fall", frame, number, [1.0 + ((number + i) & 1), trail, uneven, scatter, down.x, down.y], groups)
+		Behaviour.SLIDE:
+			_pass("flow", frame, number, [0.0, speed, uneven, column_width, down.x, down.y, _travelled], groups)
+		Behaviour.CHAOS:
+			if swirl > 0.0 and speed > 0.0:
+				_pass("flow", frame, number, [1.0, speed * swirl, 0.0, 0.0, 0.0, 0.0, _clock * TAU, 0.0, eddy_size], groups)
+			if jitter > 0.0:
+				for i in steps:
+					var pair := _pair(number, i, jitter_reach)
+					_pass("swap", frame, number, [0.0, 0.0, jitter, 0.0, pair.x, pair.y, pair.z], groups)
+		Behaviour.SNAKES:
+			if steps > 0:
+				var count := mini(snakes, MAX_SNAKES)
+				_pass("snakes", frame, number, [count, pattern, snake_width, snake_length, steps, rim, turn_length],
+						Vector2i((count + 63) / 64, 1), false)
+		Behaviour.HUE_WARS:
+			for i in steps:
+				_pass("wars", frame, number, [kinds, threshold, disorder], groups)
+		Behaviour.FROST:
+			for i in steps:
+				# Whoever froze in this frame or the last few lets others freeze.
+				_pass("frost", frame, number, [tolerance, 2.0 + ceilf(1.0 / maxf(speed, 0.05))], groups)
+
+
+## The offset between the cells of a pair in one step, and where the bands start (medium_swap.glsl).
+func _pair(number: int, i: int, far: int) -> Vector3i:
+	var random := RandomNumberGenerator.new()
+	random.seed = hash(Vector2i(number, i))
+	var offset := Vector2i.ZERO
+	while offset == Vector2i.ZERO:
+		offset = Vector2i(random.randi_range(-far, far), random.randi_range(-far, far))
+	return Vector3i(offset.x, offset.y, random.randi_range(0, 2 * far))
+
+
+## Runs a pass over the layer. One that `turns` writes the other texture, which is the layer from then on;
+## the others write where they like in the present one, or only to the memory.
+func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Vector2i, turns := true) -> void:
+	var target := 1 - _now if turns else _now
+	var set_of: Array[RDUniform] = [
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, [_sampler, _layer[1 - target]]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, [_layer[target]]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [_sampler, frame]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, [_memory]),
+	]
+	_step += 1
+	var push := PackedInt32Array([_size.x, _size.y, hash(Vector2i(number, _step)) & 0x7fffffff, _cell]).to_byte_array()
+	var floats := PackedFloat32Array(values)
+	floats.resize(12)
+	push.append_array(floats.to_byte_array())
+	var uniform_set := UniformSetCacheRD.get_cache(_shaders[pass_name], 0, set_of)
+	var list := _rd.compute_list_begin()
+	_rd.compute_list_bind_compute_pipeline(list, _pipelines[pass_name])
+	_rd.compute_list_bind_uniform_set(list, uniform_set, 0)
+	_rd.compute_list_set_push_constant(list, push, push.size())
+	_rd.compute_list_dispatch(list, groups.x, groups.y, 1)
+	_rd.compute_list_end()
+	_now = target
+
+
+func _groups(size: Vector2i) -> Vector2i:
+	return (size + Vector2i(7, 7)) / 8
+
+
+func _load_passes() -> bool:
+	for pass_name: String in PASSES:
+		var shader := _load_shader(DIR + "medium_%s.glsl" % pass_name)
+		if not shader.is_valid():
+			return false
+		_shaders[pass_name] = shader
+		_pipelines[pass_name] = _rd.compute_pipeline_create(shader)
+	_memory = _zeroed_storage_buffer(MAX_SNAKES * SNAKE_BYTES)
+	return true
+
+
+## 16 bytes a cell.
+func _make_layer(size: Vector2i) -> void:
+	_size = size
+	var format := RDTextureFormat.new()
+	format.width = size.x
+	format.height = size.y
+	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT \
+			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+	for i in 2:
+		if _layer[i].is_valid():
+			_rd.free_rid(_layer[i])
+		_layer[i] = _rd.texture_create(format, RDTextureView.new())
+		_rd.texture_clear(_layer[i], Color(0.0, 0.0, 0.0, 0.0), 0, 1, 0, 1)
+
+
+func _get_extra_uniforms(_view: int) -> Array[RDUniform]:
+	if not _layer[_now].is_valid():
+		return []
+	return [_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [_sampler, _layer[_now]])]
+
+
+func _read_env() -> void:
+	if _env_read:
+		return
+	_env_read = true
+	for pair in OS.get_environment("MEDIUM_SET").split(",", false):
+		var kv := pair.split("=", true, 1)
+		if kv.size() == 2:
+			set(kv[0].strip_edges(), str_to_var(kv[1].strip_edges()))
+	_checking = OS.get_environment("MEDIUM_CHECK") != ""
+	var file := OS.get_environment("MEDIUM_TIMES")
+	if file != "":
+		_times = FileAccess.open(file, FileAccess.WRITE)
+
+
+func _stamp(what: String) -> void:
+	if _times:
+		RenderingServer.get_rendering_device().capture_timestamp("medium_" + what)
+
+
+## The timestamps read here are of some frames ago.
+func _log_times(raster: Vector2i) -> void:
+	if _times == null:
+		return
+	var at := {}
+	for i in _rd.get_captured_timestamps_count():
+		at[_rd.get_captured_timestamp_name(i)] = _rd.get_captured_timestamp_gpu_time(i)
+	if at.has("medium_layer") and at.has("medium_show") and at.has("medium_end"):
+		_times.store_line("%dx%d %.4f %.4f" % [raster.x, raster.y,
+				(at.medium_show - at.medium_layer) / 1.0e6, (at.medium_end - at.medium_show) / 1.0e6])
+		_times.flush()
+
+
+func _check(number: int) -> void:
+	if number % 60 != 0:
+		return
+	var held := _rd.texture_get_data(_layer[_now], 0).to_int64_array()
+	held.sort()
+	if _checked.size() == held.size():
+		print("ScreenMedium check: frame %d, %d cells, %s colours as 60 frames ago" % [
+				number, held.size(), "the same" if held == _checked else "NOT the same"])
+	_checked = held

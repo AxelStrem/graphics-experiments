@@ -1,0 +1,39 @@
+// The kinds that the hue wars are fought between. Include it after medium_inc.glslinc.
+//
+// A coloured cell goes by its hue, a grey one, whose hue is noise, by its lightness. With equal
+// shares, the borders between kinds are where they part the frame into as many cells each:
+// medium_hues.glsl counts the frame's hues and sums the counts up.
+
+const int BINS = 1024;
+
+layout(set = 0, binding = 3, std430) restrict buffer Hues {
+	uint counts[2 * BINS]; // of the hues, then of the greys' lightness
+	float below[2 * BINS]; // the share of the cells below each bin's end
+} hues;
+
+// Chroma for its lightness under which a colour is a grey.
+const float GREY = 0.06;
+
+bool is_grey(vec3 lab) {
+	return length(lab.yz) < GREY * max(lab.x, 1.0e-3);
+}
+
+// From 0 to 1: the hue on its circle, turned, or the lightness of a grey.
+float hue_key(vec3 lab, float turn) {
+	if (is_grey(lab)) {
+		return clamp(lab.x * 0.8, 0.0, 0.9999);
+	}
+	return min(fract(atan(lab.z, lab.y) / 6.28318530718 + turn), 0.9999);
+}
+
+int kind_of(vec3 lab, int kinds, float turn, bool equal_shares) {
+	float key = hue_key(lab, turn);
+	if (equal_shares) {
+		int start = is_grey(lab) ? BINS : 0;
+		float place = key * float(BINS);
+		int bin = int(place);
+		float from = bin > 0 ? hues.below[start + bin - 1] : 0.0;
+		key = mix(from, hues.below[start + bin], fract(place));
+	}
+	return clamp(int(key * float(kinds)), 0, kinds - 1);
+}

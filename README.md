@@ -123,7 +123,7 @@ What can go where:
 | | Scenes | |
 | --- | --- | --- |
 | Only the base | Baseline, Gaussian splats, neural impostors, neural splats, ray marching | they are things in space, so one cannot go on another |
-| On top of anything, in any order, more than once | cel shading, the tetromino mosaics, pixel sorting, the screen partitions | each changes the picture that the one before it left. Their scenes in the menu are a baseline scene with one of them, and open in the builder as that |
+| On top of anything, in any order, more than once | cel shading, the tetromino mosaics, pixel sorting, the screen partitions, the screen medium | each changes the picture that the one before it left. Their scenes in the menu are a baseline scene with one of them, and open in the builder as that |
 
 Three things to know:
 
@@ -322,6 +322,7 @@ the capture runs the new one.
 | Pixel sorting, masked grains | `Experiments/PixelSort/pixel_sort_effect.gd` | `Scenes/Experiments/PixelSortMasked/` | `Screenshots/pixel_sort_masked/` |
 | Pixel sorting, fitted cells | `Experiments/PixelSort/fitted/pixel_sort_fitted_effect.gd` | `Scenes/Experiments/PixelSortFitted/` | `Screenshots/pixel_sort_fitted/` |
 | Pixel sorting, spread over time | `Experiments/PixelSort/crawl/pixel_crawl_effect.gd` | `Scenes/Experiments/PixelSortCrawl/` | `Screenshots/pixel_sort_crawl/` |
+| Screen medium | `Experiments/Medium/screen_medium_effect.gd` | `Scenes/Experiments/MediumCluster/`, `MediumDiffuse/`, `MediumFall/`, `MediumSlide/`, `MediumChaos/`, `MediumSnakes/`, `MediumCorners/`, `MediumHueWars/`, `MediumFrost/` | `Screenshots/medium_cluster/` and so on, RuinsVista alone; `medium_looks.jpg` |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/`, `NeuralImpostorVnet/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/`, `neural_impostor_vnet/` |
 
 ### Tetromino mosaic
@@ -1895,6 +1896,106 @@ their paths.
 them (there is no sort to check in the crawl). The streaks' `view = FAULTS` shows in red a
 pixel out of order. After editing a `.glslinc` here, delete `.godot/imported/pixel_*` before
 `--import`.
+
+### Screen medium
+
+A layer between the viewer and the scene (`ScreenMediumEffect`). It keeps a picture of its own
+from frame to frame and shows that instead of the scene. Each frame a random share of the scene's pixels, as
+the effects before it left them, gets into the layer, each into its own place. From then on
+they live by the layer's rules. `Screenshots/medium_looks.jpg` shows all the looks.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumCluster --set speed=8.0 --set reach=4 --set breath_seconds=4.0 --set cell_px=2 --set entry=0.01 --set catch_up=0.2
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumDiffuse --set attraction=-1.0 --set reach=4 --set entry=0.06
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFall --set behaviour=2 --set entry=0.05 --set catch_up=0.5 --set entry_size=6 --set cell_px=2
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumSlide --set behaviour=3 --set entry=0.06 --set speed=2.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumChaos --set behaviour=4 --set entry=0.05 --set swirl=0.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumSnakes --set behaviour=5 --set entry=0.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumCorners --set behaviour=5 --set entry=0.01 --set pattern=0 --set snake_width=7.0 --set snake_length=160.0 --set snakes=1500
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumHueWars --set behaviour=6 --set entry=0.004 --set catch_up=0.5 --set speed=0.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFrost --set behaviour=7 --set entry=0.05 --set catch_up=0.5 --set cell_px=3 --set speed=0.4
+```
+
+| `behaviour` | What the pixels do | Its settings |
+| --- | --- | --- |
+| `STILL` | nothing: the scene seeps through grain by grain. It has no scenes of its own | |
+| `CLUSTER` | pairs change places when that puts each among colours more like it. What is mixed up gathers into worms and drops | `attraction` (below 0 the opposite, which is diffusion; 0 plain mixing), `breath_seconds`, `heat`, `reach` |
+| `FALL` | some come loose, fall, leave a trail and pile up at the edge like sand | `loosen`, `trail`, `scatter`, `uneven`, `pile_seconds`, `way` |
+| `SLIDE` | the whole layer sinks, each column at its own pace | `uneven`, `column_width`, `way` |
+| `CHAOS` | they jitter, and slowly turning eddies carry them off like smoke | `jitter`, `swirl`, `eddy_size`, `restlessness` |
+| `SNAKES` | lines crawl over the layer and paint it in the colour of the place they started from | `pattern`: right-angled corners, waves, spirals, or `SAME_COLOUR`, which keeps to what is of the snake's colour and so draws the scene; `snakes`, `snake_width`, `snake_length`, `rim` |
+| `HUE_WARS` | each kind of hue beats the next in a circle: a pixel with enough neighbours of the kind that beats it takes their colour | `kinds`, `threshold`, `disorder`, `equal_shares`, `hue_turn` |
+| `FROST` | snowflakes grow over whatever is of one colour in the scene, and melt | `seeds`, `tolerance`, `melt_seconds`, `shine` |
+
+Common to all:
+
+- `entry` is the chance of a pixel to get in, in a frame: the main choice between seeing the scene and
+  seeing the layer. `entry_size` lets them in by clumps.
+- `catch_up` lets more in where the layer differs from the scene. Without it, what is near leaves long
+  smears as you walk. With it the scene stays readable at a low `entry`.
+- `speed` is steps a frame, and `cell_px` the size of the layer's pixels; lengths are in those.
+- `start` begins with a copy of the scene, black, or its mean colour. Changing `restart`, either
+  way, begins again.
+- Chances and speeds are for a frame, so everything goes faster at a higher frame rate.
+
+What was found:
+
+- **Equal shares for the hues.** Cut at 0, 120 and 240 degrees, the last third holds 0 to 6 % of the
+  pixels of the test scenes' first shots, which are sand and sky. So the borders are drawn from the
+  frame's own hues, each kind getting as many of its pixels. With the fixed thirds a smaller part of
+  RuinsVista takes part in the war. Greys have no steady hue and go by their lightness.
+- **Clusters need something to gather.** In a view that stands still everything is soon beside its like, and
+  the layer is nearly the plain scene. So in the scenes the attraction swings to its opposite and
+  back every 4 s (`breath_seconds`): the picture dissolves and gathers again.
+- **Curls need quiet.** Single pixels that get in break up the spirals of the hue wars. With `entry` 0.003 and no
+  `catch_up` they cover the screen, but the scene is hardly seen; the scenes have a middle way.
+- **Snakes that keep to their colour** show the scene best of all, though nothing else gets in.
+
+How it works: two textures hold the layer, as Oklab colours, and each pass reads one and writes the
+other, so all cells change at once. In a swap, both cells of a pair work out the same answer from the
+same random number, so no colour is lost. The snakes are a buffer of heads that paint straight into the
+layer. `MEDIUM_SET`, `MEDIUM_TIMES` and `MEDIUM_CHECK` override settings, write GPU times, and
+check that swaps lose nothing (use it with `entry=0.0`). After editing a `.glslinc` here, delete
+`.godot/imported/medium_*` before `--import`.
+
+**What it costs.** GPU times on an RTX 3090 in ms for the RuinsVista flythrough, the median of about 320
+frames, the lower of two runs. Other programs were using the card, and the runs differ by up to four times,
+so take these as rough. The clusters were timed before `breath_seconds`, with `reach` 3. The layer takes 16 bytes a cell, about 33 MB at 1080p with `cell_px` 1,
+and stays at that when behaviours, sizes and view scales are switched.
+
+| | 1080p | 4K |
+| --- | --- | --- |
+| Clusters (8 steps, cells of 2) | 0.7 | 1.3 |
+| Diffusion (4 steps) | 0.7 | 2.8 |
+| Falling (4 steps, cells of 2) | 0.4 | 1.5 |
+| Sliding | 0.4 | 2.0 |
+| Chaos (4 steps) | 0.9 | 2.4 |
+| Snakes, 1600 | 0.5 | 2.1 |
+| Snakes with corners, 1500 | 0.2 | 1.8 |
+| Hue wars (a step every other frame) | 0.6 | 1.6 |
+| Frost (cells of 3) | 0.2 | 1.5 |
+
+`cell_px` is in pixels of a 1080-high frame, so at 4K a cell is twice as many pixels wide.
+
+**In motion**, a clip's change from frame to frame as measured for [pixel sorting](#pixel-sorting-streaks-masks-and-other-ways).
+The clips run the 20 s flythrough in 5 s at 30 frames a second, so the scene moves about 8 times as far
+from frame to frame as at a walk with 60: the smears are much longer than in the menu.
+
+| RuinsVista, 720p, 5 s | Median change a frame, grey levels | Pixels changing by over 16 levels, median |
+| --- | --- | --- |
+| Untouched | 2.41 | 4.1 % |
+| Clusters | 1.48 | 1.0 % |
+| Diffusion | 5.61 | 9.4 % |
+| Falling | 2.13 | 2.6 % |
+| Sliding | 9.93 | 16.1 % |
+| Chaos | 9.99 | 16.4 % |
+| Snakes | 4.17 | 7.0 % |
+| Snakes with corners | 3.96 | 6.1 % |
+| Hue wars | 2.35 | 2.3 % |
+| Frost | 1.06 | 1.3 % |
+
+Sliding and chaos carry their grain along every frame, so they shimmer most. Several change less than the
+scene itself, as the layer lags behind it.
 
 ## Neural impostors
 

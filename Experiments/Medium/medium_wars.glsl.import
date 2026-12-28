@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://coitmdiibdi04"
+path="res://.godot/imported/medium_wars.glsl-44872cfa8e1199d6a9f75325c6b39894.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/medium_wars.glsl"
+dest_files=["res://.godot/imported/medium_wars.glsl-44872cfa8e1199d6a9f75325c6b39894.res"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c1wtbcsccuund"
+path="res://.godot/imported/screen_medium.glsl-93b1d5df8b906b9a3d375b8eaa8389dd.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/screen_medium.glsl"
+dest_files=["res://.godot/imported/screen_medium.glsl-93b1d5df8b906b9a3d375b8eaa8389dd.res"]
+
+[params]
+

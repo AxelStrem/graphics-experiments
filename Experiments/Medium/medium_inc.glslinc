@@ -1,0 +1,72 @@
+// What the passes of the screen medium share: the bindings and push constant that
+// ScreenMediumEffect._pass fills, random numbers, and the kinds of the hue wars. Include it
+// after res://Experiments/Tetromino/tetromino_color.glslinc: Godot takes no include inside another.
+//
+// The layer holds Oklab colours, which every behaviour compares, and in its fourth channel
+// what the behaviour keeps for a cell: see medium_enter.glsl. A pass reads `old` and writes
+// `fresh` for each cell, so that all cells change at once and none reads what another has just written.
+
+layout(set = 0, binding = 0) uniform sampler2D old;
+layout(rgba16f, set = 0, binding = 1) uniform restrict image2D fresh;
+// The frame as the effects before this one left it, linear HDR, at its own size.
+layout(set = 0, binding = 2) uniform sampler2D frame;
+
+layout(push_constant, std430) uniform PushConstant {
+	ivec2 size; // of the layer, in cells
+	uint seed; // another one for every pass
+	int cell; // pixels along a cell
+	vec4 a;
+	vec4 b;
+	vec4 c;
+} pc;
+
+const int STILL = 0;
+const int CLUSTER = 1;
+const int FALL = 2;
+const int SLIDE = 3;
+const int CHAOS = 4;
+const int SNAKES = 5;
+const int HUE_WARS = 6;
+const int FROST = 7;
+
+bool inside(ivec2 p) {
+	return all(greaterThanEqual(p, ivec2(0))) && all(lessThan(p, pc.size));
+}
+
+vec4 old_at(ivec2 p) {
+	return texelFetch(old, clamp(p, ivec2(0), pc.size - 1), 0);
+}
+
+// The frame's colour at the middle of a cell.
+vec3 frame_at(ivec2 p) {
+	p = clamp(p, ivec2(0), pc.size - 1) * pc.cell + pc.cell / 2;
+	return oklab(max(texelFetch(frame, min(p, textureSize(frame, 0) - 1), 0).rgb, vec3(0.0)));
+}
+
+// Three random numbers from 0 to 1, below 1, that belong to a place and a number (pcg3d, Jarzynski and Olano).
+vec3 random3(ivec2 p, uint n) {
+	uvec3 v = uvec3(uvec2(p), n) * 1664525u + 1013904223u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	return vec3(v >> 8u) / 16777216.0;
+}
+
+// Whether a cell is among a share of them drawn at random, in round clumps `across` cells wide.
+bool drawn(ivec2 p, float share, int across, uint n) {
+	if (share >= 1.0) {
+		return true;
+	}
+	if (across <= 1) {
+		return random3(p, n).x < share;
+	}
+	// The grid of clumps lies elsewhere each time.
+	ivec2 q = p + ivec2(random3(ivec2(7), n).xy * float(across));
+	ivec2 clump = q / across;
+	vec2 off = vec2(q - clump * across) + 0.5 - 0.5 * float(across);
+	return dot(off, off) <= 0.27 * float(across * across) && random3(clump, n + 1u).x < share;
+}

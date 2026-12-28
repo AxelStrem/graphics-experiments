@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c4pcchkd3h0fs"
+path="res://.godot/imported/medium_frost.glsl-8c2ce3cd96f9724374733ec0133e7500.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/medium_frost.glsl"
+dest_files=["res://.godot/imported/medium_frost.glsl-8c2ce3cd96f9724374733ec0133e7500.res"]
+
+[params]
+

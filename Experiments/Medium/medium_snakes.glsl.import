@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://c8wkgla2up84c"
+path="res://.godot/imported/medium_snakes.glsl-b11501f34ec9299dadd2209303d89f81.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/medium_snakes.glsl"
+dest_files=["res://.godot/imported/medium_snakes.glsl-b11501f34ec9299dadd2209303d89f81.res"]
+
+[params]
+

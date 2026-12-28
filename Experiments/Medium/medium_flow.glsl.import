@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b0y4sx1r4xdlk"
+path="res://.godot/imported/medium_flow.glsl-b7c09b6f3d769ec2c2d9cd78854ac79e.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/medium_flow.glsl"
+dest_files=["res://.godot/imported/medium_flow.glsl-b7c09b6f3d769ec2c2d9cd78854ac79e.res"]
+
+[params]
+

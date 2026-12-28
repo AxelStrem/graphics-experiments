@@ -106,6 +106,75 @@
 					]
 				},
 				{
+					"title": "Screen medium",
+					"description": "A layer between you and the scene: some of its pixels get through each frame, and then live by rules of their own.",
+					"children": [
+						{
+							"title": "Clusters of colour",
+							"description": "Pixels change places to be near their like: the scene dissolves and gathers again in worms and drops of its own colours.",
+							"folder": "res://Scenes/Experiments/MediumCluster",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"speed": 8.0, "reach": 4, "breath_seconds": 4.0, "cell_px": 2, "entry": 0.01, "catch_up": 0.2}
+						},
+						{
+							"title": "Diffusion",
+							"description": "The other way round: pixels move away from their like, and everything blurs into grains.",
+							"folder": "res://Scenes/Experiments/MediumDiffuse",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"attraction": -1.0, "reach": 4, "entry": 0.06}
+						},
+						{
+							"title": "Falling, with trails",
+							"description": "Drops of the picture come loose, run down it, leave a trail of their colour and pile up below.",
+							"folder": "res://Scenes/Experiments/MediumFall",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 2, "entry": 0.05, "catch_up": 0.5, "entry_size": 6, "cell_px": 2}
+						},
+						{
+							"title": "Sliding down",
+							"description": "Every column of the picture sinks at a pace of its own while new pixels keep coming in.",
+							"folder": "res://Scenes/Experiments/MediumSlide",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 3, "entry": 0.06, "speed": 2.0}
+						},
+						{
+							"title": "Chaos",
+							"description": "Pixels jitter about and are carried off by slowly turning eddies, like smoke.",
+							"folder": "res://Scenes/Experiments/MediumChaos",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 4, "entry": 0.05, "swirl": 0.5}
+						},
+						{
+							"title": "Snakes that follow colours",
+							"description": "Snakes take the colour they start on and keep to it, so that together they draw the scene.",
+							"folder": "res://Scenes/Experiments/MediumSnakes",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 5, "entry": 0.0}
+						},
+						{
+							"title": "Snakes that turn corners",
+							"description": "Snakes with right-angled turns paint their colour across the scene, like a woven maze.",
+							"folder": "res://Scenes/Experiments/MediumCorners",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 5, "entry": 0.01, "pattern": 0, "snake_width": 7.0, "snake_length": 160.0, "snakes": 1500}
+						},
+						{
+							"title": "Hue wars",
+							"description": "Three kinds of hue, each beating the next in a circle, spread over each other in curls.",
+							"folder": "res://Scenes/Experiments/MediumHueWars",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 6, "entry": 0.004, "catch_up": 0.5, "speed": 0.5}
+						},
+						{
+							"title": "Frost",
+							"description": "Snowflakes grow over whatever is of one colour, and melt again.",
+							"folder": "res://Scenes/Experiments/MediumFrost",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 7, "entry": 0.05, "catch_up": 0.5, "cell_px": 3, "speed": 0.4}
+						}
+					]
+				},
+				{
 					"title": "Screen partitions",
 					"description": "The screen cut into a few large regions that flow from frame to frame, each one colour or gradient.",
 					"children": [

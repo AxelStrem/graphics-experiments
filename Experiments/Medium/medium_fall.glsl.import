@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b6rumfpnuw1fb"
+path="res://.godot/imported/medium_fall.glsl-52ddbe1e622e95572d0eecbc0a92b740.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/medium_fall.glsl"
+dest_files=["res://.godot/imported/medium_fall.glsl-52ddbe1e622e95572d0eecbc0a92b740.res"]
+
+[params]
+

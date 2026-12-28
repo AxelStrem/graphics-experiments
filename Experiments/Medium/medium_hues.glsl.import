@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b4yotyfs5n0xa"
+path="res://.godot/imported/medium_hues.glsl-f8b38240525e9754386243e79a154311.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/medium_hues.glsl"
+dest_files=["res://.godot/imported/medium_hues.glsl-f8b38240525e9754386243e79a154311.res"]
+
+[params]
+
