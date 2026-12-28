@@ -4095,6 +4095,31 @@ of its highest clock, so these are slower than the times elsewhere here:
   19% and puts 9.6% off, where FSR 1 at 0.77 has 6.6% off and saves about 30%.
 - Where something other than the GPU is slow, it leaves the size alone. Without the GPU's time it cannot tell, and goes down in vain.
 
+### An impostor right up close: tried, not worth it
+
+The idea: draw the near thing into a picture as large as the screen, a quarter of it anew each frame, and show the last whole picture moved
+to the new view by its depth. The trial has one still picture and no parts yet. It stopped there, by rules set beforehand. Nothing uses its shaders
+(`tools/near_*.gdshaderinc`). `Screenshots/raymarch_near/trial.jpg`: marched, FSR 1 at 0.77, the picture taken 3 degrees off, and the same with its gaps marched.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/near_test.gd -- stills|cost [--out <dir>] [--preset <a,b>] [--away <m,m>] [--turn <n>] [--degrees <n,n>] [--steps <n,n>] [--fsr <n>] [--margin <n>]
+```
+
+GPU time in percent of marching at full size, 1080p, RTX 3090, ground and shadow included: showing the picture, plus a quarter of drawing one. In brackets, how many
+of the thing's pixels are off by more than 12%. The picture is 3 degrees old, as in a creep at 0.2 m/s from 0.4 m. Each from two sides:
+
+| | the picture, gaps marched | FSR 1 at 0.67 | FSR 1 at 0.77 |
+|---|---|---|---|
+| `life_fern`, from 0.4 m | 79, 77 (4.9, 8.5) | 45, 45 (7.7, 11.1) | 59, 61 (6.6, 8.9) |
+| `life_fern`, from 1 m | 67, 71 (3.4, 2.6) | 54, 54 (6.3, 4.6) | 66, 65 (5.6, 4.3) |
+| `life_anemone`, from 0.4 m | 47, 50 (0.3, 0.3) | 49, 52 (0.8, 0.5) | 63, 69 (0.7, 0.4) |
+| `life_anemone`, from 1 m | 63, 56 (2.1, 1.1) | 53, 52 (1.6, 1.7) | 65, 83 (1.3, 1.4) |
+
+- **Without marching the gaps** it is cheap, but 3 to 28% of the pixels are off at 3 degrees: the ground shows between leaves and arms.
+- **With them marched** it looks right even at 25 degrees, but that costs much: behind a fern from 0.4 m a quarter to a third of all pixels are gaps.
+- **Drawing the picture** takes 0.75 to 1.45 times as long as marching the thing, so its quarter alone is 19 to 36% of that.
+- Not tried, and likely to make it worse: swaying, and the change from one picture to the next.
+
 ### Ever finer detail up close
 
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down
