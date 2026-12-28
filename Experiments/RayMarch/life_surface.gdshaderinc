@@ -55,6 +55,54 @@ float spots(float x, float across, float count, float wide, float fade) {
 	return mix(1.0 - smoothstep(wide * 0.6, wide, off), 0.6 * wide * wide, clamp(fade * 1.5, 0.0, 1.0));
 }
 
+#ifdef LIFE_CHAIN
+// Bands of leaf_other_color, one on every so many rings, or 0 for none; and whether what glows is the
+// knobs, 0, or the hollows between the rings, 1.
+uniform float spine_bands = 0.0;
+uniform float glow_deep : hint_range(0.0, 1.0) = 0.0;
+
+// The same as paint() for a chain of rings.
+void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out float glow, out float rough) {
+	float along = trap.w;
+	rough = life_roughness;
+	glow = 0.0;
+	thin = 0.2;
+	float pulse = 0.5 + 0.5 * sin(now_life.y * 1.3 - along * 6.0 + trap.y * 1.5);
+	if (trap.x == EYE) {
+		// at.x is how far from the middle: a black slit, a ring that shines, and dark round it.
+		color = mix(vec3(0.005), glow_color, smoothstep(0.42, 0.5, at.x) * (1.0 - smoothstep(0.85, 1.0, at.x)) * (0.6 + 0.4 * sin(at.x * 40.0)));
+		rough = 0.05;
+		thin = 0.0;
+		return;
+	}
+	if (trap.x == LEAF) {
+		color = mix(leaf_color, leaf_tip_color, at.x);
+		color = mix(color, leaf_other_color, leaf_other * (1.0 - smoothstep(0.0, 0.25, abs(at.y))) * at.w);
+		color *= 0.8 + 0.4 * at.z * (1.0 - at.w) + 0.2 * trap.y;
+		thin = 1.0;
+		glow = smoothstep(0.7, 1.0, at.x);
+	} else if (trap.x == FLESH) {
+		color = mix(leaf_color, leaf_tip_color, clamp(along + 0.25 * at.z, 0.0, 1.0));
+		color *= (0.5 + 0.7 * at.y) * (0.85 + 0.3 * at.w);
+		thin = 0.4 + 0.5 * along;
+		glow = max(smoothstep(0.7, 1.0, along), mix(0.0, 1.0 - at.y, glow_deep));
+	} else if (trap.x == BODY) {
+		color = mix(body_color, body_tip_color, along);
+		if (spine_bands > 0.0) {
+			// Each band's edge winds round the body.
+			float band = sin((at.x + 0.35 * sin(at.y * 3.0) + 0.2 * sin(at.y * 7.0 + at.x)) / spine_bands * TAU);
+			color = mix(color, leaf_other_color, (1.0 - at.w) * leaf_other * smoothstep(-0.25, 0.25, band));
+		}
+		color = mix(color, stem_tip_color, 0.45 * smoothstep(0.55, 1.0, at.z));
+		color *= (0.35 + 1.0 * at.z) * (0.9 + 0.2 * trap.y);
+		glow = mix(smoothstep(0.75, 1.0, at.z), pow(1.0 - at.z, 5.0), glow_deep);
+		pulse = 0.5 + 0.5 * sin(now_life.y * 1.3 - abs(at.x) * 0.5);
+	} else {
+		color = mix(stem_color, stem_tip_color, at.x);
+	}
+	glow *= mix(glow_rest, 1.0, pulse * pulse * pulse);
+}
+#else
 // The colour of a place, how much light goes through it, and how much it glows. `fine` is a
 // pixel's width in metres.
 void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out float glow, out float rough) {
@@ -152,6 +200,7 @@ void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out f
 	}
 	glow *= pulse;
 }
+#endif
 
 // The normal at `hit`, from four places `e` around it.
 vec3 life_normal(vec3 hit, float e, float detail, float near) {

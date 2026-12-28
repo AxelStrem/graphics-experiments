@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 6
+hull_size = Vector3(3.4, 2, 1.05)
+solid_part = Vector2(0.15, 1.2)
+max_steps = 96
+relaxation = 0.9
+wrap_texels = 64
+spine_length = Vector2(1.05, 1.75)
+spine_shrink = Vector2(0.95, 0.86)
+spine_from = Vector2(0.1, 1)
+spine_lean = 0.75
+spine_open = PackedFloat32Array(0.35, 0.2, -0.5, -0.5, 0.2, 0.4, 0.4, 0.3, 0, -0.5, -0.9, -1.4)
+spine_shut = PackedFloat32Array(0.35, 0.2, -0.5, -0.5, 0.2, 0.4, 0.4, 0.3, 0, -0.5, -0.9, -1.4)
+spine_radius = PackedFloat32Array(0.1, 0.105, 0.085, 0.055, 0.042, 0.04, 0.045, 0.1, 0.075, 0.05, 0.036, 0.026, 0.018, 0.01)
+spine_flat = 0.75
+spine_sway = Vector2(0.4, 1)
+life_sway = 0.2
+spine_waves = 0.6
+spine_bob = 0.04
+ring_count = Vector2(18, 34)
+ring_shrink = Vector2(0.6, 0.35)
+ring_high = 0.1
+corner_high = 0.12
+knob_high = 0.25
+corner_count = 8
+thorn_high = 0.6
+thorn_every = 3
+side_kind = 2
+side_every = 4
+side_where = Vector4(0, 0.72, 0.08, 0.97)
+side_length = Vector2(0.5, 0.32)
+side_rows = 4
+side_angle = 0.6
+side_lean = -0.25
+head_kind = 1
+head_size = 0.115
+head_turn = 0.75
+head_snout = 1.9
+life_variety = 0.6
+ao_reach = 0.1
+body_color = Color(0.6, 0.5, 0.12, 1)
+body_tip_color = Color(0.75, 0.6, 0.2, 1)
+stem_tip_color = Color(0.95, 0.85, 0.45, 1)
+leaf_other_color = Color(0.5, 0.2, 0.25, 1)
+leaf_other = 0.6
+spine_bands = 3
+leaf_color = Color(0.6, 0.5, 0.1, 1)
+leaf_tip_color = Color(0.42, 0.5, 0.12, 1)
+glow_color = Color(0.9, 0.75, 0.3, 1)
+through_color = Color(0.75, 0.85, 0.2, 1)
+through_energy = 1
+life_roughness = 0.45

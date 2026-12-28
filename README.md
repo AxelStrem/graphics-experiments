@@ -3966,6 +3966,7 @@ fails on Windows too if a `life_*` shader has more. The one shader error it prin
 | `life_furball` | `CREATURE` | a round body with long fur and two eyes that follow you; it wakes and fluffs up as you come near |
 | `life_caterpillar` | `CREATURE` | a furry caterpillar in rings of two colours; waves run through it, and it lifts its head and looks at you |
 | `life_moss` | `CREATURE` | a cushion of moss for the ground, or for a wall with the box turned |
+| `life_seahorse`, `life_sea_dragon`, `life_ammonite`, `life_crawler`, `life_colony`, `life_glowchain` | `CHAIN` | bodies of rings: see "Chains of rings" below |
 | `coral_breath` | a `RayMarchPreset` | the coral of the sets above, breathing |
 
 **To use one:** give a `FractalObject` the preset and a box of its `hull_size`, standing on the ground.
@@ -4032,6 +4033,59 @@ Limits:
 - The leaves of a vine and the arms of a ring do not know of each other, and may go through one another.
 - TAA and FSR 2 are told nothing of the movement, so what moves fast smears a little.
 - Forward+ only, as with all marched objects.
+
+### Chains of rings
+
+`Screenshots/raymarch_life/chains.jpg` shows six living things that repeat along a line instead of round a middle, and `reef.jpg` and
+`Reef/bench.mp4` the **Reef of chains** they live in (`Scenes/Experiments/RayMarchReef`, in the menu under Ray marching > Plants and
+creatures). `tools/build_garden.gd` builds it along with the garden.
+
+| Preset | What it is |
+|---|---|
+| `life_seahorse` | bony rings with ridges and thorny knobs, a fin on its back, a head with a snout and a crown |
+| `life_sea_dragon` | the same, longer, with leaves all along that wave |
+| `life_ammonite` | a ribbed shell, with a soft head and arms at its mouth |
+| `life_crawler` | plates, and a pair of legs on each, which step one after the other |
+| `life_colony` | a curled stem with curled arms, smaller ones on those, and again; it unrolls as you come near |
+| `life_glowchain` | a curled chain that glows between its rings, with a crest of small ones |
+
+**How it works** (`sdf_chain.gdshaderinc`; the preset's group "Chain"):
+
+- **Two spines grow back to back** from the hip, one to the head and one to the tail, of 6 arcs each. How far each arc bends, open and
+  shut, and how thick it is there are lists in the preset, so a belly, a neck and a curled tail are only numbers. A length of 0 leaves a half
+  out. This takes the same 31 varyings as the arms of the others.
+- **Rings** stand closer and closer to the tip. `ring_high`, `corner_high` and `knob_high` are the bones, `ring_round` makes waves of
+  the sharp edges, and with `thorn_high` some knobs have thorns.
+- **What grows at the rings** (`side_kind`): curled chains, leaves or legs, on every `side_every`-th ring, in one, two or four rows.
+- **A curled chain is the end of a spine once more**, moved, turned and made smaller, and so are those on it. So the shape repeats itself
+  as in the seahorses of the Mandelbrot set, costs no more varyings, and all of it unrolls at once.
+- They look to the box's x. `solid_part` is an upright cylinder round the box's middle.
+
+**To make a new one,** copy the nearest and change its lists; more than 0 in `spine_open` bends the head's half to x and the tail's half away from it.
+`life_test.gd -- fit` says how large its box must be.
+
+| GPU ms, 1920x1080, the ground included, the GPU slowed by heat to a third | filling the view | far | from 0.4 m |
+|---|---|---|---|
+| `life_seahorse` | 3.7 (measured cooler) | 3.0 | 37 |
+| `life_glowchain` | 14 | 4.9 | 47 |
+| `life_sea_dragon` | 13 | 4.4 | 105 |
+| `life_crawler` | 12 | 5.0 | 83 |
+| `life_ammonite` | 16 | 5.1 | 69 |
+| `life_colony` | 27 | 4.1 | 92 to 115 |
+| for comparison: `life_fern`, `life_anemone` | 18, 19 | 5.9, 6.3 | 47, 51 |
+
+Compare within this table only: cool, the fern takes 6.6 ms filling the view, about a third of this. The walk through the reef took 1.8 times as long as the garden's.
+
+**Checked:** `check`, with the varyings; `fit`; `overstep`, at most 0.12% of the pixels off with all in view and 1.1% close to it (the sea dragon,
+the others at most 0.4%); `holes`, 1 to 53 places in 12 pictures. **Flicker** from 3 to 20 m: 0.4 to 1.3% of the pixels without anti-aliasing, 0.1 to 0.7% with FSR 2. A `wrap_texels`
+of 64 pays for all but the ammonite, 10 to 45% close by. As impostors they are closer to the marched ones than those are to themselves half a pixel aside.
+
+Limits:
+
+- The bones are thin and steep, so rays along the body need short steps: `BONES_STEEP` in the shader. With less, pieces of them go missing.
+- In the crease between two turns of the ammonite's shell a few specks show from under half a metre, and light comes through between its ribs.
+- Only the nearest three rings are asked for what grows on them, five where that is long. Longer and closer, pieces would be cut off.
+- The crawler's legs reach for the height of its box's floor, not for the ground of the scene.
 
 ### Longer steps for living things
 

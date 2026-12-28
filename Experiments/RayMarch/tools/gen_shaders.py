@@ -34,9 +34,9 @@ WARPED = ["bulb", "julia", "seahorse", "uneven", "spiral", "chain"]
 FLOWING = ["bulb", "julia"]
 WITH_PATH = ["bulb", "julia"]
 TREES = ["broad", "fir"]
-LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature"]
+LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature", "chain"]
 # Those with a wrap, which is drawn by a shader of its own.
-WRAPPED = [("fern", ""), ("tendril", ""), ("buds", ""), ("creature", "")] + [("creature", family) for family in FAMILIES]
+WRAPPED = [("fern", ""), ("tendril", ""), ("buds", ""), ("creature", ""), ("chain", "")] + [("creature", family) for family in FAMILIES]
 # What wears fur: a ball, a long body along an arm, a cushion.
 FUR = {"fur": "", "fur_arm": "#define FUR_ARM\n", "fur_flat": "#define FUR_FLAT\n"}
 # Those with an impostor.

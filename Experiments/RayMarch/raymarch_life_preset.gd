@@ -8,7 +8,7 @@ extends RayMarchPreset
 ##
 ## Of what RayMarchPreset has, it uses `max_steps`, `relaxation`, and `skin` on a CREATURE.
 
-enum Kind { FERN, TENDRIL, VINE, BUDS, ROSETTE, CREATURE }
+enum Kind { FERN, TENDRIL, VINE, BUDS, ROSETTE, CREATURE, CHAIN }
 ## What wears fur: a round body, a long one along an arm, a low cushion.
 enum Fur { BALL, ARM, CUSHION }
 
@@ -29,6 +29,13 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"stem_color", "stem_tip_color", "leaf_color", "leaf_tip_color", "leaf_other_color", "leaf_other", "body_color", "body_tip_color",
 		"through_color", "through_energy", "life_roughness", "glow_color", "glow_energy", "glow_spots", "glow_rest",
 		"shadow_push", "ao_reach", "detail_levels"]
+## The same for a CHAIN alone.
+const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius", "spine_length", "spine_sway", "spine_waves",
+		"spine_from", "spine_lean", "spine_bob", "spine_flat", "ring_count", "ring_shrink", "ring_high", "corner_high", "knob_high", "ring_round",
+		"corner_count", "corner_fade", "thorn_high", "thorn_every", "spine_skin",
+		"side_kind", "side_every", "side_where", "side_length", "side_rows", "side_angle", "side_lean",
+		"curl_radius", "curl_spine", "curl_first", "curl_hand", "curl_count", "curl_small", "curl_levels",
+		"fin", "head_kind", "head_size", "head_turn", "head_snout", "crown_count", "crown_length", "spine_bands", "glow_deep"]
 
 @export var kind := Kind.FERN
 ## The box it needs. Its real size is the mesh's.
@@ -216,6 +223,76 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 @export var stalk_radius := 0.03
 @export var middle_size := 0.05
 
+## Of a CHAIN: a body of rings, whose two halves grow from one place, the hip, to the head and to the tail. Lengths in metres.
+## body_color and body_tip_color are the body's, stem_tip_color is on its ridges, leaf_other_color in its bands, leaf_color
+## and leaf_tip_color are of what grows on it, and glow_color is the eyes' too.
+@export_group("Chain")
+## How far each of its arcs bends, open and shut, in radians, less than 3: six to the head, then six to the tail.
+@export var spine_open := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+@export var spine_shut := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+## How thick it is at the arcs' ends, the hip first: seven to the head, then seven to the tail.
+@export var spine_radius := PackedFloat32Array([0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05])
+## Of the head's half and the tail's: its length, each arc's length against the one before, and how much of life_sway it
+## has. A length of 0 leaves a half out; its bends still shape the smaller chains, if curl_spine says so.
+@export var spine_length := Vector2(0.5, 0.5)
+@export var spine_shrink := Vector2(0.85, 0.75)
+@export var spine_sway := Vector2(1, 1)
+@export var spine_waves := 0.7
+## Where the hip is, along x and how high, and how far it leans to x, in radians.
+@export var spine_from := Vector2(0, 0.5)
+@export var spine_lean := 0.0
+@export var spine_bob := 0.0
+## Its width against its depth at the hip.
+@export_range(0.5, 1.6) var spine_flat := 1.0
+## Rings on each half, and how far apart the last are against the first.
+@export var ring_count := Vector2(12, 26)
+@export var ring_shrink := Vector2(0.6, 0.2)
+## How far rings, ridges along the corners, and knobs where both meet stand out, against the radius.
+@export_range(0.0, 0.4) var ring_high := 0.08
+@export_range(0.0, 0.4) var corner_high := 0.1
+@export_range(0.0, 0.6) var knob_high := 0.2
+## From sharp edges to round waves.
+@export_range(0.0, 1.0) var ring_round := 0.0
+## An even number; every other corner goes away along the tail, by corner_fade.
+@export_range(2, 24, 2) var corner_count := 8.0
+@export_range(0.0, 1.0) var corner_fade := 1.0
+@export var thorn_high := 0.0
+@export_range(1, 8, 1) var thorn_every := 1.0
+## What its skin has up close.
+@export_enum("Warts", "Growth lines") var spine_skin := 0
+@export var spine_bands := 0.0
+## Whether the knobs glow, 0, or the hollows between the rings, 1.
+@export_range(0.0, 1.0) var glow_deep := 0.0
+## What grows at the rings, on every side_every-th one, where along the head's half (x to y) and the tail's (z to w), and how
+## long the first and the last are.
+@export_enum("Nothing", "Curled chains", "Leaves", "Legs") var side_kind := 0
+@export_range(1, 8, 1) var side_every := 1.0
+@export var side_where := Vector4(0, 1, 0, 1)
+@export var side_length := Vector2(0.3, 0.1)
+## One row, two that mirror each other, or four, two more of them on the other side; how far round from the front, in radians, and how far they lean to the end.
+@export_range(1, 4, 1) var side_rows := 1.0
+@export var side_angle := PI
+@export var side_lean := 0.0
+## Curled chains are the end of a spine of the large one again, from an arc on: 0 the head's, 1 the tail's. The radius is against the length.
+@export var curl_radius := Vector2(0.09, 0.02)
+@export_range(0, 1) var curl_spine := 1
+@export_range(0, 5) var curl_first := 2
+@export_range(-1, 1, 2) var curl_hand := 1.0
+## How many smaller ones are on each, how large against it, and how often again.
+@export var curl_count := 9.0
+@export_range(0.0, 0.8) var curl_small := 0.4
+@export_range(0, 2) var curl_levels := 1
+## A fin along the back of the head's half: how high, and from where to where along it.
+@export var fin := Vector3(0, 0.1, 0.5)
+@export_enum("None", "Seahorse", "Crawler", "Ammonite") var head_kind := 0
+@export var head_size := 0.1
+## How far it is turned down from the neck's direction, in radians.
+@export var head_turn := 1.4
+@export var head_snout := 1.0
+## The arms round an ammonite's mouth.
+@export_range(0, 24, 1) var crown_count := 10.0
+@export var crown_length := 0.3
+
 @export_group("Colours")
 @export var stem_color := Color(0.34, 0.28, 0.14)
 @export var stem_tip_color := Color(0.42, 0.52, 0.16)
@@ -293,7 +370,7 @@ func capture_material(mesh: BoxMesh) -> ShaderMaterial:
 
 
 func can_wrap() -> bool:
-	return wrap_texels > 1 and (kind == Kind.FERN or kind == Kind.TENDRIL or kind == Kind.BUDS or kind == Kind.CREATURE and fur_length <= 0.0)
+	return wrap_texels > 1 and (kind == Kind.FERN or kind == Kind.TENDRIL or kind == Kind.BUDS or kind == Kind.CHAIN or kind == Kind.CREATURE and fur_length <= 0.0)
 
 
 func has_fur() -> bool:
@@ -311,6 +388,10 @@ func _skinned() -> String:
 func _tell(mat: ShaderMaterial, mesh: BoxMesh) -> void:
 	for key in SAME:
 		mat.set_shader_parameter(key, get(key))
+	if kind == Kind.CHAIN:
+		for key in CHAIN_SAME:
+			mat.set_shader_parameter(key, get(key))
+		mat.set_shader_parameter("spine_starts", _spine_starts())
 	if kind == Kind.BUDS:
 		mat.set_shader_parameter("cone_slope", Vector2.from_angle(PI / 2 - deg_to_rad(cone_angle)))
 		mat.set_shader_parameter("bud_neighbours", _neighbours())
@@ -331,6 +412,20 @@ func _tell(mat: ShaderMaterial, mesh: BoxMesh) -> void:
 ## The part in that box that stops a player: [its radius, its height], 0 for none.
 func trunk_of(mesh: BoxMesh) -> Vector2:
 	return solid_part * mesh.size.y / hull_size.y
+
+
+## Of a CHAIN: how far along each spine its 6 arcs start, and its end, as parts of its length.
+func _spine_starts() -> PackedFloat32Array:
+	var starts := PackedFloat32Array()
+	for shrink: float in [spine_shrink.x, spine_shrink.y]:
+		var whole := 0.0
+		for i in 6:
+			whole += pow(shrink, i)
+		var along := 0.0
+		for i in 7:
+			starts.append(along / whole)
+			along += pow(shrink, i)
+	return starts
 
 
 ## Which steps along the golden-angle spiral lead from a bud to its two nearest neighbours: two

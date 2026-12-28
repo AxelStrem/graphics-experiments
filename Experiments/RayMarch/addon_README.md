@@ -61,12 +61,14 @@ godot --path . -s res://addons/fractal_object/tools/bake_trees.gd
 The `life_*` presets are plants and creatures that move by themselves: `life_fern`, `life_fern_night`,
 `life_tendril`, `life_vine`, `life_romanesco`, `life_buds_ember`, `life_succulent`, `life_lotus`,
 `life_anemone`, `life_jelly`, `life_hydra`, `life_dragon_tail`, `life_basilisk`, `life_pangolin`,
-`life_furball`, `life_caterpillar` and `life_moss`. Give the node a box of the preset's `hull_size`, standing on
+`life_furball`, `life_caterpillar`, `life_moss`, `life_seahorse`, `life_sea_dragon`, `life_ammonite`,
+`life_crawler`, `life_colony` and `life_glowchain`. Give the node a box of the preset's `hull_size`, standing on
 the ground, or turned so that its y axis points away from a wall. A box of another height scales it.
 `life_vine` climbs round a column of your own, whose size is `column` in the preset.
 
 `pattern_seed` makes another one of the kind. `open_near` and `open_far` in the preset are the camera's
-distances at which it is open and shut. `life_sway` and `life_rate` are how far and how fast it moves.
+distances at which it is open and shut. The last six look to the box's x, and are made by the numbers in the group
+"Chain". `life_sway` and `life_rate` are how far and how fast it moves.
 The collider is the stem or body alone, and a camera may go into the box. Nothing needs baking. Use a sun
 with `light_angular_distance` 0: a blurred one leaves dots in the shadows of small things.
 

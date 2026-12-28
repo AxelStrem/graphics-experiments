@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 6
+hull_size = Vector3(1.85, 1.95, 0.85)
+solid_part = Vector2(0.4, 1.4)
+max_steps = 96
+relaxation = 0.85
+spine_length = Vector2(3.7, 0)
+spine_shrink = Vector2(0.64, 0.75)
+spine_from = Vector2(0.25, 0.5)
+spine_lean = -1.45
+spine_open = PackedFloat32Array(2.7, 2.8, 2.9, 2.9, 2.9, 2.9, -0.2, -0.3, 0.3, 0.8, 1.6, 2.4)
+spine_shut = PackedFloat32Array(2.7, 2.8, 2.9, 2.9, 2.9, 2.9, 0.8, 1.2, 1.5, 1.9, 2.3, 2.6)
+spine_radius = PackedFloat32Array(0.29, 0.222, 0.147, 0.095, 0.064, 0.048, 0.045, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1)
+spine_flat = 0.8
+spine_sway = Vector2(0, 2)
+life_sway = 0.2
+spine_bob = 0.03
+ring_count = Vector2(64, 10)
+ring_shrink = Vector2(0.12, 0.5)
+ring_high = 0.11
+corner_high = 0
+knob_high = 0.12
+corner_count = 4
+ring_round = 0.75
+spine_skin = 1
+head_kind = 3
+head_size = 0.23
+head_turn = 0
+crown_count = 10
+crown_length = 0.5
+curl_spine = 1
+curl_first = 1
+curl_levels = 0
+curl_radius = Vector2(0.055, 0.012)
+life_variety = 0.4
+ao_reach = 0.12
+body_color = Color(0.85, 0.72, 0.55, 1)
+body_tip_color = Color(0.62, 0.36, 0.22, 1)
+stem_tip_color = Color(0.95, 0.88, 0.75, 1)
+leaf_other_color = Color(0.5, 0.16, 0.07, 1)
+leaf_other = 0.85
+spine_bands = 5
+leaf_color = Color(0.75, 0.42, 0.32, 1)
+leaf_tip_color = Color(0.9, 0.65, 0.5, 1)
+glow_color = Color(0.95, 0.75, 0.2, 1)
+through_color = Color(0.9, 0.4, 0.2, 1)
+through_energy = 0.4
+life_roughness = 0.3

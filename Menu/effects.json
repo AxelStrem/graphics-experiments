@@ -323,6 +323,11 @@
 							"folder": "res://Scenes/Experiments/RayMarchLife"
 						},
 						{
+							"title": "Reef of chains",
+							"description": "Seahorses, sea dragons, ammonites, crawlers and spiral colonies under water: bodies of rings, some with smaller chains growing on them, and smaller ones on those. The purple colonies unroll as you come near, the chains at the end glow.",
+							"folder": "res://Scenes/Experiments/RayMarchReef"
+						},
+						{
 							"title": "Meadow of hundreds",
 							"description": "280 ferns, flowers, anemones, jellyfish and others on both sides of a path. Those far away are pictures of themselves, drawn anew all the time, lit and with shadows: walk towards one and look for the moment it changes.",
 							"folder": "res://Scenes/Experiments/RayMarchMeadow"

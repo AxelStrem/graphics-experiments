@@ -8,6 +8,7 @@
 //   LIFE_VINE      strands that wind round a column, with leaves
 //   LIFE_BUDS      a cone of buds on a golden-angle spiral, each of them such a cone again
 //   LIFE_ROSETTE   petals or thick leaves round a middle, ring over ring
+//   LIFE_CHAIN     a chain of rings with smaller chains on it (sdf_chain.gdshaderinc)
 //
 // What moves is worked out once a frame in vertex(): how far the thing is open, and the
 // waves that run from its root to its tips. So the picture and the shadow agree, and a step of
@@ -1059,6 +1060,10 @@ float rosette(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 #include "res://Experiments/RayMarch/sdf_fur.gdshaderinc"
 #endif
 
+#ifdef LIFE_CHAIN
+#include "res://Experiments/RayMarch/sdf_chain.gdshaderinc"
+#endif
+
 // What life_distance() gives: the distance at `p`. In `trap`: which kind of surface is nearest, a
 // random number of its own, how far any other part is at least, and the place from the root, 0,
 // to the tip, 1. In `at` the place on the part, for its colours. `footprint` is a pixel's width for
@@ -1074,6 +1079,8 @@ float life_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4
 	return rosette(p, footprint, near, trap, at);
 #elif defined(LIFE_FUR)
 	return furry(p, near, trap, at);
+#elif defined(LIFE_CHAIN)
+	return chain(p, footprint, near, trap, at);
 #else
 	float best = FAR;
 	float turning = atan(p.z, p.x) / TAU * arm_count;

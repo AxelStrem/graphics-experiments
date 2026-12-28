@@ -244,7 +244,7 @@ float barked(float wood, Bark kind, vec3 place, float thick, float foot, float s
 	return max(wood, BARK_STEEP * (wood + bark_cut(kind, vec2(atan(place.z, place.x), place.y), thick, foot, share, fine, id, look)));
 }
 
-#ifdef LIFE_CREATURE
+#if defined(LIFE_CREATURE) || defined(LIFE_CHAIN)
 // Warts or suckers in the cells of a skin, with smaller ones on each, and so on: how far they
 // stand out, at most SKIN_CELLS of `size`, a cell's width. `g` counts the cells along and round, from 0
 // round it so that they close. `dish` makes a sucker with a ring round its hollow out of a round wart.
@@ -287,6 +287,9 @@ float skin_cells(vec2 g, float size, float dish, float fine, uint id, out float 
 	return high;
 }
 
+#endif
+
+#ifdef LIFE_CREATURE
 // Small arms on an arm, and on those. `g` counts the cells as above, `size` is one's width, `high`
 // how far `p` is above the skin and `thick` the arm's radius there. They stand out SMALL_ARMS of
 // `size` at most, less by `share`, and curl by `phase`. There are `around` cells round the arm. `tip` is 1 at the tip of one.
