@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/fields/path_thomas_thick.tres" id="2"]
+
+[sub_resource type="Resource" id="skin"]
+script = ExtResource("1")
+iterations = 3
+cell = 0.2
+shell_depth = 0.055
+
+[resource]
+script = ExtResource("1")
+family = 6
+max_steps = 200
+relaxation = 0.8
+path_radius = 0.085
+trap_strength = 0.8
+crease_color = Color(0.2, 0.75, 1, 1)
+crease_energy = 3.0
+run_count = 1.0
+run_length = 1.0
+run_rate = 12.0
+color_mode = 1
+palette_mid = Vector3(0.2, 0.25, 0.32)
+palette_swing = Vector3(0.1, 0.1, 0.12)
+palette_rate = Vector3(1, 1, 1)
+palette_phase = Vector3(0.5, 0.4, 0.3)
+free_standing = true
+skin = SubResource("skin")
+path = ExtResource("2")

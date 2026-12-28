@@ -75,17 +75,21 @@ static func free_material(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> 
 		var room := Vector3.ONE * preset.path_radius
 		var fits := half / (preset.path.solid_box.size * 0.5 + room)
 		size = minf(fits.x, minf(fits.y, fits.z))
+		# Out at the back of the tube, which is too thin to tell its own shadow from.
+		look.shadow_push = 2.2 * preset.path_radius * size
+	if preset.path != null:
 		look.path_distance = preset.path.distance
 		look.path_place = preset.path.color
 		look.path_from = preset.path.box.position
 		look.path_size = preset.path.box.size
 		look.path_texel = preset.path.texel
 		look.path_radius = preset.path_radius
+		look.path_most = preset.path.thickest if preset.path.thickest > 0.0 else 1.1 * preset.path.texel
+		look.path_near = preset.path.texel + (preset.path_blend if preset.family != RayMarchPreset.Family.PATH else 0.0)
+		look.line_phase = preset.line_phase
 		look.run_count = preset.run_count
 		look.run_length = preset.run_length
 		look.run_speed = preset.run_rate / 60.0
-		# Out at the back of the tube, which is too thin to tell its own shadow from.
-		look.shadow_push = 2.2 * preset.path_radius * size
 	look.cell = Vector3.ONE * size
 	if preset.drifts():
 		for same: String in ["drift_distance", "drift_near", "drift_seed", "drift_speed", "drift_limit", "drift_axis", "drift_offset", "drift_phase"]:
@@ -107,11 +111,19 @@ static func free_material(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> 
 		look.skin_offset = skin.fold_offset
 		look.skin_rotation = Basis.from_euler(skin.fold_rotation * (PI / 180.0))
 		look.skin_min_radius2 = skin.min_radius * skin.min_radius
-	elif preset.warp_height > 0.0:
-		with = "_warp"
+	elif preset.path != null and preset.family != RayMarchPreset.Family.PATH:
+		with = "_path"
+		for same: String in ["path_scale", "path_blend", "path_channel", "path_phase"]:
+			look[same] = preset.get(same)
+		look.path_push = 2.2 * preset.path_radius * preset.path_scale * size
+	elif preset.warp_height > 0.0 or preset.flow_time != 0.0:
+		with = "_flow" if preset.flow_time != 0.0 else "_warp"
 		var random := RandomNumberGenerator.new()
 		random.seed = preset.warp_seed
-		look.warp_height = preset.warp_height
+		if preset.flow_time != 0.0:
+			look.flow_time = preset.flow_time
+		else:
+			look.warp_height = preset.warp_height
 		look.warp_waves = preset.warp_waves
 		look.warp_phase = Vector3(random.randf(), random.randf(), random.randf()) * TAU
 		look.warp_speed = preset.warp_rate * TAU / 60.0

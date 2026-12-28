@@ -159,7 +159,8 @@ float fold_distance(vec3 p, float levels, out vec4 trap) {
 #elif defined(FOLD_KLEINIAN)
 	return fold_kleinian(p, levels, now_offset, now_rotation, fold_min_radius2, set_zoom, trap);
 #elif defined(FOLD_PATH)
-	return path_tube(p, 0.0, trap);
+	trap = vec4(1.0, 1.0, 0.0, 1.0);
+	return path_tube(p, 0.0, 0.0);
 #elif defined(FOLD_SEAHORSE)
 	return fold_seahorse(p, levels, now_offset, now_rotation, set_zoom, trap);
 #elif defined(FOLD_UNEVEN)

@@ -4,48 +4,63 @@
 // of circles. Included by sdf_folds.gdshaderinc for a wrapper that defines FOLD_BULB,
 // FOLD_JULIA, FOLD_KLEINIAN, FOLD_PATH, FOLD_SEAHORSE, FOLD_UNEVEN, FOLD_SPIRAL or FOLD_CHAIN. Each takes a point of [-1, 1] and gives `trap` as the folds do, so it can be
 // carved into the cells of a wall, or stand free in a hull (FREE). FOLD_PATH stands free only.
+// With WITH_PATH a set has a path beside it, which sdf_free.gdshaderinc joins to it.
 //
 // All these distances are estimates, good to a factor: a preset takes shorter steps with them.
 
 // How much of the set the cell shows: half the cell's width in the set's own units.
 uniform float set_zoom = 1.25;
 
-#ifdef FOLD_PATH
+#if defined(FOLD_PATH) || defined(WITH_PATH)
 // xyz: the way to the nearest point of the path's middle line, w: how far that is. In units of
 // the cell, whose centre is the path's. Between texels a distance is off by most just where the
 // tube is, which would make beads of it; the way there is right, but means nothing between two
 // strands, and is given near the path only. path_tube() puts the two together.
 uniform sampler3D path_distance : filter_linear, repeat_disable;
 // The place along the path: the cosine and the sine of an angle that goes round many times, as
-// those can be blended between texels where the angle itself could not.
+// those can be blended between texels where the angle itself could not. Then the number of the
+// line, from 0 to 1, for a path of several, and how thick the tube is, as a part of path_radius.
 uniform sampler3D path_place : filter_linear, repeat_disable;
 uniform vec3 path_from = vec3(-1.0);
 uniform vec3 path_size = vec3(2.0);
 uniform float path_texel = 0.02;
 // The tube's radius, in the same units.
 uniform float path_radius = 0.02;
+// The thickest the tube may be. Any more, and the strands would reach where the field says
+// nothing of the way.
+uniform float path_most = 0.0216;
+// How near the tube its thickness matters: a texel, and what it melts over.
+uniform float path_near = 0.02;
 
-// `least` is the thinnest the tube may be here: thinner than a pixel, it would flicker.
-float path_tube(vec3 p, float least, out vec4 trap) {
+// `least` is the thinnest the tube may be here: thinner than a pixel, it would flicker. `more`
+// is added to the radius all along, for a channel round the tube.
+float path_tube(vec3 p, float least, float more) {
 	vec3 q = clamp(p, path_from, path_from + path_size);
 	vec4 way = textureLod(path_distance, (q - path_from) / path_size, 0.0);
 	// Blending makes the distance too large by 0.72 texels at most. Where it says more than
 	// that over the way's length, two ways that point apart have cancelled out.
 	float near = length(way.xyz);
 	float d = mix(near, way.w, smoothstep(0.72, 0.9, (way.w - near) / path_texel)) + length(p - q);
-	trap = vec4(1.0, 1.0, 0.0, 1.0);
-	// Much thicker, the strands would reach where the field says nothing of the way.
-	return d - min(max(path_radius, least), 1.1 * path_texel);
+	// How thick it is matters near it only. Farther off it counts as thick as it gets anywhere.
+	// Blended like the distance, the thickness is right for the nearest surface between two
+	// strands too, as the field has the distance to the strand whose surface that is.
+	float radius = min(max(path_radius, least) + more, path_most);
+	if (d - radius < path_near) {
+		radius = min(max(path_radius * textureLod(path_place, (q - path_from) / path_size, 0.0).a, least) + more, path_most);
+	}
+	return d - radius;
 }
 
-// The place along the path nearest to `p`, from 0 to 1, once for each round of the angle.
-float place_on_path(vec3 p) {
+// The place along the path nearest to `p`, from 0 to 1, once for each round of the angle, and
+// the number of its line.
+vec2 place_on_path(vec3 p) {
 	// On the middle line, where no other strand has a say.
 	p += textureLod(path_distance, (p - path_from) / path_size, 0.0).xyz;
-	vec2 at = textureLod(path_place, (p - path_from) / path_size, 0.0).rg * 2.0 - 1.0;
-	return fract(atan(at.y, at.x) / TAU);
+	vec3 at = textureLod(path_place, (p - path_from) / path_size, 0.0).rgb;
+	return vec2(fract(atan(at.y * 2.0 - 1.0, at.x * 2.0 - 1.0) / TAU), at.z);
 }
-#else
+#endif
+#ifndef FOLD_PATH
 // The estimate for a point that is `r` from the centre after its iterations, which stretched
 // space `dr` times. The surface is where r is `edge`: far smoother than whether the point
 // ever escapes, and with fewer iterations a rounder set that still holds the whole one.

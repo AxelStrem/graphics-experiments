@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/fields/path_aizawa_wide.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+family = 3
+iterations = 8
+fold_scale = 5.0
+fold_offset = Vector3(8, 0, 0)
+relaxation = 0.75
+max_steps = 200
+set_zoom = 1.5
+trap_strength = 1.0
+path_radius = 0.03
+path_scale = 0.95
+path_channel = 0.04
+crease_color = Color(1, 0.5, 0.12, 1)
+crease_energy = 5.0
+run_count = 1.0
+run_length = 1.0
+run_rate = 15.0
+color_mode = 1
+palette_mid = Vector3(0.3, 0.33, 0.4)
+palette_swing = Vector3(0.2, 0.2, 0.24)
+palette_rate = Vector3(1, 1, 1)
+palette_phase = Vector3(0.55, 0.5, 0.45)
+free_standing = true
+path = ExtResource("2")

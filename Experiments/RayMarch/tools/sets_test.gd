@@ -131,7 +131,7 @@ func _preset(title: String, still := false) -> RayMarchPreset:
 ## A preset on a hull that suits it, its lowest point on the ground.
 func _put(under: Node, preset: RayMarchPreset) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	if preset.free_standing and preset.family != RayMarchPreset.Family.PATH and preset.core_blend == 0.0:
+	if preset.free_standing and preset.path == null and preset.core_blend == 0.0:
 		var ball := SphereMesh.new()
 		ball.radius = HALF
 		ball.height = 2.0 * HALF

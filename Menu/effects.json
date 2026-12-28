@@ -293,7 +293,7 @@
 					"children": [
 						{
 							"title": "Gallery of fractal sets",
-							"description": "Fractals that stand free: Mandelbulbs, Julia sets, corals and four attractors with light running along them, some writhing, some carved or melted into other shapes. The giant at the end changes as you walk up to it.",
+							"description": "Fractals that stand free: Mandelbulbs, Julia sets, corals and six attractors of broken lines, some with light running along them, some writhing, some carved, melted into each other or carried along by an attractor's flow. The giant at the end changes as you walk up to it.",
 							"folder": "res://Scenes/Experiments/RayMarchGallery"
 						},
 						{

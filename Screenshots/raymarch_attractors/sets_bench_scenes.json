@@ -1,0 +1,55 @@
+{
+	"driver": "d3d12",
+	"godot": "4.9-dev (custom_build)",
+	"gpu": "NVIDIA GeForce RTX 3090",
+	"gpu_ms": {
+		"gallery 1080p": {
+			"A_Entry": 5.4,
+			"B_Bulb": 5.31,
+			"C_Paths": 4.17,
+			"D_Combined": 4.49,
+			"G_Carried": 4.93,
+			"E_Giant": 4.33,
+			"F_Aerial": 3.76
+		},
+		"gallery 4k": {
+			"A_Entry": 8.99,
+			"B_Bulb": 13.57,
+			"C_Paths": 9.35,
+			"D_Combined": 10.26,
+			"G_Carried": 12.28,
+			"E_Giant": 11.99,
+			"F_Aerial": 8.26
+		},
+		"gallery 4k_fsr1_50": {
+			"A_Entry": 5.06,
+			"B_Bulb": 5.66,
+			"C_Paths": 4.79,
+			"D_Combined": 5.1,
+			"G_Carried": 5.63,
+			"E_Giant": 5.03,
+			"F_Aerial": 4.39
+		},
+		"uneven gallery 1080p": {
+			"A_Entry": 6.09,
+			"B_Bulb": 7.11,
+			"C_Paths": 5.97,
+			"D_Combined": 6.75,
+			"E_Giant": 5.36,
+			"F_Aerial": 4.89
+		},
+		"plain blockout 1080p": {
+			"A_Plaza": 1.4,
+			"B_Street": 1.27,
+			"C_Aerial": 1.23,
+			"D_Arch": 1.41
+		},
+		"plain blockout 4k": {
+			"A_Plaza": 4.22,
+			"B_Street": 4.79,
+			"C_Aerial": 4.1,
+			"D_Arch": 4.93
+		}
+	},
+	"measured": "the fastest frame of 6 bursts of 5; two later runs, with Blender on the same GPU, gave up to twice as much for every scene"
+}

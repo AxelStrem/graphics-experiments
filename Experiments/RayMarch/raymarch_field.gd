@@ -19,6 +19,8 @@ const DIR := "res://Experiments/RayMarch/fields"
 @export var solid_box := AABB()
 ## How deep inside the solid its deepest point is.
 @export var inside := 0.1
+## Of a path, the widest tube that it has room for. 0: a little over a texel.
+@export var thickest := 0.0
 
 
 ## The field baked for a mesh, or null.

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RayMarchField" format=3]
+
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/path_dadras_lines_color.res" id="1_vaa27"]
+[ext_resource type="ImageTexture3D" path="res://Experiments/RayMarch/fields/path_dadras_lines_distance.res" id="2_1c7fe"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_field.gd" id="3_sh4df"]
+
+[resource]
+script = ExtResource("3_sh4df")
+distance = ExtResource("2_1c7fe")
+color = ExtResource("1_vaa27")
+box = AABB(-1.020397, -0.68113166, -0.6994372, 2.0298507, 1.3731343, 1.2985075)
+texel = 0.014925373134328358
+solid_box = AABB(-0.9431013, -0.60555613, -0.61842936, 1.8752595, 1.2219832, 1.1364918)
+inside = 0.0
+thickest = 0.02

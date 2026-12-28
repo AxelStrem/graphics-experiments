@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/fields/path_lorenz_lines.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+family = 6
+max_steps = 160
+relaxation = 0.95
+path_radius = 0.02
+trap_strength = 1.0
+line_phase = 0.6
+color_mode = 1
+palette_mid = Vector3(0.55, 0.4, 0.35)
+palette_swing = Vector3(0.4, 0.32, 0.3)
+palette_rate = Vector3(1, 1, 1)
+palette_phase = Vector3(0, 0.12, 0.3)
+free_standing = true
+path = ExtResource("2")

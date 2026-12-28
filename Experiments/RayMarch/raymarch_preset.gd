@@ -57,7 +57,8 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 ## offset and the palette, mean nothing then.
 @export var free_standing := false
 ## The field that tools/bake_paths.gd baked, and the tube's radius, as a part of the hull's
-## half size: 0.02 at most, or the strands grow into each other (PATH).
+## half size where it is thickest (PATH): 0.02 at most, or the strands grow into each other, but
+## for a field that was baked for a thicker one. BULB and JULIA can have a path beside the set.
 @export var path: RayMarchField
 @export var path_radius := 0.02
 ## Light running along the path, from the crease's: how many, how much of the path each
@@ -65,6 +66,15 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 @export var run_count := 1.0
 @export_range(0.0, 1.0) var run_length := 0.3
 @export var run_rate := 0.0
+## How far the palette and the lights move on from the first line of a path to its last.
+@export var line_phase := 0.0
+## A path beside a set (BULB or JULIA, without a skin or a warp): how large it is, 1 for the
+## whole hull; how wide the two melt, 0 for not at all; how much wider than the tube the channel
+## is that it lies in, 0 for none; and how far on in the palette it is.
+@export var path_scale := 0.8
+@export var path_blend := 0.0
+@export var path_channel := 0.0
+@export var path_phase := Vector3.ZERO
 ## A free set's surface can be carved as a wall is, by the folds of another preset with its
 ## cell and shell_depth in metres. Of its colours nothing is used.
 @export var skin: RayMarchPreset
@@ -82,6 +92,9 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 @export var warp_waves := 3.0
 @export var warp_seed := 0
 @export var warp_rate := 0.0
+## In place of the waves, an attractor's flow carries each point along for this long, less than 0
+## for backwards (BULB and JULIA). Past 1.5 the steps get short. The rest of the above goes for it.
+@export var flow_time := 0.0
 
 @export_group("Uneven sets")
 ## SEAHORSE: how the constant moves with each unit of height, and with its square; half the

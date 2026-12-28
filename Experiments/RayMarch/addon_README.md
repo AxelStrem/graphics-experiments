@@ -38,7 +38,8 @@ carved as the camera comes near.
 
 Some presets do not carve the mesh: `bulb*`, `julia*`, `seahorse*`, `uneven_*`,
 `spiral_*`, `chain*`, `coral`, `sponge` (but not those ending in
-`_wall`), and the attractors `lorenz`, `aizawa`, `halvorsen` and `thomas`. Give the node a box or a
+`_wall`), the attractors `lorenz`, `aizawa`, `halvorsen` and `thomas`, those of
+several broken lines (`*_lines`), and `lorenz_carved` and `thomas_carved`. Give the node a box or a
 sphere as the room for them, which is not drawn. `intensity` grows them from nothing. The collider is
 the whole box or sphere, and a camera inside that sees nothing of the fractal.
 

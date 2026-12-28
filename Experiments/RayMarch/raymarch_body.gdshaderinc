@@ -295,6 +295,9 @@ void vertex() {
 	now_offset += drift_offset * sin(swing);
 #ifdef WARP
 	now_warp = warp_phase + TIME * warp_speed * vec3(1.0, -1.3, 0.8);
+#ifdef FLOW
+	now_middle = carried(now_warp);
+#endif
 #endif
 #endif
 #ifdef DRIFT
@@ -399,7 +402,11 @@ void fragment() {
 	}
 	vec3 hit = v_pos + rd * t;
 	if (IN_SHADOW_PASS) {
+#ifdef WITH_PATH
+		t += path_push_at(hit, shadow_push);
+#else
 		t += shadow_push;
+#endif
 	}
 
 	vec3 surf_view = (VIEW_MATRIX * (MODEL_MATRIX * vec4(v_pos + rd * t, 1.0))).xyz;
@@ -475,7 +482,7 @@ void fragment() {
 		if (look.crease_energy > 0.0) {
 			// Faded with the levels, or a far solid would glow where its detail is gone.
 			float glow = smoothstep(0.25, 0.9, occ) * smoothstep(0.05, 0.6, deep) + 0.2 * smoothstep(0.7, 1.0, deep);
-#ifdef FOLD_PATH
+#if defined(FOLD_PATH) || defined(WITH_PATH)
 			// A path has no creases: its light runs along it.
 			glow = 1.0;
 #endif

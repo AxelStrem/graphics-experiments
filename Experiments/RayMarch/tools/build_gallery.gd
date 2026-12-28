@@ -16,8 +16,12 @@ const GALLERIES := {
 	[["bulb", "Mandelbulb", 3.2], ["julia", "Julia set", 3.4]],
 	[["bulb_writhe", "Mandelbulb, writhing", 3.2], ["julia_morph", "Julia set, morphing", 3.2]],
 	[["coral", "Pseudo-Kleinian coral", 3.2], ["sponge", "Pseudo-Kleinian sponge", 3.2]],
-	[["lorenz", "Lorenz attractor", Vector3(3.2, 3.2, 3.2)], ["aizawa", "Aizawa attractor", Vector3(3.2, 3.2, 3.2)]],
-	[["halvorsen", "Halvorsen attractor, lit", Vector3(3.2, 3.2, 3.2)], ["thomas", "Thomas attractor, lit", Vector3(3.2, 3.2, 3.2)]],
+	[["lorenz_lines", "Lorenz attractor, three broken lines", Vector3(3.2, 3.2, 3.2)], ["aizawa_lines", "Aizawa attractor, three broken lines", Vector3(3.2, 3.2, 3.2)]],
+	[["halvorsen_lines", "Halvorsen attractor, lit", Vector3(3.2, 3.2, 3.2)], ["thomas_lines", "Thomas attractor, lit", Vector3(3.2, 3.2, 3.2)]],
+	[["dadras_lines", "Dadras attractor", Vector3(3.2, 3.2, 3.2)], ["wings_lines", "Four-wing attractor, lit", Vector3(3.2, 3.2, 3.2)]],
+	[["lorenz_carved", "Lorenz attractor carved by a Menger sponge", Vector3(3.2, 3.2, 3.2)], ["thomas_carved", "Thomas attractor, carved and lit inside", Vector3(3.2, 3.2, 3.2)]],
+	[["julia_halvorsen", "Julia set melting into an attractor", Vector3(3.2, 3.2, 3.2)], ["bulb_aizawa", "Mandelbulb with a channel for an attractor", Vector3(3.2, 3.2, 3.2)]],
+	[["julia_flow", "Julia set carried along by an attractor", 3.4], ["bulb_flow", "Mandelbulb carried along, moving", 3.4]],
 	[["bulb_carved", "Mandelbulb carved by a Menger sponge", 3.2], ["julia_carved", "Julia set carved by a Mandelbox", 3.4]],
 	[["bulb_ember", "Mandelbulb, glowing", 3.2], ["julia_grown", "Julia set melting into a block", Vector3(3.2, 3.2, 3.2)]],
 ]],
@@ -89,12 +93,21 @@ func _build(out: String, giant: String, pairs: Array) -> Error:
 	_shot("Shot_A_Entry", Vector3(0.6, 1.8, 8.5), Vector3(-0.3, 2.0, -12), 70)
 	_shot("Shot_B_Bulb", Vector3(-1.2, 1.9, 2.6), Vector3(-4.2, 2.4, 0), 65)
 	_shot("Shot_C_Paths", Vector3(0, 1.8, -15.5), Vector3(0.4, 2.2, -26), 75)
-	_shot("Shot_D_Combined", Vector3(0.2, 1.8, -29.5), Vector3(-0.2, 2.2, -40), 75)
+	# A gallery of more than seven pairs is this much longer.
+	var longer := maxf(APART * (pairs.size() - 7), 0.0)
+	var combined := -29.5 - minf(longer, APART)
+	_shot("Shot_D_Combined", Vector3(0.2, 1.8, combined), Vector3(-0.2, 2.2, combined - 10.5), 75)
+	if longer > 0.0:
+		_shot("Shot_G_Carried", Vector3(-0.2, 1.8, combined - 2.0 * APART), Vector3(0.2, 2.2, combined - 2.0 * APART - 10.5), 75)
 	_shot("Shot_E_Giant", Vector3(0, 1.8, end + 16.0), Vector3(0, 6.0, end), 70)
-	_shot("Shot_F_Aerial", Vector3(22, 17, 10), Vector3(0, 0, -24), 55)
+	_shot("Shot_F_Aerial", Vector3(22 + longer * 0.1, 17 + longer * 0.2, 10), Vector3(0, 0, -24 - longer * 0.35), 55)
 	# Down the middle, looking from side to side, and up to the giant.
-	_bench([Vector3(0, 2.2, 10), Vector3(0.8, 2.0, 2), Vector3(-0.8, 2.0, -6), Vector3(0.8, 2.0, -14), Vector3(-0.8, 2.0, -22),
-			Vector3(0.8, 2.0, -30), Vector3(-0.8, 2.0, -38), Vector3(0, 2.4, -46), Vector3(0, 3.5, end + 12.0)], 24.0)
+	var way: Array[Vector3] = [Vector3(0, 2.2, 10), Vector3(0.8, 2.0, 2), Vector3(-0.8, 2.0, -6), Vector3(0.8, 2.0, -14), Vector3(-0.8, 2.0, -22),
+			Vector3(0.8, 2.0, -30), Vector3(-0.8, 2.0, -38)]
+	while way[-1].z - 12.0 > -46.0 - longer:
+		way.append(Vector3(-way[-1].x, 2.0, way[-1].z - 8.0))
+	way.append_array([Vector3(0, 2.4, -46.0 - longer), Vector3(0, 3.5, end + 12.0)])
+	_bench(way, 24.0 + longer / 2.4)
 
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var packed := PackedScene.new()

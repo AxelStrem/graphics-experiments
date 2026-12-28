@@ -3680,18 +3680,18 @@ moves but not how its pattern does, so a pattern in motion smears.
 menu under Ray marching > Free-standing fractals and Ray marching > Carved buildings, and
 `Gallery/bench.mp4` a flight through the first:
 
-- **Gallery of fractal sets** (`Scenes/Experiments/RayMarchGallery`): 14 of them on plinths, and a
+- **Gallery of fractal sets** (`Scenes/Experiments/RayMarchGallery`): 22 of them on plinths, and a
   giant at the end that changes as you walk up to it.
 - **Fractal sets in the walls** (`Scenes/Experiments/RayMarchSets`): Blockout with the same sets in
   the cells its other fractals are carved into (`apply_raymarch --theme sets`).
 
 ```
-godot --path . -s res://Experiments/RayMarch/tools/bake_paths.gd -- [--only lorenz,aizawa] [--texels 112]
+godot --path . -s res://Experiments/RayMarch/tools/bake_paths.gd -- [--only lorenz,aizawa] [--texels <n>]
 godot --headless --path . -s res://Experiments/RayMarch/tools/build_gallery.gd
 godot --path . -s res://Experiments/RayMarch/tools/sets_test.gd -- check|sheet|overstep|grow|motion|bench [--out <dir>] [--preset <a,b>] [--short <part>]
 ```
 
-`sheet.jpg` shows every preset but those of the next section. The families (`sdf_sets.gdshaderinc`):
+`sheet.jpg` shows every preset but those of the next two sections. The families (`sdf_sets.gdshaderinc`):
 
 | Family | What it is | `fold_offset` means |
 |---|---|---|
@@ -3725,7 +3725,7 @@ godot --path . -s res://Experiments/RayMarch/tools/sets_test.gd -- check|sheet|o
 | GPU ms, least and most of the scene's shots | 1920x1080 | 3840x2160 | 3840x2160, FSR 1 at 0.5 |
 |---|---|---|---|
 | Plain Blockout | 1.8 to 2.1 | 6.6 to 7.3 | 3.2 to 3.4 |
-| **Gallery** | 5.3 to 6.5 | 12.1 to 17.7 | 6.5 to 7.7 |
+| **Gallery**, before it grew by the next section's | 5.3 to 6.5 | 12.1 to 17.7 | 6.5 to 7.7 |
 | **Sets in the walls** | 3.7 to 8.5 | 14.5 to 26.5 | 4.9 to 9.8 |
 
 Each number is the fastest frame of many bursts, 64 a set and 15 a scene, as other programs used
@@ -3738,6 +3738,58 @@ detail; no part of a set is missing.
 Limits: a camera inside the box or sphere sees nothing of the set. A power that is not whole leaves a
 seam on the Mandelbulb's back. The shadow of an attractor is grainy, as its tube is hardly wider than
 the shadow map's texels. Prefabs of joined solids take the three families of folds only.
+
+### Richer attractors
+
+`Screenshots/raymarch_attractors/sheet.jpg` shows 13 presets that go further than one plain tube. All
+but `chen_lines` are in the gallery of fractal sets; the plain attractors stay as presets.
+
+| Presets | What they are |
+|---|---|
+| `lorenz_lines`, `aizawa_lines`, `thomas_lines`, `halvorsen_lines`, `dadras_lines`, `chen_lines`, `wings_lines` | two or three lines each, broken into pieces, thin where the point runs fast |
+| `lorenz_carved`, `thomas_carved` | a thick tube carved by a Menger sponge; the second gives light from inside |
+| `julia_halvorsen` | a Julia set that an attractor's tube melts into |
+| `bulb_aizawa` | a Mandelbulb with a channel cut for the tube that runs through it |
+| `julia_flow`, `bulb_flow` | a set whose space an attractor's flow has carried along |
+
+- **Lines, gaps and thickness** are baked: a path in `PATHS` of `bake_paths.gd` says how many starts it
+  has, how long its pieces and gaps are, and how thin it gets (`thin`, `taper`). Left out of the bake, a
+  gap needs no care in the shader, and its ends are round. The field's second texture has the number of
+  the line and the thickness beside the place along the path. `line_phase` moves the palette and the
+  lights on from line to line.
+- **Room:** two texels must stay free between tubes, or specks are seen there. So the lines, 0.04 thick
+  at most, are pushed 0.085 apart on a grid of 144, and the bake prints how much of the path is still
+  too crowded. The preset's `path_radius` should be the path's `radius`: where strands of unlike
+  thickness meet, the bake has chosen the nearer surface by it.
+- **A thick tube** needs a path of its own, with few strands far apart (`lorenz_thick`). Its preset takes a
+  `skin`, as `BULB` and `JULIA` do. The light then comes from what is carved out.
+- **A path beside a set:** a `BULB` or `JULIA` preset with a `path` too (`free_<hull>_<set>_path.gdshader`).
+  `path_blend` melts the two, `path_channel` cuts a channel that much wider than the tube, and
+  `path_phase` gives the tube other colours. Use a box as the hull: a sphere cuts the path's ends off.
+- **Carried along** (`flow_time`, `free_<hull>_<set>_flow.gdshader`): each point moves for a while by the
+  Thomas attractor's rule for speed, without its friction, before the set is asked. That rule is three
+  sines, whose slope is never over 1, so the distance has a bound everywhere. The other attractors' rules
+  have none. `warp_waves`, `warp_seed` and `warp_rate` work as for the bending below.
+
+| GPU ms, 1920x1080, RTX 3090, D3D12: one filling the view | |
+|---|---|
+| Ground and sky alone | 1.0 |
+| The plain attractors | 1.5 to 1.6 |
+| Broken lines | 1.4 to 1.8 |
+| Carved tubes | 1.6 to 1.9 |
+| Carried along | 2.6 to 2.9 (`julia` 2.5, `bulb` 2.8) |
+| `julia_halvorsen`, `bulb_aizawa` | 2.9, 3.6 |
+
+The gallery's shots take 3.8 to 5.4 ms at 1920x1080, 8.3 to 13.6 at 3840x2160, and 4.4 to 5.7 with FSR 1
+at 0.5, where plain Blockout took 1.2 to 1.4, 4.1 to 4.9 and 2.1 to 2.8 in the same run
+(`sets_bench_sets.json` and `sets_bench_scenes.json` there).
+
+With steps 20 times as short at most 2% of the pixels change, at the edges of `lorenz_carved`'s holes
+(0.8% for the lines).
+
+**Limits:** a field of lines takes 20 to 37 MB of video memory, a plain one about 10; on disk 3 to 9 MB.
+From 25 m the thin lines flicker somewhat more than the plain tubes (in a slow move 33% of the pixels of
+`lorenz_lines` jump against 27% of `lorenz`, 12% of `aizawa_lines` against 7%). Their shadows are grainy.
 
 ### Fractals that are no kaleidoscope
 
