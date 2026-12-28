@@ -3473,10 +3473,10 @@ menu under Ray marching > Free-standing fractals and Ray marching > Carved build
 ```
 godot --path . -s res://Experiments/RayMarch/tools/bake_paths.gd -- [--only lorenz,aizawa] [--texels 112]
 godot --headless --path . -s res://Experiments/RayMarch/tools/build_gallery.gd
-godot --path . -s res://Experiments/RayMarch/tools/sets_test.gd -- check|sheet|overstep|grow|motion|bench [--out <dir>] [--preset <a,b>]
+godot --path . -s res://Experiments/RayMarch/tools/sets_test.gd -- check|sheet|overstep|grow|motion|bench [--out <dir>] [--preset <a,b>] [--short <part>]
 ```
 
-`sheet.jpg` shows every preset. The families (`sdf_sets.gdshaderinc`):
+`sheet.jpg` shows every preset but those of the next section. The families (`sdf_sets.gdshaderinc`):
 
 | Family | What it is | `fold_offset` means |
 |---|---|---|
@@ -3523,6 +3523,58 @@ detail; no part of a set is missing.
 Limits: a camera inside the box or sphere sees nothing of the set. A power that is not whole leaves a
 seam on the Mandelbulb's back. The shadow of an attractor is grainy, as its tube is hardly wider than
 the shadow map's texels. Prefabs of joined solids take the three families of folds only.
+
+### Fractals that are no kaleidoscope
+
+`Screenshots/raymarch_uneven/overview.jpg` shows a second gallery, `Scenes/Experiments/RayMarchUneven`,
+in the menu under Ray marching > Free-standing fractals > Gallery of uneven fractals. Its 12 sets and
+the giant at the end look the same through no mirror: their levels differ, or what they repeat goes
+along a line. `sheet.jpg` there shows the 13 presets. `build_gallery.gd` builds both galleries.
+
+| Family | What it is | Presets |
+|---|---|---|
+| `SEAHORSE` | flat Julia sets stacked up, whose constant moves on the way: spirals grow, split and melt into each other | `seahorse`, `seahorse_shell`, `seahorse_twist`, `seahorse_beads` |
+| `UNEVEN` | another kind of fold at each level, each with a turn and a shift of its own | `uneven_crag`, `uneven_growth`, `uneven_reef` |
+| `SPIRAL` | beads along a spiral, each bead another such spiral or left whole | `spiral_curls`, `spiral_pearls` |
+| `CHAIN` | circles that touch, with spirals between them, as in the book "Indra's Pearls" | `chain`, `chain_bent` |
+| `BULB`, `JULIA`, bent | the old sets in space that three waves bend | `bulb_bent`, `julia_bent` |
+
+- **`SEAHORSE`:** `fold_offset` is the constant halfway up and how far the slices turn. `stack_path` and
+  `stack_bend` move the constant; steps of 0.01 to 0.1 are much already. Good places are the edges of
+  the Mandelbrot set: -0.75 + 0.13i (seahorses), 0.284 + 0.012i (elephants), -0.4 + 0.57i. `stack_foot` is
+  how many levels there are at the foot: few make a stout trunk that splits on its way up.
+- **`UNEVEN`:** `level_kinds` lists the folds (`BOX`, `SURF`, `POWER`, `MIRROR`), begun again after the
+  last. `level_seed` draws the turns and shifts, and `level_variety` says how large they are. Another seed
+  is another rock; many are loose dust, so look at a sheet.
+- **`SPIRAL`:** the turn from bead to bead, how much smaller each is, and how far the spiral is drawn out.
+  Beads are made small enough never to reach into the next round, which its distance relies on.
+- **Bending** (`warp_height`, `warp_waves`, `warp_seed`, `warp_rate`) works on these four families, `BULB`
+  and `JULIA`, standing free and without a skin (`free_<hull>_<set>_warp.gdshader`). The distance is
+  divided by the most that the waves can stretch space, so steps get shorter: 1.9 times for `julia_bent`.
+
+They stand free only. In a wall, mirrored cells make a kaleidoscope of them again, and cells that are
+not mirrored show their seams.
+
+| GPU ms, 1920x1080, RTX 3090, D3D12: one set filling the view | |
+|---|---|
+| Ground and sky alone | 1.0 |
+| `SPIRAL` | 2.7 to 3.2 |
+| `CHAIN` | 3.6, bent 5.8 |
+| `SEAHORSE` | 3.9 to 5.8 |
+| `UNEVEN` | 5.6 to 7.1 |
+| `julia_bent`, `bulb_bent` | 3.5, 4.7 |
+| For comparison, `julia` and `bulb` in the same run | 2.9, 3.4 |
+
+The whole gallery takes 5.6 to 8.0 ms at its shots, 15.0 to 21.7 at 3840x2160, and 6.7 to 8.8 there with
+FSR 1 at 0.5; the first gallery took 4.8 to 6.2, 12.5 to 18.7 and 6.0 to 7.5 in the same run
+(`sets_bench_sets.json`, `sets_bench_scenes.json`).
+
+**Holes:** `overstep --short 0.05`, with steps 20 times as short, changes at most 3.7% of the pixels from
+close by and 1.5% of the whole set, at the edges of fine detail. `chain_bent` and `uneven_growth` are the worst.
+
+**Limits:** from afar `uneven_crag` and `uneven_growth` flicker somewhat more than `coral` (in a slow move
+at 25 m, 22% and 20% of the pixels jump, against 18%); the others flicker less. `uneven_crag` reaches its
+hull, and is cut off round there. The shadows of thin stems are grainy, as the attractors' are.
 
 ### Trees out of folds
 

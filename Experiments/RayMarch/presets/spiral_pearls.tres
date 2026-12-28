@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="RayMarchPreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+family = 9
+relaxation = 0.9
+max_steps = 200
+free_standing = true
+trap_strength = 1.0
+fold_scale = 3.0
+iterations = 5
+set_zoom = 0.97
+fold_offset = Vector3(0.5, 0.955, 0.25)
+fold_rotation = Vector3(-60, 0, 20)
+level_variety = 0.4
+level_seed = 1
+spiral_stem = 0.015
+spiral_whole = 0.25
+roughness = 0.35
+color_mode = 1
+palette_mid = Vector3(0.55, 0.45, 0.48)
+palette_swing = Vector3(0.35, 0.3, 0.3)
+palette_rate = Vector3(1.0, 1.0, 1.0)
+palette_phase = Vector3(0.0, 0.2, 0.35)

@@ -5,14 +5,20 @@ extends Resource
 ## and independent of the solid. RayMarchSolid.material_for() fits it to a mesh.
 
 ## BULB, JULIA and KLEINIAN are sets of their own (sdf_sets.gdshaderinc), for a wall's cells
-## or standing free. PATH, a tube along `path`, stands free only.
-enum Family { MENGER, KALEIDO, BOXSPHERE, BULB, JULIA, KLEINIAN, PATH }
+## or standing free. PATH, a tube along `path`, stands free only, and so do those that look the
+## same through no mirror, which a wall's cells would give them: SEAHORSE, flat Julia sets
+## stacked up, UNEVEN, another fold at each level, SPIRAL, beads along a spiral that are such
+## spirals themselves, and CHAIN, circles that touch and spirals between them.
+enum Family { MENGER, KALEIDO, BOXSPHERE, BULB, JULIA, KLEINIAN, PATH, SEAHORSE, UNEVEN, SPIRAL, CHAIN }
 ## Which mirrors the cells are seen through (sdf_mappings.gdshaderinc). GRID: cells mirrored
 ## into each other. REPEAT: the same, not mirrored. WEDGES: a kaleidoscope round the y axis.
 ## POLYHEDRAL: one round the centre, with a polyhedron's mirrors. SURFACE: layers that follow
 ## the solid's surface and mirror at it; a cone, torus or prism gets GRID instead.
 enum Mapping { GRID, REPEAT, WEDGES, POLYHEDRAL, SURFACE }
 enum Mirrors { TETRAHEDRON = 3, OCTAHEDRON = 4, ICOSAHEDRON = 5 }
+## A level of UNEVEN. BOX: the Mandelbox's. SURF: the same, with one side left open. POWER: the
+## Mandelbulb's. MIRROR: a mirror in one plane.
+enum Level { BOX, SURF, POWER, MIRROR }
 enum ColorMode { TRAPS, PALETTE, BANDS }
 
 @export var family := Family.MENGER
@@ -22,7 +28,11 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 ## to know which are too small to see.
 @export var fold_scale := 3.0
 ## For BULB the power, and what is added to its two angles; for JULIA the constant, along the
-## upright axis, across it, and out of the slice; for KLEINIAN the box it folds in.
+## upright axis, across it, and out of the slice; for KLEINIAN the box it folds in. For SEAHORSE
+## the constant halfway up, and how far the slices turn, in radians for a unit of height; for
+## UNEVEN the box of its folds; for SPIRAL the turn from one bead to the next, in radians, how
+## large that is beside the last, and how far the spiral is drawn out; for CHAIN the two parts
+## of its number, and half the depth of what it repeats.
 @export var fold_offset := Vector3.ONE
 ## Euler angles, in degrees, turned before each iteration's folds.
 @export var fold_rotation := Vector3.ZERO
@@ -64,6 +74,40 @@ enum ColorMode { TRAPS, PALETTE, BANDS }
 @export var core_half := Vector3.ZERO
 @export var core_round := 0.3
 @export var core_blend := 0.0
+
+## Space is bent by three waves before the set is asked, for a free one that has a _warp shader
+## and no skin: how far they push and how many radians the longest goes through, both for half
+## the hull; a seed for where they begin; and how many times a minute they go by.
+@export var warp_height := 0.0
+@export var warp_waves := 3.0
+@export var warp_seed := 0
+@export var warp_rate := 0.0
+
+@export_group("Uneven sets")
+## SEAHORSE: how the constant moves with each unit of height, and with its square; half the
+## height, in the set's units; how long the slices stay wide, 2 for an egg, and how
+## wide they are at the ends; and how many of the levels there are at the foot, few for a stout
+## trunk that splits on its way up.
+@export var stack_path := Vector2.ZERO
+@export var stack_bend := Vector2.ZERO
+@export var stack_height := 1.4
+@export var stack_round := 4.0
+@export_range(0.05, 1.0) var stack_tip := 0.5
+@export_range(0, 12) var stack_foot := 12.0
+## UNEVEN: the kinds of its levels, begun again after the last.
+@export var level_kinds: Array[Level] = [Level.BOX]
+## The turn and the shift of each level are drawn from the seed; the variety says how large they
+## are (UNEVEN), or how differently a SPIRAL's beads are turned, from 0 to 1.
+@export var level_seed := 1
+@export_range(0.0, 1.0) var level_variety := 0.5
+## The power of its POWER levels.
+@export var level_power := 3.0
+## SPIRAL: how thick the stem under the beads is, and the part of the beads left whole.
+@export var spiral_stem := 0.06
+@export_range(0.0, 1.0) var spiral_whole := 0.0
+## CHAIN: the ball whose mirror picture is seen, its middle and its radius.
+@export var chain_center := Vector3(0.0, 1.0, 0.0)
+@export var chain_radius := 1.0
 
 @export_group("Mapping")
 @export var mapping := Mapping.GRID

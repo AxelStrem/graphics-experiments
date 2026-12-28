@@ -123,7 +123,7 @@ float levels_shown(float footprint, float size, float scale, float most) {
 }
 
 // Fractals that are not folds of a cube have a family each too.
-#if defined(FOLD_BULB) || defined(FOLD_JULIA) || defined(FOLD_KLEINIAN) || defined(FOLD_PATH)
+#if defined(FOLD_BULB) || defined(FOLD_JULIA) || defined(FOLD_KLEINIAN) || defined(FOLD_PATH) || defined(FOLD_SEAHORSE) || defined(FOLD_UNEVEN) || defined(FOLD_SPIRAL) || defined(FOLD_CHAIN)
 #include "res://Experiments/RayMarch/sdf_sets.gdshaderinc"
 #endif
 
@@ -160,6 +160,14 @@ float fold_distance(vec3 p, float levels, out vec4 trap) {
 	return fold_kleinian(p, levels, now_offset, now_rotation, fold_min_radius2, set_zoom, trap);
 #elif defined(FOLD_PATH)
 	return path_tube(p, 0.0, trap);
+#elif defined(FOLD_SEAHORSE)
+	return fold_seahorse(p, levels, now_offset, now_rotation, set_zoom, trap);
+#elif defined(FOLD_UNEVEN)
+	return fold_uneven(p, levels, fold_scale, now_offset, now_rotation, fold_min_radius2, set_zoom, trap);
+#elif defined(FOLD_SPIRAL)
+	return fold_spiral(p, levels, now_offset, now_rotation, set_zoom, trap);
+#elif defined(FOLD_CHAIN)
+	return fold_chain(p, levels, now_offset, now_rotation, set_zoom, trap);
 #else
 	return fold_boxsphere(p, levels, fold_scale, now_offset, now_rotation, fold_min_radius2, trap);
 #endif

@@ -293,6 +293,9 @@ void vertex() {
 	now_drift = vec2(drift_of(MODEL_MATRIX[3].xyz, MAIN_CAM_INV_VIEW_MATRIX[3].xyz, TIME, swing), TIME * run_speed);
 	now_rotation = turn(drift_axis, drift_rotation * swing) * now_rotation;
 	now_offset += drift_offset * sin(swing);
+#ifdef WARP
+	now_warp = warp_phase + TIME * warp_speed * vec3(1.0, -1.3, 0.8);
+#endif
 #endif
 #ifdef DRIFT
 	// Not v_ray's eye: in the shadow pass that is the light's.

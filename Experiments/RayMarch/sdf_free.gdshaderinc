@@ -6,6 +6,9 @@
 //   - a core, a rounded box, may melt into it;
 //   - with a SKIN_* the folds of a wall are carved into its surface, as into a solid's.
 //
+// With WARP space is bent before the set is asked, unevenly, so that what the set repeats is
+// nowhere quite the same. Neither the hull nor the core nor the skin is.
+//
 // The drift is one number for the whole object here, not for each ray, so that the object
 // keeps one shape from all sides and in its shadow. It comes from the distance of the object's
 // centre to the camera, its seed, and the time.
@@ -51,6 +54,29 @@ uniform mat3 skin_rotation = mat3(1.0);
 uniform float skin_min_radius2 = 0.25;
 #endif
 
+#ifdef WARP
+// Three waves, each across its own way: how far they push, in halves of the hull, how many
+// radians they go through in one, and where they begin. The second and the third are 1.7 and
+// 2.9 times as short, and push a half and a quarter as far.
+uniform float warp_height = 0.0;
+uniform float warp_waves = 3.0;
+uniform vec3 warp_phase = vec3(0.0);
+uniform float warp_speed = 0.0;
+varying flat vec3 now_warp;
+
+vec3 warped(vec3 p) {
+	vec3 along = warp_waves * vec3(dot(p, vec3(0.36, 0.80, 0.48)), 1.7 * dot(p, vec3(-0.80, 0.36, 0.48)), 2.9 * dot(p, vec3(0.48, -0.48, 0.7344)));
+	vec3 push = warp_height * vec3(1.0, 0.5, 0.25) * sin(along + now_warp);
+	return p + push.x * vec3(0.8, 0.0, -0.6) + push.y * vec3(0.0, 0.8, -0.6) + push.z * vec3(0.6, 0.8, 0.0);
+}
+
+// The most that stretches space: a wave does by its height times its number, and together
+// they do by no more than their sum.
+float warp_stretch() {
+	return 1.0 + warp_height * warp_waves * (1.0 + 0.5 * 1.7 + 0.25 * 2.9);
+}
+#endif
+
 // The levels of the set, or for a path its tube's least radius; and the levels of the skin.
 #define LEVELS vec2
 
@@ -75,7 +101,9 @@ float drift_of(vec3 place, vec3 camera, float time, out float swing) {
 float carved_distance(vec3 p, LEVELS levels, float eps, out float ds, out vec4 trap) {
 	ds = solid_distance(p);
 	float size = cell.x * max(grown, 1e-3);
-#ifdef FOLD_PATH
+#ifdef WARP
+	float d = fold_distance(warped(p / size), levels.x, trap) * size / warp_stretch();
+#elif defined(FOLD_PATH)
 	float d = path_tube(p / size, levels.x / size, trap) * size;
 #else
 	float d = fold_distance(p / size, levels.x, trap) * size;

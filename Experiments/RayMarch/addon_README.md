@@ -36,7 +36,8 @@ carved as the camera comes near.
 
 ## Fractals that stand free
 
-Some presets do not carve the mesh: `bulb*`, `julia*`, `coral`, `sponge` (but not those ending in
+Some presets do not carve the mesh: `bulb*`, `julia*`, `seahorse*`, `uneven_*`,
+`spiral_*`, `chain*`, `coral`, `sponge` (but not those ending in
 `_wall`), and the attractors `lorenz`, `aizawa`, `halvorsen` and `thomas`. Give the node a box or a
 sphere as the room for them, which is not drawn. `intensity` grows them from nothing. The collider is
 the whole box or sphere, and a camera inside that sees nothing of the fractal.

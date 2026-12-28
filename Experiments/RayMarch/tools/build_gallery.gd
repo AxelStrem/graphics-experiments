@@ -1,16 +1,18 @@
 extends SceneTree
-## Builds the gallery of fractal sets that stand free, Scenes/Experiments/RayMarchGallery/Gallery/.
-## It overwrites changes made to the scene in the editor.
+## Builds the two galleries of fractal sets that stand free, Scenes/Experiments/RayMarchGallery/
+## and, of those without symmetry, Scenes/Experiments/RayMarchUneven/. It overwrites changes made
+## to the scenes in the editor.
 ##
 ##   godot --headless --path . -s res://Experiments/RayMarch/tools/build_gallery.gd
 
-const OUT := "res://Scenes/Experiments/RayMarchGallery/Gallery"
+const SCENES := "res://Scenes/Experiments"
 const PRESETS := "res://Experiments/RayMarch/presets"
 ## Its environment and sun are Blockout's, but the sun shines down the way in.
 const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
-## The pairs along the way, left and right: [preset, title, hull]. A box hull is given by its
-## size, a sphere by its diameter.
-const PAIRS := [
+## By folder: the pairs along the way, left and right, [preset, title, hull], and the giant's
+## preset at the end. A box hull is given by its size, a sphere by its diameter.
+const GALLERIES := {
+"RayMarchGallery": ["bulb_near", [
 	[["bulb", "Mandelbulb", 3.2], ["julia", "Julia set", 3.4]],
 	[["bulb_writhe", "Mandelbulb, writhing", 3.2], ["julia_morph", "Julia set, morphing", 3.2]],
 	[["coral", "Pseudo-Kleinian coral", 3.2], ["sponge", "Pseudo-Kleinian sponge", 3.2]],
@@ -18,7 +20,16 @@ const PAIRS := [
 	[["halvorsen", "Halvorsen attractor, lit", Vector3(3.2, 3.2, 3.2)], ["thomas", "Thomas attractor, lit", Vector3(3.2, 3.2, 3.2)]],
 	[["bulb_carved", "Mandelbulb carved by a Menger sponge", 3.2], ["julia_carved", "Julia set carved by a Mandelbox", 3.4]],
 	[["bulb_ember", "Mandelbulb, glowing", 3.2], ["julia_grown", "Julia set melting into a block", Vector3(3.2, 3.2, 3.2)]],
-]
+]],
+"RayMarchUneven": ["seahorse_shell", [
+	[["seahorse", "Julia sets of the seahorse valley, stacked", 3.4], ["seahorse_twist", "Stacked Julia sets, turning", 3.4]],
+	[["chain", "Chain of circles and spirals", 3.2], ["chain_bent", "Chain of circles, bent", 3.2]],
+	[["uneven_crag", "Folds, each level turned its own way", 3.4], ["uneven_growth", "Mandelbulb and Mandelbox levels, mixed", 3.4]],
+	[["spiral_curls", "Spirals along a spiral", 3.4], ["spiral_pearls", "Pearls along a spiral", 3.4]],
+	[["julia_bent", "Julia set in bent space, moving", 3.4], ["bulb_bent", "Mandelbulb in bent space", 3.4]],
+	[["uneven_reef", "Mirrors and folds, mixed", 3.4], ["seahorse_beads", "Stacked Julia sets, beads that split", 3.4]],
+]],
+}
 const APART := 7.0
 const ASIDE := 4.2
 const PLINTH := Vector3(2.4, 0.8, 2.4)
@@ -27,6 +38,14 @@ var _root: Node3D
 
 
 func _init() -> void:
+	var failed := false
+	for folder: String in GALLERIES:
+		var err := _build(SCENES.path_join(folder).path_join("Gallery"), GALLERIES[folder][0], GALLERIES[folder][1])
+		failed = failed or err != OK
+	quit(1 if failed else 0)
+
+
+func _build(out: String, giant: String, pairs: Array) -> Error:
 	_root = Node3D.new()
 	_root.name = "Gallery"
 	var blockout := (load(BLOCKOUT) as PackedScene).instantiate()
@@ -50,9 +69,9 @@ func _init() -> void:
 	var plinth := BoxMesh.new()
 	plinth.size = PLINTH
 	plinth.material = stone
-	for i in PAIRS.size():
+	for i in pairs.size():
 		for side in 2:
-			var what: Array = PAIRS[i][side]
+			var what: Array = pairs[i][side]
 			var at := Vector3(ASIDE * (side * 2 - 1), 0, -APART * i)
 			var stand := MeshInstance3D.new()
 			stand.name = "Plinth_" + what[0]
@@ -64,8 +83,8 @@ func _init() -> void:
 			var lift := 0.86 * high * 0.5 if what[0] == "julia_grown" else high * 0.5 + 0.12
 			_object(what[0], what[2], at + Vector3.UP * (PLINTH.y + lift))
 			_sign(what[1], at + Vector3(-PLINTH.x * 0.5 * (side * 2 - 1) - 0.02 * (side * 2 - 1), PLINTH.y * 0.6, 0), -90.0 if side else 90.0)
-	var end := -APART * PAIRS.size() - 14.0
-	_object("bulb_near", 15.0, Vector3(0, 6.8, end))
+	var end := -APART * pairs.size() - 14.0
+	_object(giant, 15.0, Vector3(0, 6.8, end))
 
 	_shot("Shot_A_Entry", Vector3(0.6, 1.8, 8.5), Vector3(-0.3, 2.0, -12), 70)
 	_shot("Shot_B_Bulb", Vector3(-1.2, 1.9, 2.6), Vector3(-4.2, 2.4, 0), 65)
@@ -77,14 +96,14 @@ func _init() -> void:
 	_bench([Vector3(0, 2.2, 10), Vector3(0.8, 2.0, 2), Vector3(-0.8, 2.0, -6), Vector3(0.8, 2.0, -14), Vector3(-0.8, 2.0, -22),
 			Vector3(0.8, 2.0, -30), Vector3(-0.8, 2.0, -38), Vector3(0, 2.4, -46), Vector3(0, 3.5, end + 12.0)], 24.0)
 
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var packed := PackedScene.new()
 	var err := packed.pack(_root)
 	if err == OK:
-		err = ResourceSaver.save(packed, OUT.path_join("Gallery.tscn"))
+		err = ResourceSaver.save(packed, out.path_join("Gallery.tscn"))
 	_root.free()
-	print("build_gallery: ", "wrote %s" % OUT if err == OK else "error %d" % err)
-	quit(0 if err == OK else 1)
+	print("build_gallery: ", "wrote %s" % out if err == OK else "error %d" % err)
+	return err
 
 
 func _object(preset: String, hull: Variant, at: Vector3) -> void:

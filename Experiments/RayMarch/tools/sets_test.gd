@@ -7,14 +7,14 @@ extends SceneTree
 ## Modes (default --out res://Screenshots/raymarch_sets):
 ##   check     what FractalObject promises of a set that stands free; fails if any does not hold
 ##   sheet     every preset with a set: sheet.png
-##   overstep  how many pixels change when the steps are a quarter as long: of the whole set,
-##             from close by, and along its side; pictures of the worst
+##   overstep  how many pixels change when the steps are a quarter as long, or --short <part>:
+##             of the whole set, from close by, and along its side; pictures of the worst
 ##   grow      a few sets at rising intensity: grow.png
 ##   motion    the presets that move, each for 4 s from a still camera, <out>/motion/<preset>/,
 ##             and the walk up to the gallery's giant, <out>/motion/walk/: frames for
 ##             motion.py. Needs --fixed-fps 60 before the "--"
 ##   bench     GPU ms of each preset filling the view at 1920x1080, with the shadows it casts
-##             and without the set; and of the gallery and Blockout's sets at their shots, also
+##             and without the set; and of the galleries and Blockout's sets at their shots, also
 ##             at 3840x2160 native and with FSR 1 at 0.5. Each is the fastest frame of many
 ##             bursts taken in turn, the one least disturbed by other programs: sets_bench.json.
 ##             --only sets or scenes does one half, for sets_bench_<half>.json
@@ -22,6 +22,7 @@ extends SceneTree
 const PRESETS := "res://Experiments/RayMarch/presets"
 const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
 const GALLERY := "res://Scenes/Experiments/RayMarchGallery/Gallery/Gallery.tscn"
+const UNEVEN := "res://Scenes/Experiments/RayMarchUneven/Gallery/Gallery.tscn"
 const WALLS := "res://Scenes/Experiments/RayMarchSets/Blockout/Blockout.tscn"
 const ViewScaling := preload("res://Tools/view_scaling.gd")
 const FULL := Vector2i(1920, 1080)
@@ -35,6 +36,7 @@ var _out := "res://Screenshots/raymarch_sets"
 var _presets: PackedStringArray = []
 var _seconds := 45.0
 var _only := ""
+var _short := 0.25
 var _failed := 0
 
 
@@ -52,6 +54,8 @@ func _initialize() -> void:
 				_seconds = float(args[i + 1]); i += 1
 			"--only":
 				_only = args[i + 1]; i += 1
+			"--short":
+				_short = float(args[i + 1]); i += 1
 			_:
 				mode = args[i]
 		i += 1
@@ -119,6 +123,7 @@ func _preset(title: String, still := false) -> RayMarchPreset:
 		p.breathe_rate = 0.0
 		p.spin_speed = 0.0
 		p.run_rate = 0.0
+		p.warp_rate = 0.0
 		p.drift_speed = 0.0
 	return p
 
@@ -184,11 +189,11 @@ func _overstep() -> void:
 		for short in [false, true]:
 			var p := _preset(title, true)
 			if short:
-				p.relaxation *= 0.25
-				p.max_steps = 1500
+				p.relaxation *= _short
+				p.max_steps = roundi(375.0 / _short)
 			var mi := _put(stage[0], p)
 			# Not to compare the shadows' own cap on steps.
-			mi.material_override.set_shader_parameter("shadow_steps", 1500)
+			mi.material_override.set_shader_parameter("shadow_steps", roundi(375.0 / _short))
 			var middle := mi.position
 			var wide := middle.y
 			var views := {
@@ -329,7 +334,7 @@ func _motion() -> void:
 		var stage := _stage(size)
 		for title in _presets:
 			var p := _preset(title)
-			if p.breathe_rate == 0.0 and p.run_rate == 0.0 and p.spin_speed == 0.0 and p.drift_speed == 0.0:
+			if p.breathe_rate == 0.0 and p.run_rate == 0.0 and p.spin_speed == 0.0 and p.drift_speed == 0.0 and p.warp_rate == 0.0:
 				continue
 			var mi := _put(stage[0], p)
 			_look(stage[1], mi.position + Vector3(2.6, 1.4, 6.6), mi.position, 30)
@@ -383,7 +388,7 @@ func _bench() -> void:
 		for i in _presets.size():
 			cases.append(["filling the view", _presets[i], vp, show_one.bind(all[i])])
 	if _only != "sets":
-		for scene_of: Array in [["gallery", GALLERY], ["walls", WALLS], ["plain blockout", BLOCKOUT]]:
+		for scene_of: Array in [["gallery", GALLERY], ["uneven gallery", UNEVEN], ["walls", WALLS], ["plain blockout", BLOCKOUT]]:
 			for way: Array in [["1080p", FULL, "off", 1.0], ["4k", FULL * 2, "off", 1.0], ["4k_fsr1_50", FULL * 2, "fsr1", 0.5]]:
 				var vp := _viewport(way[1], way[2], way[3])
 				var scene := (load(scene_of[1]) as PackedScene).instantiate()

@@ -6,13 +6,15 @@ extends RefCounted
 ## the preset to the mesh's size.
 
 const SHADERS := "res://Experiments/RayMarch/shaders"
-const FAMILIES: PackedStringArray = ["menger", "kaleido", "boxsphere", "bulb", "julia", "kleinian", "path"]
+const FAMILIES: PackedStringArray = ["menger", "kaleido", "boxsphere", "bulb", "julia", "kleinian", "path", "seahorse", "uneven", "spiral", "chain"]
 ## What free_material() has shaders for, as tools/gen_shaders.py writes them.
 const FREE_HULLS: PackedStringArray = ["box", "sphere"]
 const SOLIDS: PackedStringArray = ["box", "sphere", "cone", "torus", "capsule", "prism"]
 ## The shell goes at most this far into a solid, as a part of its smallest half-size, so
 ## that thin solids keep a core.
 const MAX_SHELL := 0.6
+## MAX_LEVELS in sdf_folds.gdshaderinc: how many levels the uneven folds have numbers for.
+const MAX_LEVELS := 12
 
 
 ## The mesh as [solid name, the shader's `solid`, half its bounding box], or [] if the
@@ -105,6 +107,14 @@ static func free_material(mesh: Mesh, albedo: Color, preset: RayMarchPreset) -> 
 		look.skin_offset = skin.fold_offset
 		look.skin_rotation = Basis.from_euler(skin.fold_rotation * (PI / 180.0))
 		look.skin_min_radius2 = skin.min_radius * skin.min_radius
+	elif preset.warp_height > 0.0:
+		with = "_warp"
+		var random := RandomNumberGenerator.new()
+		random.seed = preset.warp_seed
+		look.warp_height = preset.warp_height
+		look.warp_waves = preset.warp_waves
+		look.warp_phase = Vector3(random.randf(), random.randf(), random.randf()) * TAU
+		look.warp_speed = preset.warp_rate * TAU / 60.0
 	# The hull's slope says nothing of the set's.
 	look.detail_grazing = 0.0
 	# With fewer iterations a set is larger, and would shade all of the one that is seen.
@@ -204,6 +214,7 @@ static func _params(mesh: Mesh, kind: String, half: Vector3, depth: float, albed
 	params.fold_min_radius2 = preset.min_radius * preset.min_radius
 	if preset.family >= RayMarchPreset.Family.BULB:
 		params.set_zoom = preset.set_zoom
+	_add_uneven(params, preset)
 	params.color_surface = albedo
 	params.color_trap_a = _shifted(albedo, preset.trap_a_hsv, preset.tint)
 	params.color_trap_b = _shifted(albedo, preset.trap_b_hsv, preset.tint)
@@ -227,6 +238,39 @@ static func _params(mesh: Mesh, kind: String, half: Vector3, depth: float, albed
 		params.breathe_speed = preset.breathe_rate * TAU / 60.0
 		params.breathe_amount = preset.breathe_amount
 	return params
+
+
+## What only the sets without symmetry have.
+static func _add_uneven(params: Dictionary, preset: RayMarchPreset) -> void:
+	match preset.family:
+		RayMarchPreset.Family.SEAHORSE:
+			params.stack_path = Vector4(preset.stack_path.x, preset.stack_path.y, preset.stack_bend.x, preset.stack_bend.y)
+			params.stack_height = preset.stack_height
+			params.stack_round = preset.stack_round
+			params.stack_foot = preset.stack_foot
+			params.stack_tip = preset.stack_tip
+		RayMarchPreset.Family.UNEVEN:
+			var random := RandomNumberGenerator.new()
+			random.seed = preset.level_seed
+			var kinds: PackedInt32Array = []
+			var turns: Array[Basis] = []
+			var shifts: PackedVector3Array = []
+			for i in MAX_LEVELS:
+				kinds.append(preset.level_kinds[i % preset.level_kinds.size()] if preset.level_kinds else 0)
+				var axis := Vector3(random.randfn(), random.randfn(), random.randfn())
+				turns.append(Basis((axis + Vector3(0, 1e-3, 0)).normalized(), random.randf_range(0.4, 1.0) * PI * preset.level_variety))
+				shifts.append(Vector3(random.randf_range(-1, 1), random.randf_range(-1, 1), random.randf_range(-1, 1)) * 0.6 * preset.level_variety)
+			params.level_kind = kinds
+			params.level_turn = turns
+			params.level_shift = shifts
+			params.level_power = preset.level_power
+		RayMarchPreset.Family.SPIRAL:
+			params.spiral_stem = preset.spiral_stem
+			params.spiral_variety = preset.level_variety
+			params.spiral_whole = preset.spiral_whole
+			params.spiral_seed = fposmod(preset.level_seed * 0.137, 1.0)
+		RayMarchPreset.Family.CHAIN:
+			params.chain_ball = Vector4(preset.chain_center.x, preset.chain_center.y, preset.chain_center.z, preset.chain_radius)
 
 
 ## The mapping's shader parameters: the cells sized so that a whole number fits between its

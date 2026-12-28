@@ -6,7 +6,8 @@ moves the vertices of a finely cut mesh instead of marching.
 
 The sets that are not folds have fewer, only what is used: WALL_SETS on every solid, as above,
 and free_<hull>_<set>.gdshader for each set standing free in a box or a sphere, with
-free_<hull>_<set>_<family>.gdshader for one whose surface is carved by those folds.
+free_<hull>_<set>_<family>.gdshader for one whose surface is carved by those folds, and
+free_<hull>_<set>_warp.gdshader for one in space that is bent unevenly.
 
 A tree has tree_<kind>.gdshader (raymarch_tree.gdshaderinc), and tree_<kind>_inside.gdshader for
 the pass that a camera inside its box sees. So has each living thing, life_<kind>.gdshader
@@ -26,8 +27,9 @@ SOLIDS = ["box", "sphere", "cone", "torus", "capsule", "prism", "mesh"]
 FAMILIES = ["menger", "kaleido", "boxsphere"]
 WALL_SETS = ["bulb", "julia", "kleinian"]
 FREE_HULLS = ["box", "sphere"]
-FREE_SETS = ["bulb", "julia", "kleinian", "path"]
+FREE_SETS = ["bulb", "julia", "kleinian", "path", "seahorse", "uneven", "spiral", "chain"]
 SKINNED = ["bulb", "julia"]
+WARPED = ["bulb", "julia", "seahorse", "uneven", "spiral", "chain"]
 TREES = ["broad", "fir"]
 LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature"]
 # Those with a wrap, which is drawn by a shader of its own.
@@ -69,6 +71,8 @@ for hull in FREE_HULLS:
     for name in SKINNED:
         for family in FAMILIES:
             write(f"free_{hull}_{name}_{family}", hull, name, f"#define FREE\n#define SKIN\n#define SKIN_{family.upper()}\n")
+    for name in WARPED:
+        write(f"free_{hull}_{name}_warp", hull, name, "#define FREE\n#define WARP\n")
 for kind in TREES:
     for inside in (False, True):
         # The inside pass draws the box's back faces, and what it finds is nearer than they are.
