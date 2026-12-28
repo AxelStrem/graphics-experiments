@@ -4492,6 +4492,48 @@ of the thing's pixels are off by more than 12%. The picture is 3 degrees old, as
 - **Drawing the picture** takes 0.75 to 1.45 times as long as marching the thing, so its quarter alone is 19 to 36% of that.
 - Not tried, and likely to make it worse: swaying, and the change from one picture to the next.
 
+### Granules: one bud for all of them, a trial
+
+The idea: a fractal is made of parts that look like the whole, so draw one such part once, as height, slope, occlusion and what its colours are made of,
+and use that picture for all of them. It works where the parts are truly alike, as on a cone of buds, and does not pay on the walls. Nothing uses its
+shaders yet (`tools/granule_*`). `Screenshots/raymarch_granules/buds.jpg`: marched, FSR 1 at 0.67, granules.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/granule_test.gd -- stills|cost|motion [--out <dir>] [--preset <a,b>] [--away <m,m>] [--rounds <n>] [--turn <n>] [--at <x,y>] [--only <a,b>] [--param <name>=<value>,...]
+```
+
+- **Buds** (`life_romanesco`, `life_buds_ember`): rolled out by the angle and the logarithm of the way from the tip, a cone's buds stand on a grid and all look
+  the same. One cell of it, 512 texels wide, stands for them all. It is drawn once, in 4 to 7 ms.
+- **The first pass**, at a third of the size each way, follows a ray for all the pixels it covers, as far as nothing is near. The full rays start there.
+- **Tiles** (`bulb_wall`, `kaleido`): a patch of the real wall laid over a coarse one in overlapping round tiles, turned at random; where they overlap, the higher one is seen.
+
+GPU time in percent of marching at full size, 1080p, RTX 3090, ground and shadow included. In brackets, how many of the thing's pixels are off by more than 12%:
+
+| | granules and first pass | first pass alone | FSR 1 at 0.67 | FSR 1 at 0.5 |
+|---|---|---|---|---|
+| `life_romanesco`, from 0.1 m | 37 (27) | 87 (8) | 49 (17) | 29 (24) |
+| `life_romanesco`, from 0.4 m | 45 (25) | 87 (6) | 51 (16) | 33 (22) |
+| `life_romanesco`, from 1 m | 47 (32) | 91 (4) | 57 (19) | 35 (26) |
+| `life_buds_ember`, from 0.1 m | 39 (23) | 84 (0.5) | 47 (5) | 29 (9) |
+| `life_buds_ember`, from 0.4 m | 52 (23) | 84 (0.6) | 50 (6) | 32 (8) |
+| `life_buds_ember`, from 1 m | 55 (24) | 89 (0.5) | 53 (5) | 33 (8) |
+| `bulb_wall`, tiles, from 0.4 m | 78 (17) | 89 | 54 (5) | 39 |
+| `kaleido`, tiles, from 0.4 m | 92 (16) | 112 | 70 (5) | 51 |
+
+`bulb_wall` is seen with `--at 0,1`. The GPU was shared, and the walls' times varied by a third and more: their order is sure, the numbers are not. The brackets of the granules are without the first pass. Shifting the marched picture by half a pixel puts 8 to 14% off on the romanesco, and 1 to 3% on the ember buds.
+
+- **The romanesco** is cheaper than with FSR 1 at 0.67 and stays sharp, with every bud in its place. It is not the same picture: the thin dark
+  creases between the buds are gone, it is paler, and steep places show streaks.
+- **The ember buds** gain little, and are plainly wrong at the rims of the larger buds, which reach too far over the gaps.
+- **More detail** is there to be had: `--param granule_blur=0.35` shows more small buds than marching does (`deeper.jpg`, from 0.1 m). It took 48% of the
+  marched time there, as much as FSR 1 at 0.67.
+- **In motion** nothing swims, as the granules are fixed to the thing. The romanesco flickers less than the marched one (13.6 against 19.2 by
+  `shimmer.py`, each against its own larger picture). The buds' own buds no longer breathe.
+- **The walls** (`walls.jpg`: `bulb_wall` marched and in tiles; `kaleido` marched, in tiles, and from a picture in three directions) cost more than with FSR 1. The bulb's
+  tiles look like rock without a seam, but lose its colours and its pattern. The kaleidoscope's boxes break up. The picture in three directions is
+  nearly exact (3 to 5% off), but takes 113%: a fold is cheaper than reading it.
+- **Not tried**: drawing a granule anew over several frames, the thing's shadow in particular, and other hardware.
+
 ### Ever finer detail up close
 
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down
