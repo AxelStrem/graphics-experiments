@@ -30,6 +30,7 @@ FILES = [
     "raymarch_tree_preset.gd", "raymarch_tree.gdshaderinc", "sdf_tree.gdshaderinc", "sdf_detail.gdshaderinc",
     "raymarch_life_preset.gd", "raymarch_life.gdshaderinc", "sdf_life.gdshaderinc",
     "life_pose.gdshaderinc", "life_wrap.gdshaderinc", "raymarch_wrap.gd",
+    "raymarch_granule.gd", "granule_buds.gdshaderinc", "granule_buds_draw.gdshader", "granule_first.gdshaderinc", "life_first.gdshaderinc",
     "life_surface.gdshaderinc", "impostor_view.gdshaderinc", "life_capture.gdshaderinc", "life_impostor.gdshaderinc", "life_impostor.gdshader", "life_impostor_fur.gdshader", "raymarch_impostors.gd", "auto_resolution.gd",
     "raymarch_fur.gdshaderinc", "fur_gather.gdshaderinc", "fur_light.gdshaderinc", "sdf_fur.gdshaderinc", "sdf_chain.gdshaderinc",
     "tools/bake_fields.gd", "tools/bake_field.glsl",

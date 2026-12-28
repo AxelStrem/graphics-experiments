@@ -7,9 +7,15 @@
 //     spots glow, along which pulses run from the root to the tips;
 //   - with INSIDE it draws the box's back faces, for a camera in the box, which sees no front
 //     of it. Such a pass draws nothing for a camera outside, and casts no shadow;
-//   - with WRAP it crosses what is empty of the box on a grid made each frame (life_wrap.gdshaderinc).
+//   - with WRAP it crosses what is empty of the box on a grid made each frame (life_wrap.gdshaderinc);
+//   - with GRANULE it reads one picture of a bud in place of a cone's finer buds (granule_buds.gdshaderinc). That
+//     has FIRST_PASS too: rays start from where a pass of fewer rays found that nothing is nearer (life_first.gdshaderinc).
 #include "res://Experiments/RayMarch/sdf_life.gdshaderinc"
 #include "res://Experiments/RayMarch/life_pose.gdshaderinc"
+#ifdef GRANULE
+#define FIRST_PASS
+#include "res://Experiments/RayMarch/granule_buds.gdshaderinc"
+#endif
 #include "res://Experiments/RayMarch/life_surface.gdshaderinc"
 #include "res://Experiments/RayMarch/impostor_view.gdshaderinc"
 
@@ -61,6 +67,26 @@ float wrap_room(vec3 p) {
 	vec3 cell = 2.0 * hull_half / (wrap_grid - 1.0);
 	return mix(textureLod(wrap, (below + at.xz + 0.5) * texel, 0.0).r, textureLod(wrap, (above + at.xz + 0.5) * texel, 0.0).r, up)
 			- sqrt(dot(part * (1.0 - part), cell * cell));
+}
+#endif
+
+#ifdef FIRST_PASS
+// What that pass found, and from where: the camera in the box's own units, its axes (right, down, ahead), and half of
+// the view's width at a distance of 1. RayMarchGranule tells them.
+uniform sampler2D first_pass : filter_nearest, repeat_disable;
+uniform bool first_drawn = false;
+uniform vec3 first_eye;
+uniform mat3 first_axes;
+uniform vec2 first_wide = vec2(1.0);
+
+// How far a ray from `eye` may go at once. It is looked up by its direction, so that a second camera takes nothing wrong from it.
+float first_room(vec3 eye, vec3 rd) {
+	vec3 q = rd * first_axes;
+	vec2 uv = q.xy / (max(q.z, 1e-4) * first_wide) * 0.5 + 0.5;
+	if (!first_drawn || q.z <= 0.0 || any(notEqual(uv, clamp(uv, 0.0, 1.0))) || distance(eye, first_eye) > 1e-4 * (1.0 + length(eye))) {
+		return 0.0;
+	}
+	return textureLod(first_pass, uv, 0.0).r;
 }
 #endif
 
@@ -183,6 +209,12 @@ void fragment() {
 #endif
 	// Thrown away after the loop only: a discard in it makes all of it slower.
 	bool missed = false;
+#ifdef FIRST_PASS
+	if (!IN_SHADOW_PASS) {
+		t = max(first_room(v_pos - v_ray, rd) - along, 0.0);
+		eps = max(pixel * (along + t) * hit_pixels, least * s);
+	}
+#endif
 	for (int i = 0; i < steps; i++) {
 #ifdef WRAP
 		if (wrapped) {
@@ -290,8 +322,14 @@ void fragment() {
 #else
 	if (!IN_SHADOW_PASS) {
 		float near = pixel * (along + t) / s;
+#ifdef GRANULE
+		float occ;
+		float dark;
+		vec3 n = granule_look(hit, eps, detail, near, occ, dark);
+#else
 		vec3 n = life_normal(hit, max(eps, detail_levels > 0.0 ? least * s : 3e-4 * s), detail, near);
 		float occ = life_occlusion(hit, n, s, eps, detail);
+#endif
 		vec3 color;
 		float thin;
 		float glow;
@@ -305,6 +343,12 @@ void fragment() {
 		EMISSION = glow_color * glow_energy * glow;
 		AO = 1.0 - ao_strength * occ;
 		AO_LIGHT_AFFECT = ao_direct;
+#ifdef GRANULE
+		ALBEDO *= 1.0 - dark;
+		BACKLIGHT *= 1.0 - dark;
+		SPECULAR *= 1.0 - dark;
+		EMISSION *= 1.0 - dark;
+#endif
 		LIGHT_VERTEX = surf_view;
 		if (debug_view == 1) {
 			ALBEDO = vec3(0.0);

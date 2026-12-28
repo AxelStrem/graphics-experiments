@@ -1,6 +1,6 @@
-// For the trial of granules (granule_test.gd): a first pass at a part of the screen's size. Each of its rays stands for all the
+// A first pass at a part of the screen's size. Each of its rays stands for all the
 // pixels it covers: it goes on only as long as nothing is nearer than those rays are wide apart, and gives how far that is.
-// They then start there, and can miss nothing by it. After what defines carved(); the test script puts the head before it.
+// They then start there, and can miss nothing by it. After what defines FIRST_HULL, FIRST_DISTANCE and FIRST_STEP.
 
 uniform int first_steps = 48;
 // The camera in the thing's own units: its place, its axes (right, down, ahead), and how wide half of the view is at a distance of 1.

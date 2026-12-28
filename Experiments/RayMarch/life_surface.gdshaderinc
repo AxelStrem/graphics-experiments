@@ -42,7 +42,11 @@ uniform float ao_reach = 0.12;
 float carved(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	float s = life_scale * max(grown, 1e-3);
 	p.y += hull_half.y;
+#ifdef GRANULE
+	float d = granule_distance(p / s, footprint, near, trap, at) * s;
+#else
 	float d = life_distance(p / s, footprint, near, trap, at) * s;
+#endif
 	trap.z *= s;
 	return d;
 }

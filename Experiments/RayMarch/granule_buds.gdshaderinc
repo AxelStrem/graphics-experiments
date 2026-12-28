@@ -1,4 +1,4 @@
-// For the trial of granules (granule_test.gd): the distance to a cone of buds that reads one picture of a bud in place
+// The distance to a cone of buds that reads one picture of a bud in place
 // of the loop over ever smaller ones in buds() (sdf_life.gdshaderinc). After sdf_life and life_pose, with LIFE_BUDS.
 //
 // Seen on the unrolled cone, by the angle round it and the logarithm of the way from its tip, all buds stand on a grid
@@ -7,7 +7,7 @@
 // how near a bud's tip it is. It repeats without a seam, also where the angle comes round.
 
 uniform sampler2D granule : filter_linear_mipmap, repeat_enable;
-// The occlusion within the picture; what is larger is asked of the distance, so many times of the three.
+// The occlusion within the picture, and the seams between its buds; what shades from farther off is asked of the distance, so many times of the three.
 uniform sampler2D granule_shade : filter_linear_mipmap, repeat_enable;
 uniform int granule_asks = 1;
 uniform float granule_reach = 0.12;
@@ -17,6 +17,9 @@ uniform float granule_step = 0.6;
 uniform float granule_most = 0.2;
 // Where one of its texels is wider than so many pixels, a bud's own buds are found by their formula, and the picture is read for those.
 uniform float granule_blur = 1.5;
+
+// How dark the seams between buds are.
+uniform float granule_seam = 0.6;
 
 vec3 bud_axis(vec4 bud, out vec3 across, out vec3 third) {
 	vec2 outward = normalize(bud.xz + 1e-6);
@@ -55,6 +58,24 @@ float bud_slant() {
 	return -dot(lean, vec2(cone_slope.x, -cone_slope.y)) / dot(lean, cone_slope.yx);
 }
 
+// Whether the bud that a place in the grid belongs to is one that find_buds() leaves out, as it would hang over the rim.
+bool no_bud(vec2 cell) {
+	vec2 a = bud_way(bud_neighbours.x);
+	vec2 b = bud_way(bud_neighbours.y);
+	vec2 low = floor(cell);
+	float nearest = FAR;
+	float number = 0.0;
+	for (int k = 0; k < 4; k++) {
+		vec2 corner = low + vec2(float(k & 1), float(k >> 1));
+		vec2 off = (cell - corner).x * a + (cell - corner).y * b;
+		if (dot(off, off) < nearest) {
+			nearest = dot(off, off);
+			number = dot(corner, bud_neighbours);
+		}
+	}
+	return number < floor(0.1 / bud_step) - 0.5;
+}
+
 // The distance to a cone of buds of length 1, in its frame, from the picture. `seen` is the picture there and `fine` a pixel's width.
 float granule_cone(vec3 q, float fine, out vec4 seen, out vec3 place) {
 	vec2 r = vec2(length(q.xz), cone_slope.y - q.y);
@@ -72,17 +93,29 @@ float granule_cone(vec3 q, float fine, out vec4 seen, out vec3 place) {
 	}
 	float texel;
 	vec2 cell = bud_cell(vec2(atan(q.z, q.x) * cone_slope.x, -log(at)), texel);
-	place = vec3(cell, log2(max(fine / (texel * at), 1e-3)));
+	place = vec3(cell, max(log2(max(fine / (texel * at), 1e-3)), 0.0));
+	// Those left out are within a tenth of the rim, and what belongs to them half a cell further in.
+	if (at > 0.9 - 0.6 * texel * float(textureSize(granule, 0).x) && no_bud(cell)) {
+		// The core that buds() has under them, up to the rim. Not too far at once: there may be a bud beside.
+		place.z = -1.0;
+		float unused;
+		return min(bud_cone(q, unused) + 0.35 * bud_size * max(along, 0.0), 0.35 * bud_size);
+	}
 	seen = textureLod(granule, cell, place.z);
+	// Over the rim there are buds, but nothing between them.
+	if (seen.x < -0.2 * bud_size) {
+		beyond = max(along - 1.0, -along);
+	}
 	float d = off - at * seen.x;
 	return max(max(room, d * granule_step), beyond);
 }
 
 // As buds(), and the normal there if it is asked for.
-float granule_buds(vec3 p, float footprint, float near, bool ask, out vec4 trap, out vec4 at, out vec3 n, out float occ) {
+float granule_buds(vec3 p, float footprint, float near, bool ask, out vec4 trap, out vec4 at, out vec3 n, out float occ, out float dark) {
 	p /= cone_length;
 	n = vec3(0.0, 1.0, 0.0);
 	occ = 0.5;
+	dark = 0.0;
 	trap = vec4(BODY, 0.0, FAR, 0.0);
 	at = vec4(0.0, 0.0, 0.75, 0.0);
 	float along;
@@ -151,8 +184,10 @@ float granule_buds(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 		}
 	}
 	if (ask) {
-		if (its == 0 || its == 1) {
-			occ = textureLod(granule_shade, its_shade.xy, its_shade.z).r;
+		if ((its == 0 || its == 1) && its_shade.z >= 0.0) {
+			vec2 shade = textureLod(granule_shade, its_shade.xy, its_shade.z).rg;
+			occ = shade.r;
+			dark = granule_seam * shade.g;
 		}
 		vec3 q = its < 0 ? p : its_place;
 		vec2 outward = normalize(q.xz + 1e-6);
@@ -168,17 +203,19 @@ float granule_buds(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 float granule_distance(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
 	vec3 n;
 	float occ;
-	return granule_buds(p, footprint, near, false, trap, at, n, occ);
+	float dark;
+	return granule_buds(p, footprint, near, false, trap, at, n, occ, dark);
 }
 
 // In place of life_normal() and life_occlusion(), which ask the distance seven times.
-vec3 granule_look(vec3 hit, float eps, float detail, float near, out float occ) {
+// `dark` is how much of the light is lost in a seam.
+vec3 granule_look(vec3 hit, float eps, float detail, float near, out float occ, out float dark) {
 	vec4 trap;
 	vec4 at;
 	vec3 n;
 	float s = life_scale * max(grown, 1e-3);
 	hit.y += hull_half.y;
-	granule_buds(hit / s, detail, near, true, trap, at, n, occ);
+	granule_buds(hit / s, detail, near, true, trap, at, n, occ, dark);
 	// The farthest of the three that life_occlusion() asks, with its weight there: the picture knows nothing of the buds beside its own.
 	float left = 1.0;
 	float w = 0.5625 / 2.3125;
@@ -187,7 +224,8 @@ vec3 granule_look(vec3 hit, float eps, float detail, float near, out float occ) 
 		float h = granule_reach * s * float(i * i) / 9.0 + eps;
 		vec3 unused;
 		float no;
-		more += w * max(h - granule_buds((hit + n * h) / s, detail, FAR, false, trap, at, unused, no) * s, 0.0) / h;
+		float none;
+		more += w * max(h - granule_buds((hit + n * h) / s, detail, FAR, false, trap, at, unused, no, none) * s, 0.0) / h;
 		left -= w;
 		w /= 0.75;
 	}

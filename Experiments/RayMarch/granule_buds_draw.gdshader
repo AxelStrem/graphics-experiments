@@ -16,6 +16,38 @@ void vertex() {
 	now_life = vec4(1.0, 0.0, 0.0, 0.0);
 }
 
+// How dark the seams between neighbouring buds are, and how wide, in texels: as marching has them, about as wide as a pixel
+// however near one is. Too narrow for the picture's texels, they would be lost in it.
+uniform float seam_dark : hint_range(0.0, 1.0) = 1.0;
+uniform float seam_wide = 1.6;
+
+// How much of a seam is at `q`: where two buds are as near. Those of a few texels only have none.
+float seam(vec3 q, float fine) {
+	float size = 1.0;
+	float along;
+	float cores = bud_cone(q, along) + 0.35 * bud_size * max(along, 0.0);
+	float dark = 0.0;
+	for (float level = 1.0; level < 6.0; level++) {
+		float wide = size * bud_size * max(along, 0.05) / fine;
+		if (wide < 3.0) {
+			break;
+		}
+		vec4 bud;
+		vec4 other;
+		vec2 which;
+		find_buds(q, along, bud, other, which);
+		// At the rim both can be the same one.
+		float edge = which.x == which.y ? FAR : 0.5 * (length(q - other.xyz) / other.w - length(q - bud.xyz) / bud.w) * bud.w * size;
+		q = into_bud(q, bud, which.x, level, size);
+		float d = bud_cone(q, along) * size;
+		// Buds that stand apart have none: there is the core between them.
+		float touch = smoothstep(0.0, 0.1 * bud_size * size, cores - (d - 0.05 * size));
+		dark = max(dark, (1.0 - smoothstep(0.3 * seam_wide, seam_wide, edge / fine)) * smoothstep(3.0, 10.0, wide) * touch);
+		cores = min(cores, d + 0.35 * bud_size * max(along, 0.0) * size);
+	}
+	return dark * seam_dark;
+}
+
 // The loop of buds() from its second level on, for a cone of length 1. life_sway is 0 here.
 float inside(vec3 q, float fine, out float top) {
 	float size = 1.0;
@@ -86,7 +118,9 @@ void fragment() {
 			occ += w * max(h - inside(hit + n * h, fine, unused), 0.0) / h;
 			w *= 0.75;
 		}
-		COLOR = vec4(clamp(occ / 2.31, 0.0, 1.0), 0.0, 0.0, 1.0);
+		// Between buds, not on the bare core.
+		inside(hit, fine, top);
+		COLOR = vec4(clamp(occ / 2.31, 0.0, 1.0), top > 0.0 ? seam(hit, fine) : 0.0, 0.0, 1.0);
 	} else {
 		COLOR = vec4(high / along, dot(n, vec3(-outward.y, 0.0, outward.x)), dot(n, down), top);
 	}

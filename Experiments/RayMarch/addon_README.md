@@ -31,6 +31,7 @@ carved as the camera comes near.
 | `cell`, `shell_depth` | The size of the pattern's cells and the depth of the carving, in metres. 0: the preset's. |
 | `shadows` | `CHEAP` is hard to tell from `FULL`. `PLAIN` casts the plain mesh's. |
 | `impostor` | For a living thing (`life_*`): far away, a picture of it is drawn instead, lit and with a shadow. For a scene with hundreds. The node `RayMarchImpostors` has the settings. |
+| `granules` | For cones of buds (`life_romanesco`, `life_buds_ember`): one picture of a bud, drawn once when the game runs, stands for all of them. About half the GPU time close up, and not quite the same picture. |
 | `view_scale` | Set it to the viewport's `scaling_3d_scale` when using FSR 2. |
 | `collider` | A collider of the plain mesh. Under a physics body it is a shape of that body. |
 

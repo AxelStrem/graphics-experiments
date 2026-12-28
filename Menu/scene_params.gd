@@ -240,7 +240,8 @@ func _init(scene: Node, environment: Environment, effects: Array[CompositorEffec
 ## What kinds of settings a material has, by the file name that tools/gen_shaders.py gave its
 ## shader, or as a prefab's.
 static func _kinds_of(material: ShaderMaterial) -> PackedStringArray:
-	var path := material.shader.resource_path if material != null and material.shader != null else ""
+	# One made at run time says which it was made from (granule_walls.gd).
+	var path: String = material.shader.get_meta(&"made_from", material.shader.resource_path) if material != null and material.shader != null else ""
 	var file := path.get_file().get_basename()
 	var out: PackedStringArray = []
 	if path.begins_with("res://Experiments/RayMarch/prefabs/"):

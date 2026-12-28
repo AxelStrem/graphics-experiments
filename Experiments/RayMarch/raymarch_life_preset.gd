@@ -373,6 +373,24 @@ func can_wrap() -> bool:
 	return wrap_texels > 1 and (kind == Kind.FERN or kind == Kind.TENDRIL or kind == Kind.BUDS or kind == Kind.CHAIN or kind == Kind.CREATURE and fur_length <= 0.0)
 
 
+## Whether its parts are all alike, so that one picture may stand for them (raymarch_granule.gd).
+func can_have_granules() -> bool:
+	return kind == Kind.BUDS
+
+
+## The shader that reads that picture, and the one for a camera inside.
+func granule_shader(inside: bool) -> Shader:
+	return load("%s/life_%s_granule%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), "_inside" if inside else ""])
+
+
+## The material that draws its first pass.
+func granule_first_material(mesh: BoxMesh) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("%s/first_%s_granule.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower()])
+	_tell(mat, mesh)
+	return mat
+
+
 func has_fur() -> bool:
 	return kind == Kind.CREATURE and fur_length > 0.0
 

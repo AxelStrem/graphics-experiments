@@ -77,6 +77,13 @@ signal built
 		impostor = value
 		_queue_build()
 
+## One picture of a part, drawn once when the game runs, stands for all the finer parts (RayMarchGranule): about half the GPU
+## time or less close up, but not quite the same picture. For a RayMarchLifePreset of the kind BUDS; others are marched as without.
+@export var granules := false:
+	set(value):
+		granules = value
+		_queue_build()
+
 @export_group("Collision")
 ## Makes a collider of the plain mesh when the game runs, or of a tree's trunk or
 ## a creature's body alone. Under a physics body it becomes a
@@ -98,6 +105,8 @@ var _told := {}
 var _collision: Node3D
 # Draws what the carved material finds its way by, for a preset that asks for it.
 var _wrap: RayMarchWrap
+# Has the picture drawn that stands for its parts.
+var _granule: RayMarchGranule
 # Draws the pictures of it, among those of others.
 var _impostors: RayMarchImpostors
 var _queued := false
@@ -166,6 +175,9 @@ func build() -> void:
 	if _wrap != null:
 		_wrap.free()
 		_wrap = null
+	if _granule != null:
+		_granule.free()
+		_granule = null
 	_leave_impostors()
 	if mesh != null and preset != null:
 		var fitted := preset
@@ -176,7 +188,10 @@ func build() -> void:
 		for s in mesh.get_surface_count():
 			_carve(get_active_material(s), fitted)
 		# The editor's own camera is not one it could follow.
-		if fitted is RayMarchLifePreset and fitted.can_wrap() and get_carved_material() != null and not Engine.is_editor_hint():
+		if granules and fitted is RayMarchLifePreset and fitted.can_have_granules() and get_carved_material() != null and not Engine.is_editor_hint():
+			_granule = RayMarchGranule.new(self, fitted, get_carved_material())
+			add_child(_granule, false, Node.INTERNAL_MODE_BACK)
+		elif fitted is RayMarchLifePreset and fitted.can_wrap() and get_carved_material() != null and not Engine.is_editor_hint():
 			_wrap = RayMarchWrap.new(self, fitted, get_carved_material())
 			add_child(_wrap, false, Node.INTERNAL_MODE_BACK)
 		if impostor and is_inside_tree() and fitted is RayMarchLifePreset and get_carved_material() != null and not Engine.is_editor_hint():
@@ -195,6 +210,11 @@ func build() -> void:
 ## Whether nothing of it is marched, as it is far away and has an impostor.
 func is_only_impostor() -> bool:
 	return _impostors != null and _impostors.has_all_of(self)
+
+
+## What has its granule drawn, or null if it has none: for a look at whether that is there yet.
+func get_granule() -> RayMarchGranule:
+	return _granule
 
 
 ## The carved material of a surface, or null: for a parameter this node does not have.
@@ -320,6 +340,8 @@ func _set_in(mat: ShaderMaterial, parameter: String, value: Variant) -> void:
 		(mat.next_pass as ShaderMaterial).set_shader_parameter(parameter, value)
 	if _wrap != null:
 		_wrap.tell(parameter, value)
+	if _granule != null:
+		_granule.tell(parameter, value)
 	if _impostors != null:
 		_impostors.tell(self, parameter, value)
 

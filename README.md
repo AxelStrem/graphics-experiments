@@ -4492,47 +4492,79 @@ of the thing's pixels are off by more than 12%. The picture is 3 degrees old, as
 - **Drawing the picture** takes 0.75 to 1.45 times as long as marching the thing, so its quarter alone is 19 to 36% of that.
 - Not tried, and likely to make it worse: swaying, and the change from one picture to the next.
 
-### Granules: one bud for all of them, a trial
+### Granules: one bud for all of them
 
-The idea: a fractal is made of parts that look like the whole, so draw one such part once, as height, slope, occlusion and what its colours are made of,
-and use that picture for all of them. It works where the parts are truly alike, as on a cone of buds, and does not pay on the walls. Nothing uses its
-shaders yet (`tools/granule_*`). `Screenshots/raymarch_granules/buds.jpg`: marched, FSR 1 at 0.67, granules.
+A fractal is made of parts that look like the whole. So one such part is drawn once, as height, slope, occlusion and what its colours are made of,
+and that picture is used for all of them. It is for forms whose parts are truly alike: `granules` on a `FractalObject` with a preset of the kind `BUDS`
+(`life_romanesco`, `life_buds_ember`). It is off by default.
 
-```
-godot --path . -s res://Experiments/RayMarch/tools/granule_test.gd -- stills|cost|motion [--out <dir>] [--preset <a,b>] [--away <m,m>] [--rounds <n>] [--turn <n>] [--at <x,y>] [--only <a,b>] [--param <name>=<value>,...]
-```
+**The scene to compare**: `Scenes/Experiments/RayMarchGranules/Comparison`, in the menu under Ray marching > Plants and creatures. Each form stands twice in the
+same place, with a line down the screen: marched on its left, granules on its right (`Screenshots/raymarch_granules/scene.jpg`).
 
-- **Buds** (`life_romanesco`, `life_buds_ember`): rolled out by the angle and the logarithm of the way from the tip, a cone's buds stand on a grid and all look
-  the same. One cell of it, 512 texels wide, stands for them all. It is drawn once, in 4 to 7 ms.
-- **The first pass**, at a third of the size each way, follows a ray for all the pixels it covers, as far as nothing is near. The full rays start there.
-- **Tiles** (`bulb_wall`, `kaleido`): a patch of the real wall laid over a coarse one in overlapping round tiles, turned at random; where they overlap, the higher one is seen.
+| Key | Does |
+| --- | --- |
+| G | divided, all marched, all granules |
+| Q, E | move the line |
+| B | times both ways in turns, undivided, from where the camera is |
+
+The two walls there show the tiles of the trial, which do not pay (below).
+
+**Which forms suit it.** One that passes all five:
+
+1. The same part over and over, only moved, turned and scaled.
+2. A formula says where each part stands: a spiral, a grid.
+3. Each part is a relief on a smooth body, without holes to see through.
+4. Many levels of detail: one picture replaces them all.
+5. The formula costs more than reading a picture.
+
+| | |
+|---|---|
+| Suited | romanesco, cauliflower, broccoli, sunflower, flower balls, pine cones, raspberries, cacti with warts, some corals |
+| Perhaps | succulents, lotus, dahlias: the petals are alike, but thin and with deep gaps. Scales and warts, which are cheap already |
+| Not suited | ferns, tendrils, anemones (3); folded walls (5); Mandelbulb and Julia sets (1) |
+
+**How it works**
+
+- **The picture** (`granule_buds.gdshaderinc`, `granule_buds_draw.gdshader`): rolled out by the angle and the logarithm of the way from the tip, a cone's buds stand on
+  a grid and all look the same. One cell of it, 512 texels wide, stands for them all. Closer than a texel, the bud's own buds are found by the formula, and the same picture is read for those.
+- **It is drawn when the game runs** (`raymarch_granule.gd`), once for all things of the same shape, and again if the shape changes. Until it is there the thing is marched as without.
+  The frame that reads it back takes about 0.05 to 0.1 s.
+- **The first pass** (`life_first.gdshaderinc`, `granule_first.gdshaderinc`), at a third of the size each way, follows a ray for all the pixels it covers, as far as nothing is near. The full rays
+  start there. It is drawn only while the thing is at least a fifth as large as the view is high.
+- **The seams** between buds are about a pixel wide when marched, however near one is. So they are drawn into each mipmap, as wide as its texels (`granule_seam`).
+- **No wrap** (`wrap_texels`) goes with it, and in the editor all is marched.
 
 GPU time in percent of marching at full size, 1080p, RTX 3090, ground and shadow included. In brackets, how many of the thing's pixels are off by more than 12%:
 
-| | granules and first pass | first pass alone | FSR 1 at 0.67 | FSR 1 at 0.5 |
+| | granules | first pass alone | FSR 1 at 0.67 | FSR 1 at 0.5 |
 |---|---|---|---|---|
-| `life_romanesco`, from 0.1 m | 37 (27) | 87 (8) | 49 (17) | 29 (24) |
-| `life_romanesco`, from 0.4 m | 45 (25) | 87 (6) | 51 (16) | 33 (22) |
-| `life_romanesco`, from 1 m | 47 (32) | 91 (4) | 57 (19) | 35 (26) |
-| `life_buds_ember`, from 0.1 m | 39 (23) | 84 (0.5) | 47 (5) | 29 (9) |
-| `life_buds_ember`, from 0.4 m | 52 (23) | 84 (0.6) | 50 (6) | 32 (8) |
-| `life_buds_ember`, from 1 m | 55 (24) | 89 (0.5) | 53 (5) | 33 (8) |
-| `bulb_wall`, tiles, from 0.4 m | 78 (17) | 89 | 54 (5) | 39 |
-| `kaleido`, tiles, from 0.4 m | 92 (16) | 112 | 70 (5) | 51 |
+| `life_romanesco`, from 0.1 m | 36 (29) | 85 (8) | 48 (17) | 29 (24) |
+| `life_romanesco`, from 0.4 m | 46 (24) | 86 (6) | 52 (16) | 33 (22) |
+| `life_romanesco`, from 1 m | 47 (26) | 91 (5) | 54 (19) | 35 (26) |
+| `life_buds_ember`, from 0.1 m | 37 (11) | 79 (0.5) | 47 (5) | 29 (9) |
+| `life_buds_ember`, from 0.4 m | 51 (10) | 84 (0.6) | 50 (6) | 32 (8) |
+| `life_buds_ember`, from 1 m | 56 (10) | 88 (0.5) | 53 (5) | 33 (8) |
 
-`bulb_wall` is seen with `--at 0,1`. The GPU was shared, and the walls' times varied by a third and more: their order is sure, the numbers are not. The brackets of the granules are without the first pass. Shifting the marched picture by half a pixel puts 8 to 14% off on the romanesco, and 1 to 3% on the ember buds.
+Shifting the marched picture by half a pixel puts 8 to 14% off on the romanesco, and 1 to 3% on the ember buds. The GPU was shared: compare within a row.
 
-- **The romanesco** is cheaper than with FSR 1 at 0.67 and stays sharp, with every bud in its place. It is not the same picture: the thin dark
-  creases between the buds are gone, it is paler, and steep places show streaks.
-- **The ember buds** gain little, and are plainly wrong at the rims of the larger buds, which reach too far over the gaps.
-- **More detail** is there to be had: `--param granule_blur=0.35` shows more small buds than marching does (`deeper.jpg`, from 0.1 m). It took 48% of the
-  marched time there, as much as FSR 1 at 0.67.
-- **In motion** nothing swims, as the granules are fixed to the thing. The romanesco flickers less than the marched one (13.6 against 19.2 by
-  `shimmer.py`, each against its own larger picture). The buds' own buds no longer breathe.
-- **The walls** (`walls.jpg`: `bulb_wall` marched and in tiles; `kaleido` marched, in tiles, and from a picture in three directions) cost more than with FSR 1. The bulb's
-  tiles look like rock without a seam, but lose its colours and its pattern. The kaleidoscope's boxes break up. The picture in three directions is
-  nearly exact (3 to 5% off), but takes 113%: a fold is cheaper than reading it.
-- **Not tried**: drawing a granule anew over several frames, the thing's shadow in particular, and other hardware.
+- **The look** (`buds.jpg`: marched, FSR 1 at 0.67, granules): every bud is in its place and sharp. It is not the same picture. Wide dark gaps between large buds are
+  partly closed, and steep sides show streaks.
+- **The ember buds** gain only right up close. There the buds at a rim stand on streaked pillars, as a height map cannot be hollow underneath, and the dark undersides are missing.
+- **More detail** is there to be had: `granule_blur` at 0.35 shows more small buds than marching does (`deeper.jpg`, from 0.1 m, marched and granules), for 43% of the marched time.
+- **In motion** nothing swims, as the granules are fixed to the thing. The romanesco flickers as much as the marched one (19.0 against 19.2, each against its own larger picture; FSR 1 at 0.67: 26.0).
+  The buds' own buds do not breathe.
+
+**Tried for walls, not worth it** (`walls.jpg`: `bulb_wall` marched and in tiles; `kaleido` marched, in tiles, and from a picture in three directions). A patch of the real
+wall is laid over a coarse one in overlapping round tiles, turned at random; where they overlap, the higher one is seen. From 0.4 m the bulb took 78% of the marched time and the kaleidoscope 92%, where FSR 1 at 0.67
+took 54 and 70%. Those times varied by a third and more: their order is sure, the numbers are not. The bulb's tiles look like rock without a seam, but lose its colours and its
+pattern, and the kaleidoscope's boxes break up. The picture in three directions is nearly exact, but takes 113%: a fold is cheaper than reading it.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/granule_test.gd -- check|stills|cost|motion|bake [--out <dir>] [--preset <a,b>] [--away <m,m>] [--rounds <n>] [--turn <n>] [--at <x,y>] [--only <a,b>] [--param <name>=<value>,...]
+```
+
+`check` holds `granules` to what is said here. `bulb_wall` is seen with `--at 0,1`. `tools/build_granules.gd` builds the scene; its head says how the walls' patches beside it were made. **Not tried**: a Mac, where the
+scene times whole frames if the GPU's time cannot be read, and the thing's shadow in particular.
 
 ### Ever finer detail up close
 

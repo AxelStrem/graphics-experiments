@@ -17,6 +17,8 @@ and life_creature_fur.gdshader has hairs on it, as have life_creature_fur_arm.gd
 and life_creature_fur_flat.gdshader, a cushion. With a wrap (life_wrap.gdshaderinc) there are
 life_<kind>_wrap.gdshader, and wrap_<kind>.gdshader (with a skin <kind>_<family>), which draws it.
 capture_<kind>.gdshader, named alike, draws the picture that stands for it far away (life_capture.gdshaderinc).
+Where one picture of a part can stand for all of them there are life_<kind>_granule.gdshader, and
+first_<kind>_granule.gdshader, its first pass (life_first.gdshaderinc).
 
     python Experiments/RayMarch/tools/gen_shaders.py
 
@@ -39,6 +41,8 @@ LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature", "chain"]
 WRAPPED = [("fern", ""), ("tendril", ""), ("buds", ""), ("creature", ""), ("chain", "")] + [("creature", family) for family in FAMILIES]
 # What wears fur: a ball, a long body along an arm, a cushion.
 FUR = {"fur": "", "fur_arm": "#define FUR_ARM\n", "fur_flat": "#define FUR_FLAT\n"}
+# Those whose parts are all alike (granule_buds.gdshaderinc).
+GRANULES = ["buds"]
 # Those with an impostor.
 PICTURED = WRAPPED + [("rosette", ""), ("vine", "")] + [("creature", fur) for fur in FUR]
 
@@ -110,6 +114,22 @@ for what, kind, skin in [("wrap", *of) for of in WRAPPED] + [("capture", *of) fo
         f"shader_type canvas_item;\n\n#define LIFE_{'FUR' if skin in FUR else kind.upper()}\n"
         + (FUR[skin] if skin in FUR else f"#define SKIN_{skin.upper()}\n" if skin else "") +
         f'#include "res://Experiments/RayMarch/life_{what}.gdshaderinc"\n',
+        encoding="utf-8", newline="\n")
+    written += 1
+for kind in GRANULES:
+    for inside in (False, True):
+        modes = "depth_prepass_disabled, " + ("cull_front, shadows_disabled" if inside else "depth_behind")
+        (out / f"life_{kind}_granule{'_inside' if inside else ''}.gdshader").write_text(
+            "// Written by tools/gen_shaders.py; see raymarch_life.gdshaderinc.\n"
+            f"shader_type spatial;\nrender_mode {modes};\n\n#define LIFE_{kind.upper()}\n#define GRANULE\n"
+            + ("#define INSIDE\n" if inside else "") +
+            '#include "res://Experiments/RayMarch/raymarch_life.gdshaderinc"\n',
+            encoding="utf-8", newline="\n")
+        written += 1
+    (out / f"first_{kind}_granule.gdshader").write_text(
+        "// Written by tools/gen_shaders.py; see life_first.gdshaderinc.\n"
+        f"shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\n\n#define LIFE_{kind.upper()}\n#define GRANULE\n"
+        '#include "res://Experiments/RayMarch/life_first.gdshaderinc"\n',
         encoding="utf-8", newline="\n")
     written += 1
 print(f"wrote {written} shaders to {out}")

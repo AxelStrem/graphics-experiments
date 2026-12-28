@@ -69,7 +69,7 @@ func tell(parameter: String, value: Variant) -> void:
 func _follow() -> void:
 	var view := _object.get_viewport()
 	var camera := view.get_camera_3d() if view != null else null
-	if camera == null or not _object.is_visible_in_tree() or _object.is_only_impostor() or not _seen(camera):
+	if camera == null or not _object.is_visible_in_tree() or _object.is_only_impostor() or not sees(camera, _object):
 		render_target_update_mode = UPDATE_DISABLED
 		return
 	var from := camera.get_camera_transform().origin
@@ -103,8 +103,8 @@ func _grid(texels: int) -> Vector3:
 
 
 ## Out of the picture it is not drawn; its shadow is marched without it then.
-func _seen(camera: Camera3D) -> bool:
-	var box := _object.global_transform * _object.get_aabb()
+static func sees(camera: Camera3D, object: FractalObject) -> bool:
+	var box := object.global_transform * object.get_aabb()
 	for plane in camera.get_frustum():
 		if plane.distance_to(box.get_support(-plane.normal)) > 0.0:
 			return false

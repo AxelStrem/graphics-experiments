@@ -1,7 +1,8 @@
 extends SceneTree
-## A trial of granules: a fractal is made of parts that look like the whole, so one of them is drawn once, as height, slope,
-## occlusion and what its colours are made of, and that picture is used for all of them. Also of a first pass at a third of the
-## screen's size, which finds where the full rays may start. Nothing else uses its shaders (granule_*). Run windowed:
+## Compares granules with marching: a fractal is made of parts that look like the whole, so one of them is drawn once, as height,
+## slope, occlusion and what its colours are made of, and that picture is used for all of them (raymarch_granule.gd). Also a first
+## pass at a third of the screen's size, which finds where the full rays may start. The tiles for walls (granule_wall*) are a trial
+## that only the comparison scene uses. Run windowed:
 ##
 ##   godot --path . -s res://Experiments/RayMarch/tools/granule_test.gd -- <mode> [--out <dir>] [--preset <a,b>] [--away <m,m>] [--rounds <n>] [--turn <n>] [--at <x,y>] [--only <a,b>] [--param <name>=<value>,...]
 ##
@@ -10,21 +11,25 @@ extends SceneTree
 ## Modes (default --out res://Screenshots/raymarch_granules):
 ##   stills   pictures of each way, and how many pixels are off against the marched one, next to FSR 1 and to the marched one half a pixel aside
 ##   cost     GPU ms of each way, in turns (--rounds)
+##   check    what FractalObject promises of its granules; fails if any does not hold
+##   bake     a wall's patch for --away, saved for the comparison scene (tools/build_granules.gd)
 ##   motion   --count frames of a slow move past it, for shimmer.py, with --sway of the plant
 ##
 ## A living thing that is a cone of buds gets one bud's picture, any other preset a wall's: `tiles`, of one patch of it, and for a
 ## kaleidoscope `granules`, of the whole in all three directions. --only takes some of these ways: marched, granules, tiles, each also with
 ## " + first pass" after it. --at is the place on a wall that is looked at, --turn looks at a living thing from so many degrees round it.
-## --size is the picture's side in texels. --patch, --part and --deep are the wall's patch, --whole and --whole-levels
+## --size is the side in texels of a wall's picture. --patch, --part and --deep are the wall's patch, --whole and --whole-levels
 ## the kaleidoscope's picture, --levels how many levels a wall has. --param changes the shaders: granule_blur=0.35 gives buds within buds
 ## sooner than marching does.
 
 const PRESETS := "res://Experiments/RayMarch/presets"
 const TOOLS := "res://Experiments/RayMarch/tools"
+const Walls := preload("res://Experiments/RayMarch/granule_walls.gd")
 const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
 const ViewScaling := preload("res://Tools/view_scaling.gd")
 const FULL := Vector2i(1920, 1080)
 const FOV := 60.0
+const PATCHES := "res://Scenes/Experiments/RayMarchGranules/Comparison"
 const EVERY := 2
 const CHANGED := 0.12
 
@@ -47,6 +52,8 @@ var _first: SubViewport
 var _finds: SubViewport
 var _thing: FractalObject
 var _draws: Array[ShaderMaterial] = []
+## A living thing's: with the formula, and with the granule.
+var _first_shaders: Array[Shader] = []
 var _shaders := {}
 var _title := ""
 ## Of a wall's granule: its shape and its traps; how wide it is, for each of its texels, in pixels; what part of it is the least that
@@ -107,7 +114,7 @@ func _initialize() -> void:
 			_:
 				mode = args[i]
 		i += 1
-	if not mode in ["stills", "cost", "motion"]:
+	if not mode in ["stills", "cost", "motion", "bake", "check"]:
 		printerr("granule_test: no mode %s" % mode)
 		quit(1)
 		return
@@ -117,6 +124,9 @@ func _initialize() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	_stage()
+	if mode == "check":
+		quit(await _check())
+		return
 	for title in _presets:
 		_title = title
 		var wall := not title.begins_with("life_")
@@ -160,26 +170,12 @@ func _stage() -> void:
 	scene.add_child(_cam)
 	_cam.make_current()
 	# A viewport in another is drawn before it, in the same frame.
-	_first = _target(FULL / 3)
+	_first = RayMarchGranule.target(FULL / 3)
 	_vp.add_child(_first)
-	_finds = _target(FULL / 4)
+	_finds = RayMarchGranule.target(FULL / 4)
 	_vp.add_child(_finds)
 	for vp: SubViewport in [_vp, _first]:
 		RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
-
-
-func _target(size: Vector2i) -> SubViewport:
-	var vp := SubViewport.new()
-	vp.disable_3d = true
-	vp.use_hdr_2d = true
-	# Or what is in alpha is lost.
-	vp.transparent_bg = true
-	vp.size = size
-	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var rect := ColorRect.new()
-	rect.size = size
-	vp.add_child(rect)
-	return vp
 
 
 func _material_of(vp: SubViewport, code: String) -> ShaderMaterial:
@@ -190,77 +186,11 @@ func _material_of(vp: SubViewport, code: String) -> ShaderMaterial:
 	return mat
 
 
-## The living things' shader with the granule's distance in place of its own, and with a start from the first pass,
-## as its text with some lines changed: so the trial goes by the shader as it is.
-func _life_shader(kind: String, granule: bool, first: bool, inside: bool) -> Shader:
-	var text := FileAccess.get_file_as_string("res://Experiments/RayMarch/raymarch_life.gdshaderinc")
-	if granule:
-		var pose := "#include \"res://Experiments/RayMarch/life_pose.gdshaderinc\"\n"
-		var surface := "#include \"res://Experiments/RayMarch/life_surface.gdshaderinc\"\n"
-		var normal := "vec3 n = life_normal(hit, max(eps, detail_levels > 0.0 ? least * s : 3e-4 * s), detail, near);"
-		var occlusion := "float occ = life_occlusion(hit, n, s, eps, detail);"
-		assert(pose in text and surface in text and normal in text and occlusion in text)
-		text = text.replace(normal, "float occ;\n		vec3 n = granule_look(hit, eps, detail, near, occ);").replace(occlusion, "")
-		text = text.replace(pose, pose + "#include \"%s/granule_buds.gdshaderinc\"\n" % TOOLS).replace(surface, _granule_surface())
-	if first:
-		var loop := "	bool missed = false;\n	for (int i"
-		assert(loop in text)
-		text = text.replace(loop, "	if (!IN_SHADOW_PASS) {\n		t = max(texelFetch(first_pass, ivec2(FRAGCOORD.xy * vec2(textureSize(first_pass, 0)) / VIEWPORT_SIZE), 0).r - along, 0.0);\n	}\n" + loop)
-		text = text.replace("uniform int max_steps", "uniform sampler2D first_pass : filter_nearest;\nuniform int max_steps")
+## The living things' shader with a first pass alone, which no preset has.
+func _life_shader(kind: String, inside: bool) -> Shader:
 	var shader := Shader.new()
-	shader.code = "shader_type spatial;\nrender_mode depth_prepass_disabled, %s;\n#define LIFE_%s\n%s%s" % ["cull_front, shadows_disabled" if inside else "depth_behind", kind, "#define INSIDE\n" if inside else "", text]
-	return shader
-
-
-## life_surface.gdshaderinc, asking the granule how far it is.
-func _granule_surface() -> String:
-	var text := FileAccess.get_file_as_string("res://Experiments/RayMarch/life_surface.gdshaderinc")
-	assert("= life_distance(" in text)
-	return text.replace("= life_distance(", "= granule_distance(") + "\n"
-
-
-func _body() -> String:
-	return FileAccess.get_file_as_string("res://Experiments/RayMarch/raymarch_body.gdshaderinc")
-
-
-## The solids' shader, marched at coarse_levels only and filled with the granule, or with a start from the first pass.
-func _wall_shader(family: String, kind: String, first: bool) -> Shader:
-	var text := _body()
-	var swaps := {}
-	if kind == "granules":
-		var look := "#include \"res://Experiments/RayMarch/raymarch_look.gdshaderinc\""
-		swaps[look] = look + "\n#include \"%s/granule_fold.gdshaderinc\"" % TOOLS
-		swaps["float df = fold_distance(q"] = "float df = granule_fold(q"
-	if kind == "tiles":
-		swaps["uniform int max_steps = 96;"] = "#include \"%s/granule_wall.gdshaderinc\"\nuniform int max_steps = 96;" % TOOLS
-		swaps["		eps = max(pixel * along * hit_pixels, 1e-4);\n	}"] = "		eps = max(pixel * along * hit_pixels, 1e-4);\n		SHOWN = min(SHOWN, coarse_levels);\n	}"
-		swaps["	vec3 hit = v_pos + rd * t;\n"] = """	vec3 hit = v_pos + rd * t;
-	Granule got;
-	if (!IN_SHADOW_PASS) {
-		vec2 k = vec2(1.0, -1.0);
-		float e = max(4.0 * eps, 2e-3);
-		vec3 rough = on_hull ? normalize((vec4(normalize(NORMAL), 0.0) * (VIEW_MATRIX * MODEL_MATRIX)).xyz)
-				: normalize(k.xyy * carved(hit + k.xyy * e, levels) + k.yyx * carved(hit + k.yyx * e, levels)
-				+ k.yxy * carved(hit + k.yxy * e, levels) + k.xxx * carved(hit + k.xxx * e, levels) + 1e-12);
-		got = granule_fill(hit, rd, rough, pixel * (along + t), smoothstep(-0.98, -0.9, ds / whole_shell()));
-		t += got.t;
-		hit += rd * got.t;
-		trap = mix(trap, got.trap, granule_color * got.share);
-	}
-"""
-		swaps["		vec3 n;\n		if (on_hull) {"] = "		vec3 n = got.n;\n		if (false) {"
-		swaps["		} else {\n			vec2 k = vec2(1.0, -1.0);\n			float e = max(eps, 2e-4);"] = "		} else if (false) {\n			vec2 k = vec2(1.0, -1.0);\n			float e = max(eps, 2e-4);"
-		swaps["		occ = clamp(occ / 2.73, 0.0, 1.0);\n"] = "		occ = max(clamp(occ / 2.73, 0.0, 1.0), got.occ);\n"
-		swaps["		ALBEDO = col;\n"] = "		ALBEDO = col * (1.0 + granule_tint * (2.0 * got.tint - 1.0));\n"
-	if first:
-		swaps["uniform float relaxation"] = "uniform sampler2D first_pass : filter_nearest;\nuniform float relaxation"
-		swaps["	float t = 0.0;\n	float ds = 0.0;"] = "	float t = IN_SHADOW_PASS ? 0.0 : max(texelFetch(first_pass, ivec2(FRAGCOORD.xy * vec2(textureSize(first_pass, 0)) / VIEWPORT_SIZE), 0).r - along, 0.0);\n	float ds = 0.0;"
-		swaps["on_hull = i == 0;"] = "on_hull = i == 0 && t == 0.0;"
-	for old: String in swaps:
-		assert(text.count(old) == 1, old)
-		text = text.replace(old, swaps[old])
-	var shader := Shader.new()
-	shader.code = "shader_type spatial;\nrender_mode depth_prepass_disabled, depth_behind;\n#define SOLID_BOX\n#define FOLD_%s\n%s" % [family, text]
+	shader.code = "shader_type spatial;\nrender_mode depth_prepass_disabled, %s;\n#define LIFE_%s\n#define FIRST_PASS\n%s#include \"res://Experiments/RayMarch/raymarch_life.gdshaderinc\"\n" % [
+			"cull_front, shadows_disabled" if inside else "depth_behind", kind, "#define INSIDE\n" if inside else ""]
 	return shader
 
 
@@ -281,12 +211,12 @@ func _put_wall(title: String) -> void:
 	_shaders = {"marched": [_thing.get_carved_material().shader]}
 	for kind: String in ["marched", "tiles", "granules"] if family == "KALEIDO" else ["marched", "tiles"]:
 		if kind != "marched":
-			_shaders[kind] = [_wall_shader(family, kind, false)]
-		_shaders[kind + " + first pass"] = [_wall_shader(family, kind, true)]
+			_shaders[kind] = [Walls.wall_shader(family, kind, false)]
+		_shaders[kind + " + first pass"] = [Walls.wall_shader(family, kind, true)]
 	_thing._set_all("first_pass", _first.get_texture())
 	for key: String in _param:
 		_thing._set_all(key, _param[key])
-	var head := "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\n#define SOLID_BOX\n#define FOLD_%s\n%s" % [family, _body().get_slice("#ifdef VERTEX_FOLD", 0)]
+	var head := "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\n#define SOLID_BOX\n#define FOLD_%s\n%s" % [family, Walls.body().get_slice("#ifdef VERTEX_FOLD", 0)]
 	# At rest they are the uniforms. As flat varyings of a canvas shader the matrix does not come through.
 	var folds := FileAccess.get_file_as_string("res://Experiments/RayMarch/sdf_folds.gdshaderinc")
 	for name_of: String in ["mat3 now_rotation;", "vec3 now_offset;"]:
@@ -299,7 +229,7 @@ func _put_wall(title: String) -> void:
 		await _draw_whole(head)
 	for tiles: bool in [false, true]:
 		var code := head + "uniform float detail_pixels = 2.0;\nuniform float coarse_levels = 4.0;\n"
-		code += "#define FIRST_HULL solid.xyz\n#define FIRST_DISTANCE(p, t) carved(p, %s)\n#define FIRST_STEP 0.85\n#include \"%s/granule_first.gdshaderinc\"\n" % ["min(levels_for(seen_pixel * t * detail_pixels), coarse_levels)" if tiles else "levels_for(seen_pixel * t * detail_pixels)", TOOLS]
+		code += "#define FIRST_HULL solid.xyz\n#define FIRST_DISTANCE(p, t) carved(p, %s)\n#define FIRST_STEP 0.85\n#include \"res://Experiments/RayMarch/granule_first.gdshaderinc\"\n" % ("min(levels_for(seen_pixel * t * detail_pixels), coarse_levels)" if tiles else "levels_for(seen_pixel * t * detail_pixels)")
 		var mat := ShaderMaterial.new()
 		mat.shader = Shader.new()
 		mat.shader.code = code
@@ -309,7 +239,7 @@ func _put_wall(title: String) -> void:
 		_tell_same(mat)
 	_patches = []
 	for coloring: bool in [false, true]:
-		var vp := _target(Vector2i.ONE * _size)
+		var vp := RayMarchGranule.target(Vector2i.ONE * _size)
 		root.add_child(vp)
 		var mat := _material_of(vp, head + "#include \"%s/granule_wall_draw.gdshaderinc\"\n" % TOOLS)
 		mat.set_shader_parameter("coloring", coloring)
@@ -321,7 +251,7 @@ func _put_wall(title: String) -> void:
 func _draw_whole(head: String) -> void:
 	const COLUMNS := 16
 	var rows := ceili(float(_whole) / COLUMNS)
-	var vp := _target(Vector2i(COLUMNS, rows) * _whole)
+	var vp := RayMarchGranule.target(Vector2i(COLUMNS, rows) * _whole)
 	root.add_child(vp)
 	var mat := _material_of(vp, head + """uniform float whole_size;
 uniform float whole_levels;
@@ -428,84 +358,37 @@ func _put(title: String) -> void:
 	_thing.mesh = box
 	_thing.preset = p
 	_thing.position.y = box.size.y * 0.5
+	_thing.granules = true
 	_vp.add_child(_thing)
 	_thing._set_all("open_near", 0.0)
 	_thing._set_all("open_far", 0.0)
+	for key: String in _param:
+		_thing._set_all(key, _param[key])
 	var kind: String = RayMarchLifePreset.Kind.keys()[p.kind]
 	var mat := _thing.get_carved_material()
 	_shaders = {"marched": [mat.shader, (mat.next_pass as ShaderMaterial).shader]}
-	for variant: Array in [["granules", true, false], ["marched + first pass", false, true], ["granules + first pass", true, true]]:
-		_shaders[variant[0]] = [_life_shader(kind, variant[1], variant[2], false), _life_shader(kind, variant[1], variant[2], true)]
-	var img := await _draw_granule(title, false)
-	_thing._set_all("granule_shade", ImageTexture.create_from_image(await _draw_granule(title, true)))
-	_thing._set_all("granule", ImageTexture.create_from_image(img))
-	_thing._set_all("granule_most", 1.02 * _highest(img))
-	_thing._set_all("first_pass", _first.get_texture())
+	var granule := [p.granule_shader(false), p.granule_shader(true)]
+	_shaders["granules"] = granule
+	_shaders["marched + first pass"] = [_life_shader(kind, false), _life_shader(kind, true)]
+	_shaders["granules + first pass"] = granule
+	var asked := Time.get_ticks_usec()
+	var longest := 0
+	while not _thing.get_granule().is_ready():
+		var before := Time.get_ticks_usec()
+		await process_frame
+		longest = maxi(longest, Time.get_ticks_usec() - before)
+	print("granule_test: %s, the granule is there %d ms after it was asked for, the longest frame took %d ms" % [title, (Time.get_ticks_usec() - asked) / 1000, longest / 1000])
+	_save_granule(_thing.get_granule()._picture.shape.get_image(), _thing.get_granule()._picture.most, title)
+	RenderingServer.viewport_set_measure_render_time(_thing.get_granule().get_viewport_rid(), true)
 	# The first pass, with the formula and with the granule.
+	var formula := Shader.new()
+	formula.code = "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\n#define LIFE_%s\n#include \"res://Experiments/RayMarch/life_first.gdshaderinc\"\n" % kind
+	_first_shaders = [formula, _thing.get_granule()._first.shader]
 	_draws = []
-	for granule: bool in [false, true]:
-		var code := "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\n#define LIFE_%s\n#include \"res://Experiments/RayMarch/sdf_life.gdshaderinc\"\n#include \"res://Experiments/RayMarch/life_pose.gdshaderinc\"\n" % kind
-		if granule:
-			code += "#include \"%s/granule_buds.gdshaderinc\"\n" % TOOLS + _granule_surface()
-		else:
-			code += "#include \"res://Experiments/RayMarch/life_surface.gdshaderinc\"\n"
-		code += "uniform vec3 seen_camera;\nuniform vec3 seen_place;\nvoid vertex() {\n	now_life = life_now(seen_camera, seen_place, vec3(0.0), 0.0);\n}\n"
-		code += "float first_room(vec3 p, float t, float pixel) {\n	vec4 a;\n	vec4 b;\n	float s = life_scale * max(grown, 1e-3);\n	return carved(p, pixel * t / s, pixel * t / s, a, b);\n}\n"
-		code += "#define FIRST_HULL hull_half\n#define FIRST_DISTANCE(p, t) first_room(p, t, seen_pixel)\n#define FIRST_STEP 0.85\n#include \"%s/granule_first.gdshaderinc\"\n" % TOOLS
-		var first := ShaderMaterial.new()
-		first.shader = Shader.new()
-		first.shader.code = code
-		_draws.append(first)
-	(_finds.get_child(0) as ColorRect).material = _draws[0].duplicate()
-	for key: String in _param:
-		_thing._set_all(key, _param[key])
-	for mat_of: ShaderMaterial in _draws + [(_finds.get_child(0) as ColorRect).material]:
-		_tell_same(mat_of)
-
-
-## The granule and each of its mipmaps, drawn once.
-func _draw_granule(title: String, shading: bool) -> Image:
-	var targets: Array[SubViewport] = []
-	var size := _size
-	while size > 0:
-		var vp := _target(Vector2i.ONE * size)
-		root.add_child(vp)
-		var draw := ShaderMaterial.new()
-		draw.shader = load(TOOLS + "/granule_buds_draw.gdshader")
-		(vp.get_child(0) as ColorRect).material = draw
-		_tell_same(draw)
-		draw.set_shader_parameter("life_sway", 0.0)
-		draw.set_shader_parameter("shading", shading)
-		draw.set_shader_parameter("granule_size", float(size))
-		for key: String in _param:
-			draw.set_shader_parameter(key, _param[key])
-		RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
-		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		targets.append(vp)
-		size /= 2
-	await _frames(6)
-	print("granule_test: %s, a granule's %s, %d wide, with its mipmaps drawn in %.2f ms" % [title, "occlusion" if shading else "shape", _size, _ms(targets)])
-	var data := PackedByteArray()
-	for vp in targets:
-		var part := vp.get_texture().get_image()
-		# A viewport is 2 wide at least.
-		part.crop(mini(part.get_width(), int(_size / 2.0 ** targets.find(vp))), mini(part.get_height(), int(_size / 2.0 ** targets.find(vp))))
-		part.convert(Image.FORMAT_R8 if shading else Image.FORMAT_RGBAH)
-		if vp == targets[0] and not shading:
-			_save_granule(part, _highest(part), title)
-		data.append_array(part.get_data())
-		vp.queue_free()
-	return Image.create_from_data(_size, _size, true, Image.FORMAT_R8 if shading else Image.FORMAT_RGBAH, data)
-
-
-func _highest(img: Image) -> float:
-	var heights := img.duplicate() as Image
-	heights.clear_mipmaps()
-	heights.convert(Image.FORMAT_RF)
-	var most := 0.0
-	for high in heights.get_data().to_float32_array():
-		most = maxf(most, high)
-	return most
+	var finds := ShaderMaterial.new()
+	finds.shader = formula
+	_tell_same(finds)
+	(_finds.get_child(0) as ColorRect).material = finds
 
 
 ## All that the marched one is told.
@@ -544,7 +427,12 @@ func _show(what: String) -> void:
 		mat.shader = pair[0]
 		if pair.size() > 1:
 			(mat.next_pass as ShaderMaterial).shader = pair[1]
-	(_first.get_child(0) as ColorRect).material = _draws[int("granules" in what if _title.begins_with("life_") else "tiles" in what)]
+	if _title.begins_with("life_"):
+		_first.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_thing.get_granule().first_pass = "first pass" in what
+		_thing.get_granule()._first.shader = _first_shaders[int("granules" in what)]
+		return
+	(_first.get_child(0) as ColorRect).material = _draws[int("tiles" in what)]
 
 
 ## Tells the first pass where the camera is.
@@ -581,6 +469,7 @@ func _aim(away: float) -> void:
 		await _frames(3)
 		to = _cam.global_position - way * _finds.get_texture().get_image().get_pixelv(_finds.size / 2).r
 	_see(Transform3D(Basis(), to + way * away).looking_at(to))
+	print("granule_test: %s from %.1f m: at %s, looking to %s" % [_title, away, _cam.global_position, to])
 
 
 func _picture(frames := 5) -> Image:
@@ -606,6 +495,24 @@ func _changed(a: Image, b: Image, empty: Image) -> float:
 			if absi(p[i] - q[i]) > most or absi(p[i + 1] - q[i + 1]) > most or absi(p[i + 2] - q[i + 2]) > most:
 				off += 1
 	return 100.0 * off / maxi(covered, 1)
+
+
+## How many blocks of 4x4 pixels differ in all of them.
+func _blocks_changed(a: Image, b: Image) -> int:
+	var p := a.get_data()
+	var q := b.get_data()
+	var most := int(CHANGED * 255.0)
+	var blocks := 0
+	for y in range(0, FULL.y - 3, 4):
+		for x in range(0, FULL.x - 3, 4):
+			var all := true
+			for k in 16:
+				var i := ((y + k / 4) * FULL.x + x + k % 4) * 3
+				if absi(p[i] - q[i]) <= most and absi(p[i + 1] - q[i + 1]) <= most and absi(p[i + 2] - q[i + 2]) <= most:
+					all = false
+					break
+			blocks += int(all)
+	return blocks
 
 
 func _save(img: Image, title: String) -> void:
@@ -659,9 +566,6 @@ func _motion(title: String, away: float) -> void:
 		ViewScaling.apply(_vp, "off" if case[2] == 1.0 else "fsr1", case[2])
 		for f in _count:
 			_thing._set_all("life_moment", f / 60.0)
-			for mat in _draws:
-				if _title.begins_with("life_"):
-					mat.set_shader_parameter("life_moment", f / 60.0)
 			_see(start.translated_local(Vector3(0.2 * f / 60.0, 0, 0)))
 			var img := await _picture(6 if f == 0 else 2)
 			img = img.get_region(Rect2i(_vp.size / 4, _vp.size / 2))
@@ -675,6 +579,129 @@ func _motion(title: String, away: float) -> void:
 
 func _ms(vps: Array) -> float:
 	return vps.reduce(func(sum: float, vp: SubViewport) -> float: return sum + RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()), 0.0)
+
+
+## A thing of a preset with granules, standing at `x`.
+func _grown(title: String, x: float, granules := true) -> FractalObject:
+	var p := (load("%s/%s.tres" % [PRESETS, title]) as RayMarchLifePreset).duplicate() as RayMarchLifePreset
+	p.life_rate = 0.0
+	var o := FractalObject.new()
+	var box := BoxMesh.new()
+	box.size = p.hull_size
+	o.mesh = box
+	o.preset = p
+	o.granules = granules
+	o.position = Vector3(x, 0.5 * box.size.y, 0.0)
+	_vp.add_child(o)
+	return o
+
+
+func _until_ready(o: FractalObject) -> bool:
+	for f in 200:
+		if o.get_granule().is_ready():
+			return true
+		await process_frame
+	return false
+
+
+func _check() -> int:
+	# A lambda has a copy of a plain number.
+	var failed_of := [0]
+	var hold := func(what: String, holds: bool, more := "") -> void:
+		print("granule_test: %s  %s%s" % ["ok    " if holds else "FAILED", what, "  (%s)" % more if more else ""])
+		failed_of[0] += int(not holds)
+	_cam.global_transform = Transform3D(Basis(), Vector3(0.5, 1.0, 1.3)).looking_at(Vector3(0, 0.35, 0))
+	var one := _grown("life_romanesco", 0.0)
+	hold.call("it has its shader once the picture is there", await _until_ready(one) and one.get_carved_material().shader == one.preset.granule_shader(false)
+			and (one.get_carved_material().next_pass as ShaderMaterial).shader == one.preset.granule_shader(true))
+	var picture: WeakRef = weakref(one.get_granule()._picture)
+	var two := _grown("life_romanesco", 40.0)
+	var other := _grown("life_buds_ember", 44.0)
+	hold.call("another of its shape shares it at once", two.get_granule().is_ready() and two.get_granule()._picture == picture.get_ref())
+	hold.call("one of another shape has another", await _until_ready(other) and other.get_granule()._picture != picture.get_ref())
+	two.free()
+	other.free()
+
+	# Turned, scaled and moved, from outside and from within its box: the first pass changes next to nothing.
+	for way: String in ["as it stands", "turned and scaled", "from within its box", "at half the size with FSR 1", "with a sway"]:
+		if way == "turned and scaled":
+			one.transform = Transform3D(Basis(Vector3(1, 0.3, 0.2).normalized(), 0.7).scaled(Vector3.ONE * 1.7), Vector3(0.1, 0.8, -0.3))
+		elif way == "from within its box":
+			one.transform = Transform3D(Basis(), Vector3(0, 0.425, 0))
+			_cam.global_transform = Transform3D(Basis(), Vector3(0.45, 0.65, 0.6)).looking_at(Vector3(0, 0.4, 0))
+		elif way == "with a sway":
+			one.set_carved_parameter(0, "life_sway", 0.2)
+			one.set_carved_parameter(0, "life_moment", 2.3)
+		ViewScaling.apply(_vp, "fsr1" if "FSR" in way else "off", 0.5 if "FSR" in way else 1.0)
+		var with := await _picture(12)
+		var drawn: bool = one.get_carved_material().get_shader_parameter("first_drawn")
+		one.get_granule().first_pass = false
+		var without := await _picture(8)
+		one.get_granule().first_pass = true
+		one.visible = false
+		var empty := await _picture(8)
+		one.visible = true
+		var off := _changed(without, with, empty)
+		# Its own grain differs by where a ray starts. A ray that started too far would miss something for all the pixels it stands for.
+		var blocks := _blocks_changed(without, with)
+		hold.call("the first pass misses nothing " + way, drawn and off < 8.0 and blocks < 10, "%.1f%% of its pixels changed, %d whole blocks of 4x4" % [off, blocks])
+	# The other camera's rays do not start where this one's may.
+	ViewScaling.apply(_vp, "off")
+	var beside := SubViewport.new()
+	beside.size = Vector2i(960, 540)
+	beside.world_3d = _vp.world_3d
+	beside.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(beside)
+	var second := Camera3D.new()
+	second.near = 0.02
+	beside.add_child(second)
+	second.global_transform = Transform3D(Basis(), Vector3(-0.9, 0.9, 1.0)).looking_at(Vector3(0, 0.35, 0))
+	await _frames(8)
+	var there := beside.get_texture().get_image()
+	one.get_granule().first_pass = false
+	await _frames(8)
+	hold.call("a second camera sees it as without a first pass", there.get_data() == beside.get_texture().get_image().get_data())
+	one.get_granule().first_pass = true
+	beside.free()
+
+	one.set_carved_parameter(0, "bud_size", 0.24)
+	# It asks at the end of a frame, for all that has changed in it.
+	await _frames(2)
+	hold.call("another shape by a parameter gets another picture", await _until_ready(one) and one.get_granule()._picture != picture.get_ref())
+	await _frames(4)
+	hold.call("a picture nothing uses is let go", picture.get_ref() == null)
+	one.granules = false
+	await _frames(3)
+	var plain := _grown("life_romanesco", 0.0, false)
+	hold.call("switched off, it is marched as any", one.get_granule() == null and one.get_carved_material().shader == plain.get_carved_material().shader)
+	plain.free()
+	one.free()
+
+	var gone := _grown("life_romanesco", 0.0)
+	await process_frame
+	gone.free()
+	await _frames(8)
+	hold.call("one that leaves before its picture is drawn leaves nothing behind", root.find_children("*", "SubViewport", false, false).size() == 1,
+			"%d viewports" % root.find_children("*", "SubViewport", false, false).size())
+	var fern := _grown("life_fern", 0.0)
+	await _frames(3)
+	hold.call("a form without like parts is marched as without", fern.get_granule() == null and fern.get_carved_material() != null)
+	fern.free()
+	print("granule_test: %d failed" % failed_of[0])
+	return mini(failed_of[0], 1)
+
+
+## What the tiles are told: their two textures and their sizes, as one file.
+func _bake(title: String, away: float) -> void:
+	if title.begins_with("life_"):
+		return
+	var kept := Resource.new()
+	for key: String in ["granule", "granule_traps", "patch_wide", "granule_depth", "coarse_levels"]:
+		var value: Variant = _thing.get_carved_material().get_shader_parameter(key)
+		kept.set_meta(key, value)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PATCHES))
+	var path := "%s/%s_patch.res" % [PATCHES, title]
+	print("granule_test: %s for %.1f m, error %d" % [path, away, ResourceSaver.save(kept, path, ResourceSaver.FLAG_COMPRESS)])
 
 
 func _median(values: Array) -> float:
@@ -704,8 +731,9 @@ func _cost(title: String, away: float) -> void:
 			_show(case[0])
 			ViewScaling.apply(_vp, "off" if case[1] == 1.0 else "fsr1", case[1])
 			var key: String = case[0] + ("" if case[1] == 1.0 else ", FSR 1 at %.2f" % case[1])
-			var ms := await _time([_vp, _first] if "first pass" in case[0] else [_vp])
-			var alone := _ms([_first]) if "first pass" in case[0] else 0.0
+			var pass_of: SubViewport = _thing.get_granule() if _title.begins_with("life_") else _first
+			var ms := await _time([_vp, pass_of] if "first pass" in case[0] else [_vp])
+			var alone := _ms([pass_of]) if "first pass" in case[0] else 0.0
 			if round > 0:
 				results.get_or_add(key, []).append(ms)
 				if alone > 0.0:
