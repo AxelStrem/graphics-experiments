@@ -197,6 +197,7 @@ godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>
   that keep state between frames see the whole sequence. Wind and other TIME-driven motion
   is frozen unless `--animate` is given, and then pass Godot's `--fixed-fps` (the same
   value as `--fps`) before the `--` so shader time advances one video frame a step.
+  Clips can be recorded at the same time, even of one scene, if each has its own `--out`.
   Keep committed clips short (10 s, 720p at most):
 
   ```

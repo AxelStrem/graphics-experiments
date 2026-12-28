@@ -45,6 +45,8 @@ const ViewScaling := preload("res://Tools/view_scaling.gd")
 const DEFAULT_SCENES := "res://Scenes/Baseline"
 const DEFAULT_OUT := "res://Screenshots/baseline"
 const BENCH_WARMUP_SECONDS := 2.0
+const VIDEO_FRAMES_DIR := "user://capture_video"
+const VIDEO_FRAMES_KEEP_SECONDS := 24 * 60 * 60
 
 var _scenes_dir := DEFAULT_SCENES
 var _out_dir := DEFAULT_OUT
@@ -266,10 +268,13 @@ func _record_video(root: Node, scene_name: String, out_dir: String) -> void:
 	var seconds := _seconds if _seconds > 0.0 else float(found.seconds)
 	var frames := maxi(2, int(round(seconds * _fps)))
 
-	var tmp := ProjectSettings.globalize_path("user://capture_video").path_join(scene_name)
+	# The process id keeps apart the frames of clips of one scene recorded at the same time.
+	# The system reuses ids, so the folder may still hold the frames of an older run.
+	var frames_root := ProjectSettings.globalize_path(VIDEO_FRAMES_DIR)
+	_remove_old_frames(frames_root)
+	var tmp := frames_root.path_join("%s_%d" % [scene_name, OS.get_process_id()])
+	_remove_frames(tmp)
 	DirAccess.make_dir_recursive_absolute(tmp)
-	for old in DirAccess.get_files_at(tmp):
-		DirAccess.remove_absolute(tmp.path_join(old))
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	cam.make_current()
@@ -283,10 +288,12 @@ func _record_video(root: Node, scene_name: String, out_dir: String) -> void:
 		var image := _viewport.get_texture().get_image()
 		if not _has_pixels(image):
 			_fail("%s: no image for frame %d (rendering device lost?)" % [scene_name, i])
+			_remove_frames(tmp)
 			return
 		var err := image.save_png(file)
 		if err != OK:
 			_fail("cannot write %s (error %d)" % [file, err])
+			_remove_frames(tmp)
 			return
 
 	var video := out_dir.path_join("bench.mp4")
@@ -300,10 +307,32 @@ func _record_video(root: Node, scene_name: String, out_dir: String) -> void:
 	if code != OK:
 		_fail("%s: ffmpeg failed (exit %d), frames left in %s: %s" % [scene_name, code, tmp, "".join(output)])
 		return
-	for f in DirAccess.get_files_at(tmp):
-		DirAccess.remove_absolute(tmp.path_join(f))
-	DirAccess.remove_absolute(tmp)
+	_remove_frames(tmp)
 	print("capture:   %s (%d frames, %.1f s at %d fps)" % [video, frames, float(frames) / _fps, _fps])
+
+
+## Removes a folder of video frames, if it is there.
+func _remove_frames(dir: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(f))
+	DirAccess.remove_absolute(dir)
+
+
+## Removes the frames left by runs that were killed or whose ffmpeg failed, as no later run
+## uses their folder. Only their age tells them from the frames of a run in progress.
+func _remove_old_frames(frames_root: String) -> void:
+	if not DirAccess.dir_exists_absolute(frames_root):
+		return
+	var now := Time.get_unix_time_from_system()
+	for folder in DirAccess.get_directories_at(frames_root):
+		var dir := frames_root.path_join(folder)
+		var first := dir.path_join("frame_00000.png")
+		if not FileAccess.file_exists(first):
+			continue
+		if now - FileAccess.get_modified_time(first) > VIDEO_FRAMES_KEEP_SECONDS:
+			_remove_frames(dir)
 
 
 func _run_bench(root: Node, scene_name: String) -> Dictionary:
