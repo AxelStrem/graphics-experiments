@@ -18,7 +18,8 @@ and life_creature_fur_flat.gdshader, a cushion. With a wrap (life_wrap.gdshaderi
 life_<kind>_wrap.gdshader, and wrap_<kind>.gdshader (with a skin <kind>_<family>), which draws it.
 capture_<kind>.gdshader, named alike, draws the picture that stands for it far away (life_capture.gdshaderinc).
 Where one picture of a part can stand for all of them there are life_<kind>_granule.gdshader, and
-first_<kind>_granule.gdshader, its first pass (life_first.gdshaderinc).
+first_<kind>_granule.gdshader, its first pass (life_first.gdshaderinc). Without fur or folds each has
+life_<kind>_first.gdshader (and _wrap_first), which starts by a first pass, and first_<kind>.gdshader, which is that.
 
     python Experiments/RayMarch/tools/gen_shaders.py
 
@@ -95,15 +96,17 @@ for kind in TREES:
             '#include "res://Experiments/RayMarch/raymarch_tree.gdshaderinc"\n',
             encoding="utf-8", newline="\n")
         written += 1
-for kind, skin, wrap in ([(kind, "", False) for kind in LIVING] + [("creature", family, False) for family in FAMILIES + list(FUR)]
-                         + [(kind, skin, True) for kind, skin in WRAPPED]):
+for kind, skin, wrap, first in ([(kind, "", False, False) for kind in LIVING] + [("creature", family, False, False) for family in FAMILIES + list(FUR)]
+                                + [(kind, skin, True, False) for kind, skin in WRAPPED]
+                                + [(kind, "", wrap, True) for kind in LIVING for wrap in (False, True) if not wrap or (kind, "") in WRAPPED]):
     for inside in (False, True):
         modes = "depth_prepass_disabled, " + ("cull_front, shadows_disabled" if inside else "depth_behind")
-        (out / f"life_{kind}{'_' + skin if skin else ''}{'_wrap' if wrap else ''}{'_inside' if inside else ''}.gdshader").write_text(
+        (out / f"life_{kind}{'_' + skin if skin else ''}{'_wrap' if wrap else ''}{'_first' if first else ''}{'_inside' if inside else ''}.gdshader").write_text(
             "// Written by tools/gen_shaders.py; see raymarch_life.gdshaderinc.\n"
             f"shader_type spatial;\nrender_mode {modes};\n\n#define LIFE_{'FUR' if skin in FUR else kind.upper()}\n"
             + (FUR[skin] if skin in FUR else f"#define SKIN_{skin.upper()}\n" if skin else "")
             + ("#define WRAP\n" if wrap else "")
+            + ("#define FIRST_PASS\n" if first else "")
             + ("#define INSIDE\n" if inside else "") +
             '#include "res://Experiments/RayMarch/raymarch_life.gdshaderinc"\n',
             encoding="utf-8", newline="\n")
@@ -114,6 +117,13 @@ for what, kind, skin in [("wrap", *of) for of in WRAPPED] + [("capture", *of) fo
         f"shader_type canvas_item;\n\n#define LIFE_{'FUR' if skin in FUR else kind.upper()}\n"
         + (FUR[skin] if skin in FUR else f"#define SKIN_{skin.upper()}\n" if skin else "") +
         f'#include "res://Experiments/RayMarch/life_{what}.gdshaderinc"\n',
+        encoding="utf-8", newline="\n")
+    written += 1
+for kind in LIVING:
+    (out / f"first_{kind}.gdshader").write_text(
+        "// Written by tools/gen_shaders.py; see life_first.gdshaderinc.\n"
+        f"shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\n\n#define LIFE_{kind.upper()}\n"
+        '#include "res://Experiments/RayMarch/life_first.gdshaderinc"\n',
         encoding="utf-8", newline="\n")
     written += 1
 for kind in GRANULES:

@@ -57,6 +57,10 @@ const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius
 ## empty, so that rays cross that cheaply (raymarch_wrap.gd). The picture is as good as without. 0 for none, 64 to use it. For a
 ## FERN, TENDRIL, BUDS and a CREATURE without fur; the others go without. It pays for what is spread out, with arms, and not for the compact.
 @export_range(0, 128, 1) var wrap_texels := 0
+## Seen from close by, a few rays first find how far the others may go at once (raymarch_first.gd). It saves a tenth to two fifths
+## of the GPU time there, beside a wrap too, and fewer pieces go missing; `cost` and `holes` in tools/life_test.gd tell if it pays. Not for fur, nor
+## for a CREATURE with a `skin`; those go without.
+@export var first_pass := false
 
 @export_group("Opening")
 ## It is as open as open_most with the camera open_near metres away, and as open_least from
@@ -339,6 +343,8 @@ func _pass(mesh: BoxMesh, which: String) -> ShaderMaterial:
 	var suffix := _skinned()
 	if can_wrap():
 		suffix += "_wrap"
+	if can_have_first_pass():
+		suffix += "_first"
 	var path := "%s/life_%s%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), suffix, which]
 	if not ResourceLoader.exists(path):
 		push_error("RayMarchLifePreset: no shader %s: add it to tools/gen_shaders.py" % path)
@@ -373,6 +379,22 @@ func can_wrap() -> bool:
 	return wrap_texels > 1 and (kind == Kind.FERN or kind == Kind.TENDRIL or kind == Kind.BUDS or kind == Kind.CHAIN or kind == Kind.CREATURE and fur_length <= 0.0)
 
 
+func can_have_first_pass() -> bool:
+	return first_pass and _skinned() == ""
+
+
+## The material that draws its first pass, for a RayMarchFirst; null where there is none.
+func first_material(mesh: BoxMesh) -> ShaderMaterial:
+	return _first_material(mesh, "") if can_have_first_pass() else null
+
+
+func _first_material(mesh: BoxMesh, suffix: String) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("%s/first_%s%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), suffix])
+	_tell(mat, mesh)
+	return mat
+
+
 ## Whether its parts are all alike, so that one picture may stand for them (raymarch_granule.gd).
 func can_have_granules() -> bool:
 	return kind == Kind.BUDS
@@ -383,12 +405,9 @@ func granule_shader(inside: bool) -> Shader:
 	return load("%s/life_%s_granule%s.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower(), "_inside" if inside else ""])
 
 
-## The material that draws its first pass.
+## The material that draws its first pass by that picture.
 func granule_first_material(mesh: BoxMesh) -> ShaderMaterial:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("%s/first_%s_granule.gdshader" % [RayMarchSolid.SHADERS, (Kind.keys()[kind] as String).to_lower()])
-	_tell(mat, mesh)
-	return mat
+	return _first_material(mesh, "_granule")
 
 
 func has_fur() -> bool:

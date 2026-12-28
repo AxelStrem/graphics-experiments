@@ -8,8 +8,9 @@
 //   - with INSIDE it draws the box's back faces, for a camera in the box, which sees no front
 //     of it. Such a pass draws nothing for a camera outside, and casts no shadow;
 //   - with WRAP it crosses what is empty of the box on a grid made each frame (life_wrap.gdshaderinc);
+//   - with FIRST_PASS rays start from where a pass of fewer rays found that nothing is nearer (life_first.gdshaderinc);
 //   - with GRANULE it reads one picture of a bud in place of a cone's finer buds (granule_buds.gdshaderinc). That
-//     has FIRST_PASS too: rays start from where a pass of fewer rays found that nothing is nearer (life_first.gdshaderinc).
+//     has FIRST_PASS too.
 #include "res://Experiments/RayMarch/sdf_life.gdshaderinc"
 #include "res://Experiments/RayMarch/life_pose.gdshaderinc"
 #ifdef GRANULE
@@ -72,7 +73,7 @@ float wrap_room(vec3 p) {
 
 #ifdef FIRST_PASS
 // What that pass found, and from where: the camera in the box's own units, its axes (right, down, ahead), and half of
-// the view's width at a distance of 1. RayMarchGranule tells them.
+// the view's width at a distance of 1. RayMarchFirst tells them.
 uniform sampler2D first_pass : filter_nearest, repeat_disable;
 uniform bool first_drawn = false;
 uniform vec3 first_eye;

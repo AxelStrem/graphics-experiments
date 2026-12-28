@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 kind = 6
+first_pass = true
 hull_size = Vector3(1.85, 1.95, 0.85)
 solid_part = Vector2(0.4, 1.4)
 max_steps = 96

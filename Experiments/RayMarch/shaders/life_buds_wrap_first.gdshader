@@ -1,0 +1,8 @@
+// Written by tools/gen_shaders.py; see raymarch_life.gdshaderinc.
+shader_type spatial;
+render_mode depth_prepass_disabled, depth_behind;
+
+#define LIFE_BUDS
+#define WRAP
+#define FIRST_PASS
+#include "res://Experiments/RayMarch/raymarch_life.gdshaderinc"

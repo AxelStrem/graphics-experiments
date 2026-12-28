@@ -10,6 +10,7 @@ solid_part = Vector2(0.16, 1.5)
 max_steps = 96
 relaxation = 0.85
 wrap_texels = 64
+first_pass = true
 spine_length = Vector2(0.82, 1.38)
 spine_shrink = Vector2(0.95, 0.82)
 spine_from = Vector2(-0.05, 1)

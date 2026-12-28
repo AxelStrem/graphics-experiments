@@ -6,6 +6,7 @@
 script = ExtResource("1")
 kind = 0
 wrap_texels = 64
+first_pass = true
 hull_size = Vector3(2.0, 1.2, 2.0)
 arm_count = 7
 arm_rings = 2

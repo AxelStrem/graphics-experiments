@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 kind = 4
+first_pass = true
 hull_size = Vector3(1.25, 0.8, 1.25)
 petal_length = 0.62
 petal_rings = 8

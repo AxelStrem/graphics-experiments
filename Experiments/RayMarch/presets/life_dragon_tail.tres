@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 kind = 5
+first_pass = true
 arm_detail = 3
 body_detail = 3
 hull_size = Vector3(3, 2.7, 1.9)

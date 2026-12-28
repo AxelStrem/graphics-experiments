@@ -4368,6 +4368,43 @@ The medians of rounds that take all in turn, on a shared and hot GPU: compare th
   same picture but for rounding. In the garden that alone takes off 10 to 21%, and the wraps up to 11% more;
   seen from above, where all is small, they cost 4% instead.
 
+### A first pass for living things
+
+From close by, rays spend much of their time on the way to the thing. With `first_pass` in a `RayMarchLifePreset`, a picture a third of
+the size each way first finds how far all the rays near each other may go at once (`raymarch_first.gd`, `life_first.gdshaderinc`,
+`granule_first.gdshaderinc`), and the full rays start there. It works beside a wrap too. It is on for `life_lotus`, `life_succulent`, `life_vine`,
+`life_seahorse`, `life_sea_dragon`, `life_ammonite`, `life_tendril`, `life_dragon_tail`, `life_romanesco`, `life_fern`, `life_fern_night` and `life_basilisk`;
+the default is off. Fur, and a `CREATURE` with a `skin`, cannot have it.
+
+GPU ms at 1920x1080, one thing on the ground, the pass itself and the ground included; and in how many places of 16 x 16 pixels something is
+missing in 12 pictures (`holes`):
+
+| | from 0.4 m, without | with | | in its box, without | with | | places missing, without | with |
+|---|---|---|---|---|---|---|---|---|
+| `life_succulent` | 59.0 | 33.1 | -44% | 50.3 | 34.6 | -31% | 50 | 15 |
+| `life_lotus` | 47.4 | 27.5 | -42% | 53.1 | 36.4 | -31% | 18 | 1 |
+| `life_vine` | 37.7 | 23.9 | -37% | 27.4 | 18.6 | -32% | 37 | 4 |
+| `life_seahorse` | 63.1 | 47.5 | -25% | 48.9 | 36.0 | -26% | 19 | 17 |
+| `life_sea_dragon` | 109.1 | 86.3 | -21% | 71.7 | 59.4 | -17% | 29 | 23 |
+| `life_ammonite` | 37.9 | 30.6 | -19% | 20.9 | 15.8 | -24% | 53 | 52 |
+| `life_tendril` | 49.7 | 40.4 | -19% | 41.2 | 38.9 | -6% | 18 | 6 |
+| `life_dragon_tail` | 11.2 | 9.4 | -16% | 7.8 | 7.2 | -8% | 0 | 0 |
+| `life_romanesco` | 31.6 | 27.0 | -14% | 25.4 | 21.9 | -14% | 254 | 172 |
+| `life_fern` | 48.5 | 42.3 | -13% | 60.2 | 54.6 | -9% | 10 | 1 |
+| `life_basilisk` | 39.2 | 34.9 | -11% | 58.9 | 52.8 | -10% | 2 | 1 |
+| `life_fern_night` | 49.5 | 44.2 | -11% | 94.9 | 73.8 | -22% | 18 | 18 |
+
+The GPU was hot and shared with other work: compare within a row. Two timings of the same differed by up to about 8%.
+
+- **Fewer pieces go missing**, as rays no longer use up their steps on the way.
+- **Only from close by.** It is drawn from where the thing is 1.6 times as large as the view is high (`LEAST`). Where a form only just fills the
+  view, the pass cost as much as it saved, or up to 40% more, beside a wrap most of all.
+- **It goes by `trap.z` as the march does**: the distance is that of the nearest arms alone, and that says how far the others are at least.
+- **Without it, for a reason:** `life_buds_ember` saves 5%, `life_pangolin` 6%, the furs 2 to 6%, `life_glowchain` 12% from 0.4 m but loses 17% in its box, `life_hydra` and
+  `life_jelly` gain nothing sure from 0.4 m. `life_anemone` and `life_colony` lose more pieces with it (9 places for 5, 48 for 20); `life_crawler` too (2 for 1).
+- **In place of the wrap** it is worse than beside it for all but the seahorse, where the two are level.
+- To compare: `life_test.gd -- cost|holes|walk --preset <a,b> --vary first_pass=false`, or `=true` for one without.
+
 ### Impostors for hundreds of living things
 
 With `impostor` on, a `FractalObject` with a living preset is drawn as a picture of itself once it is less than 140 pixels
@@ -4530,7 +4567,7 @@ The two walls there show the tiles of the trial, which do not pay (below).
 - **It is drawn when the game runs** (`raymarch_granule.gd`), once for all things of the same shape, and again if the shape changes. Until it is there the thing is marched as without.
   The frame that reads it back takes about 0.05 to 0.1 s.
 - **The first pass** (`life_first.gdshaderinc`, `granule_first.gdshaderinc`), at a third of the size each way, follows a ray for all the pixels it covers, as far as nothing is near. The full rays
-  start there. It is drawn only while the thing is at least a fifth as large as the view is high.
+  start there. It is drawn only while the thing is at least a fifth as large as the view is high. Forms without granules can have one of their own (above).
 - **The seams** between buds are about a pixel wide when marched, however near one is. So they are drawn into each mipmap, as wide as its texels (`granule_seam`).
 - **No wrap** (`wrap_texels`) goes with it, and in the editor all is marched.
 

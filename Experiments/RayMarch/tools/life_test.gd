@@ -33,7 +33,7 @@ extends SceneTree
 ## --vary <change,change> has still, walk, holes, count and cost compare the presets as they are with each of these changes
 ## instead of the sizes of wrap: a preset's property, a shader's parameter, or in capitals a #define for its
 ## shaders, more than one joined by +, as in relaxation=1.0,creep=0.1+max_steps=48. One that changes nothing, x=1,
-## shows how far two timings of the same are apart.
+## shows how far two timings of the same are apart. first_pass=false takes the first pass away (raymarch_first.gd).
 ##
 ## --set changes the presets, and --param the shader's parameters, for trying things out.
 
@@ -429,20 +429,23 @@ func _put_way(under: Node, title: String, way: Dictionary, still := false, seed_
 		else:
 			o._set_all(key, way[key])
 	if defines != "":
-		var first: ShaderMaterial = o.get_carved_material()
-		for mat: ShaderMaterial in [first, first.next_pass]:
-			var code := mat.shader.code.replace("#define LIFE_", defines + "#define LIFE_")
-			if not _defined.has(code):
-				_defined[code] = Shader.new()
-				_defined[code].code = code
-			mat.shader = _defined[code]
+		var carved: ShaderMaterial = o.get_carved_material()
+		for mat: ShaderMaterial in [carved, carved.next_pass]:
+			mat.shader = _shader_of(mat.shader.code.replace("#define LIFE_", defines + "#define LIFE_"))
 	return o
+
+
+func _shader_of(code: String) -> Shader:
+	if not _defined.has(code):
+		_defined[code] = Shader.new()
+		_defined[code].code = code
+	return _defined[code]
 
 
 ## One with steps a quarter as long as the preset's own, and no wrap, to compare the others with.
 func _put_reference(under: Node, title: String, still := false, seed_of := 0.0) -> FractalObject:
 	var p := _preset(title, still)
-	return _put_way(under, title, {"wrap_texels": 0, "relaxation": p.relaxation * 0.25, "max_steps": 1500, "creep": 0.0}, still, seed_of)
+	return _put_way(under, title, {"wrap_texels": 0, "first_pass": false, "relaxation": p.relaxation * 0.25, "max_steps": 1500, "creep": 0.0}, still, seed_of)
 
 
 ## As _stage(), but with a plain sky: the clouds move between two pictures.
@@ -613,7 +616,7 @@ func _holes() -> void:
 		for way in ways:
 			var exact := way.duplicate()
 			exact.merge(_against, true)
-			exact.merge({"wrap_texels": 0, "relaxation": p.relaxation * 0.2, "max_steps": 1500, "creep": 0.0}, true)
+			exact.merge({"wrap_texels": 0, "first_pass": false, "relaxation": p.relaxation * 0.2, "max_steps": 1500, "creep": 0.0}, true)
 			var pair: Array[FractalObject] = [_put_way(stage[0], title, exact, true), _put_way(stage[0], title, way, true)]
 			for o in pair:
 				o.shadows = FractalObject.Shadows.FULL
@@ -624,6 +627,7 @@ func _holes() -> void:
 			var frames := 0
 			var worst := 0
 			var off := 0.0
+			var blocks := 0
 			for f in FRAMES:
 				var angle := f * 2.4
 				var out := lerpf(0.25, 0.6, fmod(f * 0.618, 1.0))
@@ -644,11 +648,12 @@ func _holes() -> void:
 				places += int(got[3])
 				frames += int(got[3] > 0.0)
 				off += got[1] / FRAMES
+				blocks += _blocks_off(numbers[0], numbers[1], size.x)
 				if got[3] > worst:
 					worst = int(got[3])
 					for k in 2:
 						pictures[k].save_png(_out.path_join("holes_%s_%s%s.png" % [title, way.name.replace(" ", "_"), "_exact" if k == 0 else ""]))
-			print("life_test: holes %-16s %-32s %4d places, in %2d of %d pictures, %3d at worst; %.3f%% of the pixels are off" % [title, way.name, places, frames, FRAMES, worst, off])
+			print("life_test: holes %-16s %-32s %4d places, in %2d of %d pictures, %3d at worst; %.3f%% of the pixels are off, %d whole blocks of 4 x 4" % [title, way.name, places, frames, FRAMES, worst, off, blocks])
 			for o in pair:
 				o.free()
 	stage[0].free()
@@ -681,6 +686,21 @@ func _compare(reference: PackedInt32Array, none: PackedInt32Array, with: PackedI
 		got[4] += int(more <= -64)
 		got[5] = maxf(got[5], more)
 	return got
+
+
+## How many blocks of 4 x 4 pixels are off in all of them: a ray of a first pass that went too far would miss something for as many.
+func _blocks_off(a: PackedInt32Array, b: PackedInt32Array, wide: int) -> int:
+	var blocks := 0
+	for y in range(0, a.size() / wide - 3, 4):
+		for x in range(0, wide - 3, 4):
+			var all := 1
+			for k in 16:
+				var i := (y + k / 4) * wide + x + k % 4
+				if a[i] == b[i] or _far_off(a[i], b[i]) == 0:
+					all = 0
+					break
+			blocks += all
+	return blocks
 
 
 func _far_off(a: int, b: int) -> int:
@@ -819,24 +839,25 @@ func _cost() -> void:
 				report += "  %s %.2f" % ["ground" if g == 0 else ways[g - 1].name, middle.x]
 				if middle.y > 0.0:
 					report += " (%.2f)" % middle.y
-			print("life_test: cost %-14s %-8s ms, and of that the wraps: %s, %d of %d rounds" % [title, v, report, good.size(), rounds.size()])
+			print("life_test: cost %-14s %-8s ms, and of that the wraps and first passes: %s, %d of %d rounds" % [title, v, report, good.size(), rounds.size()])
 		for group in groups:
 			group.free()
 
 
 func _measure_wraps(all: Array) -> void:
 	for o: Node in all:
-		if o is FractalObject and o._wrap != null:
-			RenderingServer.viewport_set_measure_render_time(o._wrap.get_viewport_rid(), true)
+		for of: SubViewport in [o._wrap, o._first] if o is FractalObject else []:
+			if of != null:
+				RenderingServer.viewport_set_measure_render_time(of.get_viewport_rid(), true)
 
 
-## What the wraps that were drawn took, in GPU ms.
+## What the wraps and the first passes that were drawn took, in GPU ms.
 func _wraps_ms(all: Array) -> float:
 	var ms := 0.0
 	for o: Node in all:
-		var w := o._wrap as RayMarchWrap if o is FractalObject else null
-		if w != null and w.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
-			ms += RenderingServer.viewport_get_measured_render_time_gpu(w.get_viewport_rid())
+		for of: SubViewport in [o._wrap, o._first] if o is FractalObject else []:
+			if of != null and of.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+				ms += RenderingServer.viewport_get_measured_render_time_gpu(of.get_viewport_rid())
 	return ms
 
 
@@ -1070,8 +1091,63 @@ func _check_varyings() -> void:
 	OS.remove_logger(errors)
 
 
+## What FractalObject promises of a first pass: one with leaves, one with arms and a wrap.
+func _check_first_pass() -> void:
+	var size := Vector2i(960, 540)
+	var stage := _plain(size)
+	var vp: SubViewport = stage[0]
+	for title: String in ["life_lotus", "life_tendril"]:
+		var p := _preset(title, true)
+		p.first_pass = true
+		var o := _put(vp, p)
+		_open(o, 1.0)
+		var h := p.hull_size
+		_look(stage[1], Vector3(0.6, 1.2, 0.8) * h, Vector3(0, 0.42, 0) * h, 75.0)
+		await _picture(vp)
+		_holds("%s has a first pass, which is not drawn for one that is not close" % title, o._first != null and o._first.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+		for way: String in ["", " with FSR 1", " turned and scaled", " from within its box"]:
+			ViewScaling.apply(vp, "fsr1" if "FSR" in way else "off", 0.5 if "FSR" in way else 1.0)
+			o.transform = Transform3D(Basis(), Vector3(0, h.y * 0.5, 0))
+			_look(stage[1], Vector3(0.05, 0.8, 0.7) * h, Vector3(0, 0.4, 0) * h, 60.0)
+			if "scaled" in way:
+				o.transform = Transform3D(Basis(Vector3(1, 0.3, 0.2).normalized(), 0.3).scaled(Vector3.ONE * 1.3), Vector3(0.05, h.y * 0.6, -0.1))
+			elif "within" in way:
+				_look(stage[1], Vector3(0.1, 0.9, 0.3) * h, Vector3(0, 0.3, 0) * h, 60.0)
+			o._first.first_pass = true
+			var with := await _picture(vp, 12)
+			var drawn: bool = o.get_carved_material().get_shader_parameter("first_drawn")
+			o._first.first_pass = false
+			var without := await _picture(vp, 8)
+			with.convert(Image.FORMAT_RGBA8)
+			without.convert(Image.FORMAT_RGBA8)
+			var numbers := [with.get_data().to_int32_array(), without.get_data().to_int32_array()]
+			# What it changes is mostly what was missing without it.
+			var blocks := _blocks_off(numbers[0], numbers[1], size.x)
+			_holds("  it is drawn, and changes little%s (%d of %d blocks)" % [way, blocks, size.x * size.y / 16], drawn and blocks < 0.005 * size.x * size.y / 16)
+		# The other camera's rays do not start where this one's may.
+		var beside := SubViewport.new()
+		beside.size = Vector2i(480, 270)
+		beside.world_3d = vp.find_world_3d()
+		beside.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(beside)
+		var second := Camera3D.new()
+		second.near = 0.02
+		beside.add_child(second)
+		_look(second, Vector3(-0.5, 0.9, 0.7) * h, Vector3(0, 0.4, 0) * h, 60.0)
+		var there := await _picture(beside, 8)
+		o._first.first_pass = true
+		_holds("  a second camera sees it as without", there.get_data() == (await _picture(beside, 8)).get_data())
+		beside.free()
+		p.first_pass = false
+		o.build()
+		_holds("  switched off, it has none", o._first == null and not "FIRST_PASS" in o.get_carved_material().shader.code)
+		o.free()
+	vp.free()
+
+
 func _check() -> void:
 	await _check_varyings()
+	await _check_first_pass()
 	var vp := _viewport(Vector2i(480, 480))
 	var cam := Camera3D.new()
 	cam.near = 0.05

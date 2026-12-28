@@ -57,6 +57,11 @@ func _ready() -> void:
 		for right: bool in [false, true]:
 			var object := station.get_node("Granules" if right else "Marched") as FractalObject
 			(_granules if right else _marched).append(object)
+			if not right and object.preset is RayMarchLifePreset:
+				# Plain marching is what granules are compared with, as in README.md.
+				object.preset = object.preset.duplicate()
+				(object.preset as RayMarchLifePreset).first_pass = false
+				object.build()
 			object.built.connect(_dress.bind(object, right))
 			_dress(object, right)
 	_show()

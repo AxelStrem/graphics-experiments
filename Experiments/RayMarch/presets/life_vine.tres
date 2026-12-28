@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 kind = 2
+first_pass = true
 hull_size = Vector3(1.8, 4.2, 1.8)
 column = Vector3(0, 0, 0.5)
 vine_height = 4.0

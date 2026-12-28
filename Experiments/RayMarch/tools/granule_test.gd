@@ -352,6 +352,7 @@ func _put(title: String) -> void:
 	p.life_rate = 0.0
 	p.life_sway = _sway
 	p.wrap_texels = 0
+	p.first_pass = false
 	_thing = FractalObject.new()
 	var box := BoxMesh.new()
 	box.size = p.hull_size
