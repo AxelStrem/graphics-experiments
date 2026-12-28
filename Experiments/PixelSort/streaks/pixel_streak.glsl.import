@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b0iaq6jecjxgq"
+path="res://.godot/imported/pixel_streak.glsl-c1ca69b51aeb21c4bf8a43c8aafc42b2.res"
+
+[deps]
+
+source_file="res://Experiments/PixelSort/streaks/pixel_streak.glsl"
+dest_files=["res://.godot/imported/pixel_streak.glsl-c1ca69b51aeb21c4bf8a43c8aafc42b2.res"]
+
+[params]
+

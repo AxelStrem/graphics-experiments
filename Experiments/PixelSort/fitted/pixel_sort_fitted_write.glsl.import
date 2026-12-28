@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dtyiapyq76wnp"
+path="res://.godot/imported/pixel_sort_fitted_write.glsl-898132eeda4844fcbf289c8c92e4d0ac.res"
+
+[deps]
+
+source_file="res://Experiments/PixelSort/fitted/pixel_sort_fitted_write.glsl"
+dest_files=["res://.godot/imported/pixel_sort_fitted_write.glsl-898132eeda4844fcbf289c8c92e4d0ac.res"]
+
+[params]
+

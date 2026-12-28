@@ -1,0 +1,17 @@
+// Which pixels are sorted: those between two brightnesses, and in the sky or not. The rest
+// stay where they are. Include after res://PostFX/postfx_inc.glslinc, with these defined:
+//   MASK_LOW, MASK_HIGH   grey levels, 0 to 1
+//   MASK_FLAGS            1: outside the two rather than between; 2: not the sky;
+//                         4: the sky alone
+
+bool in_mask(ivec2 pixel) {
+	int flags = MASK_FLAGS;
+	if ((flags & 6) != 0 && postfx_is_sky(postfx_depth_at(pixel)) == ((flags & 2) != 0)) {
+		return false;
+	}
+	// The colour is linear light: about the grey level seen. A MASK_HIGH of 1 is no limit, as
+	// HDR light goes on above it.
+	float grey = pow(max(postfx_luma(texelFetch(color_copy, pixel, 0).rgb), 0.0), 1.0 / 2.2);
+	bool between = grey >= MASK_LOW && (grey <= MASK_HIGH || MASK_HIGH >= 1.0);
+	return between != ((flags & 1) != 0);
+}

@@ -1,0 +1,9 @@
+// The crawl's parameters, as PixelCrawlEffect._get_params packs them. Include after
+// res://PostFX/postfx_inc.glslinc.
+
+#define ALONG ivec2(pc.p0.xy)
+#define DESCENDING (pc.p0.z > 0.5)
+#define REFRESH pc.p0.w
+#define MASK_LOW pc.p1.x
+#define MASK_HIGH pc.p1.y
+#define AMOUNT pc.p1.z

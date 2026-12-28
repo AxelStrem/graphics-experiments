@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://275uas3hpb7j"
+path="res://.godot/imported/pixel_crawl.glsl-df6091f6b410491463691c7d6f7e0a10.res"
+
+[deps]
+
+source_file="res://Experiments/PixelSort/crawl/pixel_crawl.glsl"
+dest_files=["res://.godot/imported/pixel_crawl.glsl-df6091f6b410491463691c7d6f7e0a10.res"]
+
+[params]
+

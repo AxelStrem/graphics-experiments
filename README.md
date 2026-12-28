@@ -246,6 +246,10 @@ the capture runs the new one.
 | BSP partition | `Experiments/Partition/bsp/bsp_effect.gd` | `Scenes/Experiments/PartitionBSP/` | `Screenshots/partition_bsp/` (and `_crossfade`, `_s512`, `_regions`) |
 | Delaunay partition | `Experiments/Partition/delaunay/delaunay_effect.gd` | `Scenes/Experiments/PartitionDelaunay/`, `PartitionDelaunayFlat/` | `Screenshots/partition_delaunay/` (and `_flat`, `_wire`) |
 | Pixel sorting | `Experiments/PixelSort/pixel_sort_effect.gd` | `Scenes/Experiments/PixelSort/`, `PixelSortVoronoi/`, `PixelSortScreen/` | `Screenshots/pixel_sort/`, `pixel_sort_voronoi/`, `pixel_sort_screen/`, `pixel_sort_looks.png` |
+| Pixel sorting, streaks | `Experiments/PixelSort/streaks/pixel_streak_effect.gd` | `Scenes/Experiments/PixelSortStreaks/`, `PixelSortOutlines/` | `Screenshots/pixel_sort_streaks/`, `pixel_sort_outlines/`, `pixel_sort_more_looks.png` |
+| Pixel sorting, masked grains | `Experiments/PixelSort/pixel_sort_effect.gd` | `Scenes/Experiments/PixelSortMasked/` | `Screenshots/pixel_sort_masked/` |
+| Pixel sorting, fitted cells | `Experiments/PixelSort/fitted/pixel_sort_fitted_effect.gd` | `Scenes/Experiments/PixelSortFitted/` | `Screenshots/pixel_sort_fitted/` |
+| Pixel sorting, spread over time | `Experiments/PixelSort/crawl/pixel_crawl_effect.gd` | `Scenes/Experiments/PixelSortCrawl/` | `Screenshots/pixel_sort_crawl/` |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/`, `NeuralImpostorVnet/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/`, `neural_impostor_vnet/` |
 
 ### Tetromino mosaic
@@ -1657,6 +1661,8 @@ too), 4 above. The buffers take 24 bytes a pixel: 50 MB at 1080p, 199 MB at 4K.
   saturation or depth; `descending` turns the order round.
 - `hue_bits`: gives the low bits of the brightness key to the hue. See "In motion".
 - `amount` blends with the frame as it was, and `line_px` draws a dark line between grains.
+- `low`, `high`, `invert`, `sky`: a mask. Only pixels between two grey levels, or in the sky
+  or out of it, are sorted; see "Masked grains" below.
 - `view = GRAINS` colours the grains at random.
 
 **What it costs.** GPU times on an RTX 3090 in ms: the median over the RuinsVista
@@ -1730,6 +1736,93 @@ DesertCamp in `pixel_sort/` and `pixel_sort_screen/`):
 | Whole screen, `hue_bits` 0 | 6.59 | 21.7 % |
 | Whole screen, `hue_bits` 6 | 4.93 | 13.1 % |
 | Whole screen, `hue_bits` 9 | 2.76 | 4.2 % |
+
+### Pixel sorting: streaks, masks and other ways
+
+Four more ways to sort the frame's pixels. `Screenshots/pixel_sort_more_looks.png` shows them
+on two shots.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/streaks/pixel_streak_effect.gd res://Scenes/Experiments/PixelSortStreaks
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/streaks/pixel_streak_effect.gd res://Scenes/Experiments/PixelSortOutlines --set angle_degrees=-35.0 --set depth_edge=0.05
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/pixel_sort_effect.gd res://Scenes/Experiments/PixelSortMasked --set grains=1 --set path=1 --set high=0.6
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/fitted/pixel_sort_fitted_effect.gd res://Scenes/Experiments/PixelSortFitted --set cells=512
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/crawl/pixel_crawl_effect.gd res://Scenes/Experiments/PixelSortCrawl
+```
+
+**Streaks** (`PixelStreakEffect`) are the pixel sorting of glitch art. Along lines at any
+angle, each run of pixels between two grey levels (`low`, `high`) is put in order, and the
+rest of the picture stays.
+
+- `depth_edge` breaks runs where the depth does. This is the best look of all of them: every
+  object keeps its outline and is filled with strokes, like a painting. Without it, dark and
+  bright things are drawn out over the whole frame.
+- `max_length` cuts long runs, at places that differ from line to line but not from frame to
+  frame. `invert` and `sky` choose what is sorted, for example the sky alone.
+- The lines need no list of their pixels: the frame is sheared, so that a pixel's place on its
+  line is worked out from its position. A line that leaves the frame goes on at the other
+  side, as a new run.
+- A run is known by the address of its first pixel. Together with a colour that does not fit
+  in the sort's 32-bit key, so there are two sorts: by colour, then by run. The radix sort is
+  stable, so the runs keep the order of colour.
+
+**Masked grains** are `PixelSortEffect` with `low`, `high`, `invert` or `sky` set. Pixels
+outside the mask stay in place and the others fill what is left of their grain's path. The
+path list is not sorted again: one pass of the sort splits it into the pixels in the mask and
+the rest. The scenes sort only the darker pixels, so shade and dark things turn to cells while
+sunlit ground stays plain.
+
+**Cells that follow the picture** (`PixelSortFittedEffect`) sorts inside the cells of the
+[Voronoi partition](#voronoi-partition), which move onto the picture's edges. Objects keep their
+shapes much better than with fixed cells. Small and shrinking cells show as dark round blots.
+Whatever moves the cells (`speed`, `cells`, ...) works as there.
+
+**Sorting spread over time** (`PixelCrawlEffect`) does no full sort. It keeps a picture, puts
+in a random share of the new frame's pixels each frame (`refresh`), and swaps neighbours
+`steps` times. It looks like chalk or pastel, and smears when the camera moves. It is grainy
+and never still, and with a low `refresh` the scene is lost in motion. Blending the new
+frame in, rather than replacing pixels, only looked like motion blur.
+
+**Tried and dropped: a histogram instead of the sort.** Each grain's pixels were counted in 64
+bins of brightness, and each place on the path took the mean colour of the bin with its rank.
+The picture is nearly the same, a little softer. It was hardly cheaper: 0.81 ms against 0.92 ms at
+1080p and 2.92 ms against 3.14 ms at 4K, as counting a pixel costs about as much as sorting it.
+
+**What it costs.** GPU times on an RTX 3090 in ms, the median over the RuinsVista flythrough
+(stepped, 2 s), the lower of two runs, which agreed within 5 %. The card was cool but lightly
+loaded, so it kept its clocks low (0.5 to 1.7 GHz): compare the rows here with each other, not
+with the table above. The Voronoi cells of that table are here too.
+
+| Effect | 1080p before the sort | 1080p sort | 1080p total | 4K before the sort | 4K sort | 4K total |
+| --- | --- | --- | --- | --- | --- | --- |
+| 512 Voronoi cells, no mask | 0.08 | 0.64 | 0.91 | 0.26 | 2.21 | 3.09 |
+| Masked grains | 0.38 | 0.64 | 1.16 | 1.29 | 2.14 | 3.88 |
+| Streaks | 0.29 | 1.12 | 1.58 | 1.36 | 3.40 | 5.30 |
+| Streaks inside outlines | 0.58 | 1.12 | 1.87 | 2.41 | 3.22 | 6.14 |
+| Fitted cells | 1.69 | 0.65 | 2.54 | 4.45 | 1.87 | 6.87 |
+| Spread over time, 32 steps | - | 1.72 | 1.83 | - | 5.95 | 6.25 |
+
+"Before the sort" finds the runs, splits the path list by the mask, or fits the cells and sorts
+their paths.
+
+**In motion** only the crawl flickers. A clip's change from frame to frame, as measured above:
+
+| 720p, 5 s | Median change a frame, grey levels | Pixels changing by over 16 levels, median |
+| --- | --- | --- |
+| RuinsVista: untouched | 2.43 | 4.2 % |
+| Streaks | 2.64 | 3.7 % |
+| Streaks inside outlines | 2.69 | 4.1 % |
+| Masked grains | 2.38 | 3.9 % |
+| Fitted cells | 2.21 | 3.4 % |
+| Spread over time | 5.10 | 6.8 % |
+| DesertCamp: untouched | 14.92 | 25.9 % |
+| Streaks inside outlines | 14.50 | 24.7 % |
+
+`pixel_sorter.gd` holds what the effects share: the lists, the radix sort, and the
+`PIXELSORT_SET`, `PIXELSORT_PASS_TIMES` and `PIXELSORT_CHECK` variables, which work with all of
+them (there is no sort to check in the crawl). The streaks' `view = FAULTS` shows in red a
+pixel out of order. After editing a `.glslinc` here, delete `.godot/imported/pixel_*` before
+`--import`.
 
 ## Neural impostors
 

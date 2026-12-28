@@ -8,21 +8,25 @@ layout(local_size_x = 256) in;
 
 layout(set = 0, binding = 0, std430) restrict readonly buffer Keys { uint keys[]; };
 layout(set = 0, binding = 1, std430) restrict readonly buffer Values { uint values[]; };
-layout(set = 0, binding = 2, std430) restrict readonly buffer Grains { uint grains[]; }; // the grain in the low 20 bits
+layout(set = 0, binding = 2, std430) restrict readonly buffer Groups { uint groups[]; }; // in the low bits, of group_mask
 layout(set = 0, binding = 3, std430) restrict readonly buffer Path { uint path[]; };
 layout(set = 0, binding = 4, std430) restrict buffer Seen { uint seen[]; };
 layout(set = 0, binding = 5, std430) restrict buffer Faults {
 	uint not_once;     // pixels that are not in the result exactly once
 	uint disorder;     // keys lower than the one before
-	uint wrong_grain;  // keys whose grain is not their pixel's
-	uint mismatch;     // places whose grain is not the grain of the colour they get
+	uint wrong_group;  // keys whose group is not their pixel's
+	uint mismatch;     // places whose group is not the group of the colour they get
 };
 
 layout(push_constant, std430) uniform PushConstant {
 	uint count;
 	uint offset;      // of the result in keys and values
-	uint key_bits;    // below the grain's number
-	uint stage;       // + 2 when path[] is ready to compare with
+	uint key_bits;    // below the group's number
+	uint stage;       // + 2 when path[] is ready to compare with, + 4 when place i is pixel i
+	uint skip_from;   // pixels of this group and above are left out of the picture
+	uint group_mask;
+	uint pad0;
+	uint pad1;
 } pc;
 
 void main() {
@@ -45,9 +49,13 @@ void main() {
 	if (i > 0u && keys[pc.offset + i - 1u] > key) {
 		atomicAdd(disorder, 1u);
 	}
-	if (value >= pc.count || key >> pc.key_bits != (grains[value] & 0xfffffu)) {
-		atomicAdd(wrong_grain, 1u);
-	} else if (pc.stage >= 2u && ((grains[path[i]] ^ grains[value]) & 0xfffffu) != 0u) {
+	uint group = key >> pc.key_bits;
+	if (group >= pc.skip_from) {
+		return;
+	}
+	if (value >= pc.count || group != (groups[value] & pc.group_mask)) {
+		atomicAdd(wrong_group, 1u);
+	} else if (pc.stage >= 2u && group != (groups[pc.stage >= 4u ? i : path[i]] & pc.group_mask)) {
 		atomicAdd(mismatch, 1u);
 	}
 }

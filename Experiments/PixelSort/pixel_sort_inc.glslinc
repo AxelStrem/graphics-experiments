@@ -13,10 +13,18 @@
 #define SORT_KEY (int(pc.p2.x) & 7)
 #define DESCENDING ((int(pc.p2.x) & 8) != 0)
 #define HUE_BITS (int(pc.p2.x) >> 4)
-#define VIEW int(pc.p2.y)
+#define VIEW (int(pc.p2.y) & 3)
+// The mask (pixel_sort_mask.glslinc). Without one every pixel is sorted.
+#define MASKED ((int(pc.p2.y) & 32) != 0)
+#define MASK_FLAGS ((int(pc.p2.y) >> 2) & 7)
+#define MASK_LOW (float((int(pc.p2.y) >> 6) & 255) / 255.0)
+#define MASK_HIGH (float((int(pc.p2.y) >> 14) & 255) / 255.0)
 // Bits of a colour key: the grain's number in the high ones, the pixel's key in the low.
 #define GRAIN_BITS int(pc.p2.z)
 #define KEY_BITS int(pc.p2.w)
+// With a mask, the grain number of the pixels outside it: above all others, so that they
+// come last in both lists.
+#define NO_GRAIN ((1u << uint(GRAIN_BITS)) - 1u)
 #define DRIFT_PHASE pc.p3.x
 #define SEED uint(pc.p3.y)
 #define AMOUNT pc.p3.z

@@ -1,0 +1,22 @@
+// Shared by the shaders of the sort inside fitted cells: the parameters, as
+// PixelSortFittedEffect._get_params packs them. The first eight are voronoi.glsl's.
+// Include after res://PostFX/postfx_inc.glslinc.
+
+#define SITE_SLOTS int(pc.p0.x)
+#define BUCKETS ivec2(pc.p0.yz)
+#define BUCKET_SIDE pc.p0.w
+#define VIEW int(pc.p1.y)
+#define LINE_PX pc.p1.z
+#define LINE_DARKENING pc.p1.w
+#define SORT_KEY (int(pc.p2.z) & 7)
+#define DESCENDING ((int(pc.p2.z) & 8) != 0)
+#define HUE_BITS (int(pc.p2.z) >> 4)
+#define CELL_BITS int(pc.p2.w)
+#define KEY_BITS int(pc.p3.x)
+#define AMOUNT pc.p3.y
+#define TURNS pc.p3.z
+
+// cells[]: the pixel's cell in the low 13 bits, and above them its distance to the cell's
+// outline in 1/16 pixel.
+#define CELL_ID(packed) ((packed) & 0x1fffu)
+#define CELL_EDGE(packed) (float((packed) >> 13u) / 16.0)

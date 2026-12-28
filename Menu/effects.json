@@ -59,6 +59,31 @@
 							"title": "The whole screen",
 							"description": "All the frame's pixels sorted at once along one Hilbert curve, by brightness and then hue.",
 							"folder": "res://Scenes/Experiments/PixelSortScreen"
+						},
+						{
+							"title": "Streaks",
+							"description": "Glitch-art pixel sorting: in every column, runs of middling brightness sorted from dark to bright.",
+							"folder": "res://Scenes/Experiments/PixelSortStreaks"
+						},
+						{
+							"title": "Streaks inside outlines",
+							"description": "Slanted streaks that stop where the depth breaks, so objects keep their shapes, like brush strokes.",
+							"folder": "res://Scenes/Experiments/PixelSortOutlines"
+						},
+						{
+							"title": "Voronoi cells, dark pixels only",
+							"description": "Inset spirals of the darker pixels alone; the bright ones stay where they are.",
+							"folder": "res://Scenes/Experiments/PixelSortMasked"
+						},
+						{
+							"title": "Cells that follow the picture",
+							"description": "About 512 cells fitted to the frame's edges as it moves, each sorted along a spiral of its shape.",
+							"folder": "res://Scenes/Experiments/PixelSortFitted"
+						},
+						{
+							"title": "Sorting spread over time",
+							"description": "A few swaps a frame on a picture kept from frame to frame: grainy chalk that smears as you move.",
+							"folder": "res://Scenes/Experiments/PixelSortCrawl"
 						}
 					]
 				},

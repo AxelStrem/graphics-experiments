@@ -1,7 +1,10 @@
 // Common declarations of the PostFX compute shaders: the bindings and push constant that
 // res://PostFX/postfx_effect.gd fills. Include it after #version.
 
+// A pass that is not run over 8 x 8 blocks of pixels defines this and gives its own.
+#ifndef POSTFX_OWN_LOCAL_SIZE
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+#endif
 
 layout(rgba16f, set = 0, binding = 0) uniform restrict image2D color;
 layout(set = 0, binding = 1) uniform sampler2D depth_tex;

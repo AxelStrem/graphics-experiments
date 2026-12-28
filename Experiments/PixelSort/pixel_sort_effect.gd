@@ -14,6 +14,8 @@ extends PostFXEffect
 ##   1. pixel_sort_keys.glsl: a key a pixel;
 ##   2. GDGS's radix sort (addons/gdgs, used as it is), 8 bits a pass;
 ##   3. pixel_sort.glsl: the colours written along the paths.
+## With a mask, the pixels outside it stay where they are and only the others are sorted. The
+## path list is then split into the two each frame, with one pass of the sort.
 ##
 ## PIXELSORT_SET="name=value,..." overrides parameters, PIXELSORT_PASS_TIMES=<file> writes
 ## each pass's GPU time a frame, and PIXELSORT_CHECK=1 counts faults in the sorts and prints
@@ -26,15 +28,11 @@ enum Grains { TRIANGLES, VORONOI, SQUARES, SCREEN }
 ## grain's own outline. LINEAR: across the grain. HILBERT: a space-filling curve.
 enum Path { SPIRAL, INSET, LINEAR, HILBERT }
 enum SortKey { BRIGHTNESS, HUE, SATURATION, DEPTH }
+enum SkyMask { ALL, LEAVE_OUT, ONLY }
 enum View { NONE, PASS_THROUGH, GRAINS }
 
 const DIR := "res://Experiments/PixelSort/"
-const SORT_DIR := "res://addons/gdgs/runtime/render/compute/shaders/radix_sort_"
-## Keys a workgroup of the radix sort takes, and its histogram buffer: a count, 4 global
-## histograms and room for 4096 partitions' (16.7M pixels), 256 bins each.
-const SORT_PARTITION := 4096
-const SORT_HISTOGRAM_HEAD := 4 * (1 + 4 * 256)
-const SORT_HISTOGRAM_BYTES := SORT_HISTOGRAM_HEAD + 4 * 4096 * 256
+const PixelSorter := preload("res://Experiments/PixelSort/pixel_sorter.gd")
 ## Fewest bits of colour key: 256 levels a stop of brightness.
 const MIN_KEY_BITS := 12
 const PASSES := ["copy", "path", "keys", "sort", "write", "end"]
@@ -71,6 +69,15 @@ const PASSES := ["copy", "path", "keys", "sort", "write", "end"]
 ## levels of brightness told apart.
 @export_range(0, 10, 1) var hue_bits := 0
 
+@export_group("Mask")
+## Only pixels between these two grey levels are sorted (0 black, 1 white and everything
+## brighter), in steps of 1/255.
+@export_range(0.0, 1.0, 0.005) var low := 0.0
+@export_range(0.0, 1.0, 0.005) var high := 1.0
+## Sort the pixels outside the two levels instead.
+@export var invert := false
+@export var sky := SkyMask.ALL
+
 @export_group("Look")
 ## Blend from the frame as it was (0) to the sorted one (1).
 @export_range(0.0, 1.0, 0.01) var amount := 1.0
@@ -82,22 +89,15 @@ const PASSES := ["copy", "path", "keys", "sort", "write", "end"]
 ## GRAINS colours each grain at random.
 @export var view := View.NONE
 
-var _shaders := {}
-var _pipelines := {}
-## Two halves each: the sort goes from one to the other and back.
-var _keys: RID
-var _values: RID
-var _histogram: RID
+var _sorter := PixelSorter.new()
 var _grain_ids: RID
 var _path: RID
-var _seen: RID
-var _faults: RID
+## The path list with the pixels outside the mask moved to its end.
+var _masked_path: RID
 var _size := Vector2i.ZERO
 ## What the path list was last sorted for.
 var _path_state := PackedFloat32Array()
-var _env_checked := false
-var _check := false
-var _times_file: FileAccess
+var _ready := false
 
 
 func _init() -> void:
@@ -111,19 +111,29 @@ func _get_shader_path() -> String:
 
 ## Laid out as pixel_sort_inc.glslinc reads them.
 func _get_params() -> PackedFloat32Array:
-	_check_env()
+	_sorter.read_env(self, PASSES)
 	var scale := _raster_size.y / 1080.0
 	var grid := _grid()
-	var grain_bits := _bits(_grain_count(grid))
+	var masked := _masked()
+	var grain_bits := _bits(_grain_count(grid) + (1 if masked else 0))
 	var kind := mini(grains, Grains.SQUARES)
 	var phase := fmod(float(_frame) / drift_frames, 1.0) if drift_frames > 0 else 0.0
 	var reshuffles := _frame / reshuffle_frames if reshuffle_frames > 0 else 0
 	return PackedFloat32Array([
 		grid.x, grid.y, kind + 8 * path, line_darkening,
 		maxf(pitch_px * scale, 1.0), deg_to_rad(angle_degrees), angle_random, jitter,
-		sort_by + (8 if descending else 0) + 16 * hue_bits, view, grain_bits, _sort_passes(grain_bits) * 8 - grain_bits,
+		sort_by + (8 if descending else 0) + 16 * hue_bits, view + 4 * _mask_bits(masked), grain_bits, _sort_passes(grain_bits) * 8 - grain_bits,
 		phase, (seed + reshuffles) % 100000, amount, line_px * scale,
 	])
+
+
+func _masked() -> bool:
+	return low > 0.0 or high < 1.0 or invert or sky != SkyMask.ALL
+
+
+## As pixel_sort_inc.glslinc unpacks them, above the view's two bits.
+func _mask_bits(masked: bool) -> int:
+	return (1 if invert else 0) + 2 * sky + (8 if masked else 0) + 16 * roundi(low * 255.0) + 4096 * roundi(high * 255.0)
 
 
 ## The grid the grains come from, of about square cells: two triangles a cell, or one grain.
@@ -159,194 +169,88 @@ func _sort_passes(grain_bits: int) -> int:
 
 func _notification(what: int) -> void:
 	# The method calls of the script are gone by now, so the buffers are freed here inline.
+	# The sorter frees its own.
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for rid in [_keys, _values, _histogram, _grain_ids, _path, _seen, _faults]:
+		for rid in [_grain_ids, _path, _masked_path]:
 			if rid.is_valid():
 				_rd.free_rid(rid)
-		# Freeing a shader frees the pipeline made from it.
-		for rid in _shaders.values():
-			_rd.free_rid(rid)
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
-	_stamp("copy")
+	_sorter.stamp("copy")
 	super(callback_type, render_data)
-	_stamp("end")
+	_sorter.stamp("end")
 
 
 func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> void:
-	if not _ensure_passes():
+	if not _ready:
+		_ready = _sorter.setup(_rd, _load_shader, {"keys": DIR + "pixel_sort_keys.glsl"})
+		_failed = not _ready
+	if _failed:
 		return
-	if size != _size or not _keys.is_valid():
+	if size != _size or not _path.is_valid():
 		_allocate(size)
-	_log_pass_times()
+	_sorter.log_times("%d" % count, size)
 	var pixels := size.x * size.y
 	var grain_bits := int(_push[4 + 10])
 	var key_bits := int(_push[4 + 11])
 
-	_stamp("path")
+	_sorter.stamp("path")
 	# The parameters the path list depends on: the grid, the path, the bits and the motion.
 	var state := _push.slice(4, 7) + _push.slice(8, 12) + _push.slice(14, 15) + _push.slice(16, 18)
 	if state != _path_state:
 		_path_state = state
 		_make_keys(size, uniforms, 0)
-		_sort(pixels, 4)
-		_rd.buffer_copy(_values, _path, 0, 0, pixels * 4)
-		if _check:
-			_check_sort("path", pixels, 0, mini(32 - grain_bits, 31), false, frame)
+		_sorter.sort(4)
+		_rd.buffer_copy(_sorter.values, _path, 0, 0, pixels * 4)
+		if _sorter.checking:
+			_sorter.check("path", 0, mini(32 - grain_bits, 31), _grain_ids, 20, _sorter.values, 1 << 20, frame)
+	if _masked():
+		if not _masked_path.is_valid():
+			_masked_path = _zeroed_storage_buffer(pixels * 4)
+		_make_keys(size, uniforms, 2)
+		_sorter.sort(1)
+		_rd.buffer_copy(_sorter.values, _masked_path, pixels * 4, 0, pixels * 4)
 
-	_stamp("keys")
+	_sorter.stamp("keys")
 	_make_keys(size, uniforms, 1)
-	_stamp("sort")
+	_sorter.stamp("sort")
 	var passes := (grain_bits + key_bits) / 8
-	_sort(pixels, passes)
-	if _check and frame % 60 == 1:
-		_check_sort("colour", pixels, pixels * (passes % 2), key_bits, true, frame)
-	_stamp("write")
+	_sorter.sort(passes)
+	if _sorter.checking and frame % 60 == 1:
+		_sorter.check("colour", pixels * (passes % 2), key_bits, _grain_ids, 20, _path_in_use(),
+				(1 << grain_bits) - 1 if _masked() else 1 << 20, frame)
+	_sorter.stamp("write")
+
+
+func _path_in_use() -> RID:
+	return _masked_path if _masked() and _masked_path.is_valid() else _path
 
 
 func _get_extra_uniforms(_view: int) -> Array[RDUniform]:
 	if not _path.is_valid():
 		return []
-	return [
-		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5, [_path]),
-		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 6, [_values]),
-		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 7, [_grain_ids]),
-	]
+	return PixelSorter.storage([_path_in_use(), _sorter.values, _grain_ids], 5)
 
 
-## Fills the first half of the keys and values: for the path (which 0) or the colours (1).
+## Fills the first half of the sorter's lists: for the path (which 0), the colours (1) or the
+## mask (2).
 func _make_keys(size: Vector2i, uniforms: Array[RDUniform], which: int) -> void:
 	var push := _push.duplicate()
 	push[2] = which
-	var with_buffers := uniforms.duplicate()
-	var buffers := [_grain_ids, _keys, _values]
-	for b in buffers.size():
-		with_buffers.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 5 + b, [buffers[b]]))
-	_dispatch("keys", with_buffers, push.to_byte_array(), Vector2i((size.x + 7) / 8, (size.y + 7) / 8))
+	_sorter.dispatch("keys", uniforms + PixelSorter.storage([_grain_ids, _sorter.keys, _sorter.values, _path], 5),
+			push.to_byte_array(), Vector2i((size.x + 7) / 8, (size.y + 7) / 8))
 
 
-## Sorts the keys, and the values with them, by their low `passes` bytes. The result is in
-## the first half of the buffers after an even number of passes and in the second after an odd.
-func _sort(pixels: int, passes: int) -> void:
-	_rd.buffer_clear(_histogram, 0, SORT_HISTOGRAM_HEAD)
-	_rd.buffer_update(_histogram, 0, 4, PackedInt32Array([pixels]).to_byte_array())
-	var partitions := Vector2i((pixels + SORT_PARTITION - 1) / SORT_PARTITION, 1)
-	for p in passes:
-		var from := pixels * (p % 2)
-		var push := PackedInt32Array([p, from, pixels - from, 0]).to_byte_array()
-		_dispatch("upsweep", _storage([_histogram, _keys]), push, partitions)
-		_dispatch("spine", _storage([_histogram]), push, Vector2i(256, 1))
-		_dispatch("downsweep", _storage([_histogram, _keys, _values]), push, partitions)
-
-
-func _check_sort(what: String, pixels: int, offset: int, key_bits: int, has_path: bool, frame: int) -> void:
-	if not _seen.is_valid():
-		_seen = _zeroed_storage_buffer(pixels * 4)
-		_faults = _zeroed_storage_buffer(16)
-	_rd.buffer_clear(_seen, 0, pixels * 4)
-	_rd.buffer_clear(_faults, 0, 16)
-	for stage in 2:
-		var push := PackedInt32Array([pixels, offset, key_bits, stage + (2 if has_path else 0)]).to_byte_array()
-		_dispatch("check", _storage([_keys, _values, _grain_ids, _path, _seen, _faults]), push,
-				Vector2i(256, (pixels + 65535) / 65536))
-	var f := _rd.buffer_get_data(_faults).to_int32_array()
-	print("PixelSortEffect check: frame %d, %s sort of %d pixels: %d not once, %d out of order, %d in a wrong grain, %d places of another grain" % [
-			frame, what, pixels, f[0], f[1], f[2], f[3]])
-
-
-func _dispatch(pass_name: String, uniforms: Array[RDUniform], push: PackedByteArray, groups: Vector2i) -> void:
-	var uniform_set := UniformSetCacheRD.get_cache(_shaders[pass_name], 0, uniforms)
-	var list := _rd.compute_list_begin()
-	_rd.compute_list_bind_compute_pipeline(list, _pipelines[pass_name])
-	_rd.compute_list_bind_uniform_set(list, uniform_set, 0)
-	_rd.compute_list_set_push_constant(list, push, push.size())
-	_rd.compute_list_dispatch(list, groups.x, groups.y, 1)
-	_rd.compute_list_end()
-
-
-func _storage(buffers: Array) -> Array[RDUniform]:
-	var out: Array[RDUniform] = []
-	for b in buffers.size():
-		out.append(_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, b, [buffers[b]]))
-	return out
-
-
-func _ensure_passes() -> bool:
-	if not _pipelines.is_empty():
-		return true
-	var paths := {
-		"keys": DIR + "pixel_sort_keys.glsl",
-		"upsweep": SORT_DIR + "upsweep.glsl",
-		"spine": SORT_DIR + "spine.glsl",
-		"downsweep": SORT_DIR + "downsweep.glsl",
-	}
-	if _check:
-		paths["check"] = DIR + "pixel_sort_check.glsl"
-	for pass_name in paths:
-		var shader := _load_shader(paths[pass_name])
-		if not shader.is_valid():
-			_failed = true
-			return false
-		_shaders[pass_name] = shader
-	for pass_name in paths:
-		_pipelines[pass_name] = _rd.compute_pipeline_create(_shaders[pass_name])
-	return true
-
-
-## 24 bytes a pixel: 50 MB at 1080p, 199 MB at 4K.
+## 24 bytes a pixel with the sorter's 16: 50 MB at 1080p, 199 MB at 4K. A mask adds 4.
 func _allocate(size: Vector2i) -> void:
-	for rid in [_keys, _values, _histogram, _grain_ids, _path, _seen, _faults]:
+	for rid in [_grain_ids, _path, _masked_path]:
 		if rid.is_valid():
 			_rd.free_rid(rid)
-	_seen = RID()
-	_faults = RID()
+	_masked_path = RID()
 	_size = size
 	_path_state = PackedFloat32Array()
 	var pixels := size.x * size.y
-	_keys = _zeroed_storage_buffer(pixels * 8)
-	_values = _zeroed_storage_buffer(pixels * 8)
-	_histogram = _zeroed_storage_buffer(SORT_HISTOGRAM_BYTES)
+	_sorter.allocate(pixels)
 	_grain_ids = _zeroed_storage_buffer(pixels * 4)
 	_path = _zeroed_storage_buffer(pixels * 4)
-
-
-## The PIXELSORT_ variables, read once.
-func _check_env() -> void:
-	if _env_checked:
-		return
-	_env_checked = true
-	for pair in OS.get_environment("PIXELSORT_SET").split(",", false):
-		var kv := pair.split("=", true, 1)
-		if kv.size() == 2:
-			set(kv[0].strip_edges(), str_to_var(kv[1].strip_edges()))
-	_check = OS.get_environment("PIXELSORT_CHECK") != ""
-	var file := OS.get_environment("PIXELSORT_PASS_TIMES")
-	if file != "":
-		_times_file = FileAccess.open(file, FileAccess.WRITE)
-		if _times_file:
-			_times_file.store_line("# frame count size " + " ".join(PASSES.slice(0, PASSES.size() - 1)) + " total (ms)")
-
-
-func _stamp(pass_name: String) -> void:
-	if _times_file and _rd:
-		_rd.capture_timestamp("pixelsort_" + pass_name)
-
-
-## The GPU time of each pass, from the timestamps of some frames ago.
-func _log_pass_times() -> void:
-	if _times_file == null:
-		return
-	var t := {}
-	for i in _rd.get_captured_timestamps_count():
-		var name := _rd.get_captured_timestamp_name(i)
-		if name.begins_with("pixelsort_"):
-			t[name.substr(10)] = _rd.get_captured_timestamp_gpu_time(i)
-	if t.size() != PASSES.size():
-		return
-	var line := "%d %d %dx%d" % [_rd.get_captured_timestamps_frame(), count, _size.x, _size.y]
-	for p in PASSES.size() - 1:
-		line += " %.4f" % ((t[PASSES[p + 1]] - t[PASSES[p]]) / 1.0e6)
-	line += " %.4f" % ((t["end"] - t["copy"]) / 1.0e6)
-	_times_file.store_line(line)
-	_times_file.flush()

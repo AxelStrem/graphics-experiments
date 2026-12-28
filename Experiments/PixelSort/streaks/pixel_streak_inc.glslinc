@@ -1,0 +1,67 @@
+// Shared by the streaks' shaders: the parameters, as PixelStreakEffect._get_params packs
+// them, and the lines the screen is laid out in. Include after
+// res://PostFX/postfx_inc.glslinc.
+//
+// The lines cross the whole frame at an angle. One that is nearer to level than to upright
+// takes a pixel from every column: pixel (x, y) is place x of line y - round(x * SLOPE),
+// taken round the frame's height. So every pixel has one address, line * length + place, and
+// no list of them is needed. Nearer to upright, x and y change parts.
+
+#define SLOPE pc.p0.x
+#define STEEP (pc.p0.y > 0.5)
+#define MAX_LENGTH int(pc.p0.z)
+#define SEED uint(pc.p0.w)
+#define MASK_LOW pc.p1.x
+#define MASK_HIGH pc.p1.y
+#define MASK_FLAGS int(pc.p1.z)
+#define DEPTH_EDGE pc.p1.w
+#define SORT_KEY (int(pc.p2.x) & 7)
+#define DESCENDING ((int(pc.p2.x) & 8) != 0)
+#define HUE_BITS (int(pc.p2.x) >> 4)
+#define KEY_BITS 16
+#define AMOUNT pc.p2.y
+#define VIEW int(pc.p2.z)
+
+// runs[]: by address, the address of the first pixel of the pixel's run, and a bit that says
+// it is in the mask. One outside it is a run of its own.
+#define RUN_START(packed) ((packed) & 0x7fffffffu)
+#define RUN_SORTED(packed) (((packed) >> 31u) != 0u)
+
+ivec2 lines_and_length() {
+	ivec2 size = ivec2(pc.raster_size);
+	return STEEP ? size.yx : size.xy; // length in x, number of lines in y
+}
+
+int shear(int place) {
+	return int(floor(float(place) * SLOPE + 0.5));
+}
+
+// a mod n, from 0 to n - 1 for a negative a too. GLSL leaves % undefined there, and on D3D12
+// it does come out wrong.
+int round_the_frame(int a, int n) {
+	return a >= 0 ? a % n : n - 1 - (-1 - a) % n;
+}
+
+ivec2 pixel_at(int line, int place) {
+	int lines = lines_and_length().y;
+	int across = round_the_frame(line + shear(place), lines);
+	return STEEP ? ivec2(across, place) : ivec2(place, across);
+}
+
+ivec2 pixel_of(uint address) {
+	int length = lines_and_length().x;
+	return pixel_at(int(address) / length, int(address) % length);
+}
+
+uint address_of(ivec2 pixel) {
+	ivec2 n = lines_and_length();
+	ivec2 p = STEEP ? pixel.yx : pixel;
+	int line = round_the_frame(p.y - shear(p.x), n.y);
+	return uint(line * n.x + p.x);
+}
+
+uint hash_u(uint x) {
+	x = (x ^ (x >> 16u)) * 0x7feb352du;
+	x = (x ^ (x >> 15u)) * 0x846ca68bu;
+	return x ^ (x >> 16u);
+}

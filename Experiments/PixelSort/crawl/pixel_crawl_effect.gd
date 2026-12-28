@@ -1,0 +1,98 @@
+@tool
+class_name PixelCrawlEffect
+extends PostFXEffect
+## Pixel sorting spread over time: a picture is kept from frame to frame, each frame some of
+## its pixels are replaced by the new one's, and a few steps of a sort by swapping neighbours are done on
+## it. The sort never ends, so the picture runs like wet paint, and smears as the camera moves.
+##
+## The PIXELSORT_ variables of pixel_sorter.gd work here too, but there is no sort to check.
+
+const PixelSorter := preload("res://Experiments/PixelSort/pixel_sorter.gd")
+const DIR := "res://Experiments/PixelSort/crawl/"
+const PASSES := ["copy", "steps", "write", "end"]
+
+enum Along { COLUMNS, ROWS }
+
+@export var along := Along.COLUMNS
+## Off, bright pixels sink (or go right); on, dark ones do.
+@export var descending := false
+## Swaps a pixel may make in a frame.
+@export_range(1, 64, 1) var steps := 32
+## How far a swap reaches, in pixels of a 1080-high frame.
+@export_range(1, 32, 1) var reach_px := 2
+## Share of the pixels replaced by the new frame's each frame, at random. The lower, the
+## longer the drips. Replaced and not blended, as a blend looks like a blur.
+@export_range(0.0, 1.0, 0.005) var refresh := 0.4
+## Only pixels between these two grey levels move.
+@export_range(0.0, 1.0, 0.005) var low := 0.0
+@export_range(0.0, 1.0, 0.005) var high := 1.0
+@export_range(0.0, 1.0, 0.01) var amount := 1.0
+
+var _sorter := PixelSorter.new()
+var _kept: RID
+var _size := Vector2i.ZERO
+var _ready := false
+
+
+func _init() -> void:
+	super()
+	needs_color_copy = true
+
+
+func _get_shader_path() -> String:
+	return DIR + "pixel_crawl.glsl"
+
+
+func _get_params() -> PackedFloat32Array:
+	_sorter.read_env(self, PASSES)
+	return PackedFloat32Array([
+		along, 1 - along, 1.0 if descending else 0.0, refresh if _size == _raster_size else 1.0,
+		low, high, amount, 0.0,
+	])
+
+
+func _notification(what: int) -> void:
+	# The method calls of the script are gone by now. The sorter frees its own.
+	if what == NOTIFICATION_PREDELETE and _rd and _kept.is_valid():
+		_rd.free_rid(_kept)
+
+
+func _render_callback(callback_type: int, render_data: RenderData) -> void:
+	_sorter.stamp("copy")
+	super(callback_type, render_data)
+	_sorter.stamp("end")
+
+
+func _before_render(size: Vector2i, uniforms: Array[RDUniform], _frame_number: int) -> void:
+	if not _ready:
+		_ready = _sorter.setup(_rd, _load_shader, {"step": DIR + "pixel_crawl_step.glsl"})
+		_failed = not _ready
+	if _failed:
+		return
+	if size != _size:
+		_size = size
+		if _kept.is_valid():
+			_rd.free_rid(_kept)
+		var format := RDTextureFormat.new()
+		format.width = size.x
+		format.height = size.y
+		format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+		format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+		_kept = _rd.texture_create(format, RDTextureView.new())
+		_rd.texture_clear(_kept, Color.BLACK, 0, 1, 0, 1)
+	_sorter.log_times("%d" % steps, size)
+	_sorter.stamp("steps")
+	var with_kept := uniforms + _get_extra_uniforms(0)
+	var groups := Vector2i((size.x + 7) / 8, (size.y + 7) / 8)
+	var reach := maxi(roundi(reach_px * size.y / 1080.0), 1)
+	for i in steps + 1:
+		var push := _push.duplicate()
+		push[2] = 0 if i == 0 else reach if i % 2 == 1 else -reach
+		_sorter.dispatch("step", with_kept, push.to_byte_array(), groups)
+	_sorter.stamp("write")
+
+
+func _get_extra_uniforms(_view: int) -> Array[RDUniform]:
+	if not _kept.is_valid():
+		return []
+	return [_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 5, [_kept])]

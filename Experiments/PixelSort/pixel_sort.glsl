@@ -4,9 +4,11 @@
 // Writes the sorted picture. path[] holds the pixels in order of (grain, place on its path)
 // and values[], from its half the sort ended in, the pixels in order of (grain, colour key).
 // A grain has the same stretch of both, so the i-th place of the screen gets the i-th colour.
+// Pixels outside the mask are left as they are.
 
 #include "res://PostFX/postfx_inc.glslinc"
 #include "res://Experiments/PixelSort/pixel_sort_inc.glslinc"
+#include "res://Experiments/PixelSort/pixel_sort_mask.glslinc"
 
 layout(set = 0, binding = 5, std430) restrict readonly buffer Path { uint path[]; };
 layout(set = 0, binding = 6, std430) restrict readonly buffer Values { uint values[]; };
@@ -27,6 +29,9 @@ void main() {
 	int to = int(path[i]);
 	int from = int(values[offset + i]);
 	ivec2 pixel = ivec2(to % size.x, to / size.x);
+	if (MASKED && !in_mask(pixel)) {
+		return;
+	}
 	vec4 own = texelFetch(color_copy, pixel, 0);
 	vec3 c = texelFetch(color_copy, ivec2(from % size.x, from / size.x), 0).rgb;
 	c = mix(own.rgb, c, AMOUNT);
