@@ -161,6 +161,15 @@ func _init() -> void:
 	needs_motion_vectors = follow_motion
 
 
+func tonemaps_itself() -> bool:
+	return fill_style == FillStyle.Style.PALETTE
+
+
+func set_scene_tonemap(scene_exposure: float, scene_white: float) -> void:
+	palette_exposure = scene_exposure
+	palette_white = scene_white
+
+
 func _get_shader_path() -> String:
 	return DIR + "voronoi.glsl"
 
@@ -177,7 +186,8 @@ func _get_params() -> PackedFloat32Array:
 		_slots(), grid.x, grid.y, _bucket_side_for(size),
 		method, view, line_px * scale, line_darkening,
 		fit.x, fit.y, aa_px, saturation,
-	] + FillStyle.params(fill_style, pattern_px, palette_bands, palette_exposure, palette_white, size.y))
+	] + FillStyle.params(fill_style, pattern_px, palette_bands,
+			-1.0 if input_is_display else palette_exposure, palette_white, size.y))
 
 
 ## Site slots: the cells, and room for splits while retired cells are still shrinking.

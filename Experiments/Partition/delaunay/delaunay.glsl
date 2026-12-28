@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // Draws the Delaunay partition: every pixel finds its triangle (the nearest vertex from the
 // buckets, then delaunay_inc.glslinc's walk through the fans) and takes the linear

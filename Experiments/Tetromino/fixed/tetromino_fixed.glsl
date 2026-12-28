@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // The tetromino mosaic with a fixed colour per piece type, over the dynamic tiling, which
 // cells.glsl and repair_fixed.glsl change from frame to frame. The shader itself is

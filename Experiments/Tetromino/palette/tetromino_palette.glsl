@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // The tetromino mosaic in a small palette, over the fixed tiling. The shader is
 // tetromino_mosaic.glslinc; the palette, the tonemapper and the dithers are in

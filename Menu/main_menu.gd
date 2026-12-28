@@ -1,9 +1,13 @@
 extends Control
 ## The project's main scene: a tree menu of the experiment scenes (see menu_registry.gd).
-## Choosing a scene opens it in Menu/play.tscn with a first-person walker.
+## Choosing a scene opens it in Menu/play.tscn with a first-person walker. "Tune" beside it, and
+## "Build your own" at the top, open the builder (stack_builder.gd), where a scene's settings
+## are changed and post-processes put on top of it before it is launched.
 
 const Registry := preload("res://Menu/menu_registry.gd")
 const State := preload("res://Menu/menu_state.gd")
+const StackData := preload("res://Menu/stack_data.gd")
+const StackBuilder := preload("res://Menu/stack_builder.gd")
 const PLAY_SCENE := "res://Menu/play.tscn"
 
 var _root: Dictionary
@@ -14,6 +18,9 @@ var _crumbs: Label
 var _list: VBoxContainer
 var _description: Label
 var _back: Button
+var _builder: StackBuilder
+## All of the menu but its background.
+var _page: Control
 
 
 func _ready() -> void:
@@ -24,7 +31,11 @@ func _ready() -> void:
 	if _node_at(_branch).is_empty():
 		_branch = []
 	_show()
-	# --screenshot <file.png> [--open <i,j,...>]: open a branch, save a frame and quit.
+	if State.from_builder and State.stack != null:
+		_open_builder(State.stack)
+	State.from_builder = false
+	# --screenshot <file.png> [--open <i,j,...>] [--stack <file.json>]: open a branch, or the
+	# builder with a stack, save a frame and quit.
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--screenshot")
 	if at >= 0 and at + 1 < args.size():
@@ -33,6 +44,9 @@ func _ready() -> void:
 			for part in args[open + 1].split(","):
 				_branch.append(int(part))
 			_show()
+		var stack := args.find("--stack")
+		if stack >= 0 and stack + 1 < args.size():
+			_open_builder(StackData.load_from(args[stack + 1]))
 		for i in 10:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -42,7 +56,10 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_BACKSPACE):
-		if not _branch.is_empty():
+		if _builder != null:
+			_close_builder()
+			get_viewport().set_input_as_handled()
+		elif not _branch.is_empty():
 			_go_back()
 			get_viewport().set_input_as_handled()
 
@@ -59,6 +76,7 @@ func _build_ui() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 48)
 	add_child(margin)
+	_page = margin
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
@@ -106,7 +124,7 @@ func _build_ui() -> void:
 	quit.pressed.connect(func() -> void: get_tree().quit())
 	bottom.add_child(quit)
 	var hint := Label.new()
-	hint.text = "In a scene: WASD move, mouse look, Shift run, Space jump, F fly, Esc menu"
+	hint.text = "In a scene: WASD move, mouse look, Shift run, Space jump, F fly, Tab tune, Esc menu"
 	hint.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
 	bottom.add_child(hint)
 
@@ -134,6 +152,17 @@ func _show() -> void:
 
 	for child in _list.get_children():
 		child.queue_free()
+	if _branch.is_empty():
+		var build := Button.new()
+		build.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		build.add_theme_font_size_override("font_size", 20)
+		build.add_theme_color_override("font_color", Color(0.6, 1.0, 0.65))
+		build.text = "Build your own  >"
+		var about := "Put any of the post-processes, one or several, on top of any scene, tune the scene and each effect, and launch what comes out."
+		build.focus_entered.connect(func() -> void: _description.text = about)
+		build.mouse_entered.connect(func() -> void: _description.text = about)
+		build.pressed.connect(_build_own)
+		_list.add_child(build)
 	var children: Array = node.get("children", [])
 	var first: Button = null
 	for i in children.size():
@@ -147,7 +176,18 @@ func _show() -> void:
 		button.focus_entered.connect(func() -> void: _description.text = desc)
 		button.mouse_entered.connect(func() -> void: _description.text = desc)
 		button.pressed.connect(_choose.bind(i))
-		_list.add_child(button)
+		if is_branch:
+			_list.add_child(button)
+		else:
+			var row := HBoxContainer.new()
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(button)
+			var tune := Button.new()
+			tune.text = "Tune"
+			tune.tooltip_text = "Change its settings and put effects on top before it is launched"
+			tune.pressed.connect(func() -> void: _open_builder(StackData.of_scene(child["scene"])))
+			row.add_child(tune)
+			_list.add_child(row)
 		if first == null:
 			first = button
 	if first != null:
@@ -161,6 +201,7 @@ func _choose(index: int) -> void:
 		_show()
 		return
 	State.scene_path = child["scene"]
+	State.stack = null
 	var names: PackedStringArray = []
 	var walk := _root
 	for i in _branch:
@@ -168,14 +209,58 @@ func _choose(index: int) -> void:
 		names.append(walk["title"])
 	names.append(child["title"])
 	State.scene_title = " > ".join(names)
+	_launch(_description)
+
+
+## `says` is the label to tell in that it is loading.
+func _launch(says: Label) -> void:
 	State.menu_branch = _branch.duplicate()
 	# Loading blocks (splat scenes decode their clouds for many seconds), so say so first.
-	_description.text = "Loading %s ...\n\nScenes with trained splats decode their cloud first, which can take a minute or more." % State.scene_title
-	for button in _list.get_children():
-		button.disabled = true
+	says.text = "Loading %s ...\n\nScenes with trained splats decode their cloud first, which can take a minute or more." % State.scene_title
+	# Nothing may be pressed twice.
+	get_viewport().gui_disable_input = true
 	await get_tree().process_frame
 	await get_tree().process_frame
+	get_viewport().gui_disable_input = false
 	get_tree().change_scene_to_file(PLAY_SCENE)
+
+
+## Goes on with the stack that was open last.
+func _build_own() -> void:
+	var stack: StackData = State.stack
+	if stack == null:
+		stack = StackData.load_from(StackData.LAST)
+	if stack == null:
+		stack = StackData.of_scene("res://Scenes/Baseline/RuinsVista/RuinsVista.tscn")
+	_open_builder(stack)
+
+
+func _open_builder(stack: StackData) -> void:
+	# Or the keyboard would still go through what is under it.
+	_page.hide()
+	_builder = StackBuilder.new()
+	add_child(_builder)
+	_builder.setup(stack)
+	_builder.closed.connect(_close_builder)
+	_builder.launched.connect(func() -> void:
+		State.stack = _builder.data
+		if State.keep_stack:
+			State.stack.save_to(StackData.LAST)
+		State.from_builder = true
+		State.scene_path = State.stack.base
+		State.scene_title = State.stack.describe()
+		_launch(_builder.status()))
+
+
+func _close_builder() -> void:
+	# Kept, for the next time it is opened.
+	State.stack = _builder.data
+	if State.keep_stack:
+		State.stack.save_to(StackData.LAST)
+	_builder.queue_free()
+	_builder = null
+	_page.show()
+	_show()
 
 
 func _go_back() -> void:

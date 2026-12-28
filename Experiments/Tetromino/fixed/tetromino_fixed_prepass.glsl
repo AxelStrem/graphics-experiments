@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // The pre-pass of the fixed-colour tetromino mosaic: the colour of each cell's piece, once
 // per cell, from the tiling the repair pass has just changed. The shader is in

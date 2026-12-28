@@ -17,6 +17,9 @@ extends MeshInstance3D
 ## or as the plain mesh's, which is the cheapest.
 enum Shadows { FULL, CHEAP, PLAIN }
 
+## The carved materials have been made anew, and know nothing of set_carved_parameter().
+signal built
+
 ## What to carve. After changing a preset in code, call its emit_changed().
 @export var preset: RayMarchPreset:
 	set(value):
@@ -90,6 +93,8 @@ var _built_mesh: Mesh
 # by parameter: [at 0, at 1].
 var _carved: Array[ShaderMaterial] = []
 var _ranges: Array[Dictionary] = []
+# What set_carved_parameter() has changed in the first of them, for pictures that are asked for later.
+var _told := {}
 var _collision: Node3D
 # Draws what the carved material finds its way by, for a preset that asks for it.
 var _wrap: RayMarchWrap
@@ -157,6 +162,7 @@ func build() -> void:
 	var old := _carved
 	_carved = []
 	_ranges = []
+	_told = {}
 	if _wrap != null:
 		_wrap.free()
 		_wrap = null
@@ -183,6 +189,7 @@ func build() -> void:
 	old.clear()
 	_make_collider()
 	update_configuration_warnings()
+	built.emit()
 
 
 ## Whether nothing of it is marched, as it is far away and has an impostor.
@@ -193,6 +200,31 @@ func is_only_impostor() -> bool:
 ## The carved material of a surface, or null: for a parameter this node does not have.
 func get_carved_material(surface := 0) -> ShaderMaterial:
 	return _carved[surface] if surface < _carved.size() else null
+
+
+## A parameter of a surface's carved material, as it is at an intensity of 1; null if that has
+## none or its shader's own.
+func get_carved_parameter(surface: int, parameter: String) -> Variant:
+	var mat := get_carved_material(surface)
+	if mat == null:
+		return null
+	if _ranges[surface].has(parameter):
+		return _ranges[surface][parameter][1]
+	return mat.get_shader_parameter(parameter)
+
+
+## Changes it for all that draws the thing: a tree's or a creature's second pass, its wrap and
+## its pictures far away. It lasts until the materials are made anew, which `built` tells.
+func set_carved_parameter(surface: int, parameter: String, value: Variant) -> void:
+	var mat := get_carved_material(surface)
+	if mat == null:
+		return
+	if _ranges[surface].has(parameter):
+		_ranges[surface][parameter][1] = value
+		value = lerp(_ranges[surface][parameter][0], value, intensity)
+	if surface == 0:
+		_told[parameter] = value
+	_set_in(mat, parameter, value)
 
 
 ## The plain mesh as a shape, for a body. A concave one is exact, but only for bodies that
@@ -337,6 +369,8 @@ func _join_impostors(fitted: RayMarchLifePreset) -> void:
 		var value: Variant = carved.get_shader_parameter(key)
 		if value != null:
 			_impostors.tell(self, key, value)
+	for key: String in _told:
+		_impostors.tell(self, key, _told[key])
 
 
 func _leave_impostors() -> void:

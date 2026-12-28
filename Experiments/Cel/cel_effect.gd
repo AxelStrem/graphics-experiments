@@ -22,6 +22,10 @@ enum Mode { CEL, PASS_THROUGH, EDGES, NORMALS }
 @export_range(0.001, 1.0, 0.001) var depth_threshold := 0.04
 ## 1 - cos of the angle between neighbouring normals that starts a line.
 @export_range(0.01, 1.0, 0.01) var normal_threshold := 0.35
+## Take the normals from the depth buffer instead of the renderer's. For ray marched objects
+## and neural impostors, which are not in the renderer's, where what is behind them would draw
+## its lines through them. Every facet has its own then: smoothing and normal maps are gone.
+@export var normals_from_depth := false
 ## Distance where outlines start to fade, and where they are gone, in metres.
 @export var fade_start := 60.0
 @export var fade_end := 200.0
@@ -47,4 +51,5 @@ func _get_params() -> PackedFloat32Array:
 		bands, band_softness, saturation, mode,
 		outline_width, depth_threshold, normal_threshold, fade_start,
 		fade_end, c.r, c.g, c.b,
+		1.0 if normals_from_depth else 0.0,
 	])

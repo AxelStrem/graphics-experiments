@@ -97,6 +97,15 @@ func _init() -> void:
 	change_cost = 0.01
 
 
+func tonemaps_itself() -> bool:
+	return true
+
+
+func set_scene_tonemap(scene_exposure: float, scene_white: float) -> void:
+	exposure = scene_exposure
+	white = scene_white
+
+
 func _get_shader_path() -> String:
 	return FIXED_DIR + "tetromino_fixed.glsl"
 
@@ -124,7 +133,7 @@ func colours() -> PackedColorArray:
 
 ## Writes the colour table, which every pass after the edges reads.
 func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame: int) -> void:
-	var data := PackedFloat32Array([exposure, TetrominoPaletteEffect.aces_white(white), shade, filler_mode,
+	var data := PackedFloat32Array([-1.0 if input_is_display else exposure, TetrominoPaletteEffect.aces_white(white), shade, filler_mode,
 		lightness_weight, match_chroma, 0.0, 0.0])
 	for c in colours():
 		data.append_array([c.r, c.g, c.b, 1.0])

@@ -19,6 +19,7 @@ const MODES := [
 ]
 
 var _viewport: Viewport
+var _scene: Node
 var _camera: Camera3D
 var _own_debug_draw: Viewport.DebugDraw
 var _own_environment: Environment
@@ -32,11 +33,22 @@ var _plain := Environment.new()
 ## `scene` is the opened scene, `camera` the walker's, with its lens already copied.
 func _init(scene: Node, camera: Camera3D) -> void:
 	_viewport = camera.get_viewport()
+	_scene = scene
 	_camera = camera
 	_own_debug_draw = _viewport.debug_draw
-	_own_environment = camera.environment
-	var compositors: Array[Compositor] = [camera.compositor]
-	for node: WorldEnvironment in scene.find_children("*", "WorldEnvironment", true, false):
+	_plain.background_mode = Environment.BG_COLOR
+	_plain.background_color = Color.BLACK
+	collect()
+
+
+## Looks again which effects are on and what the camera has. For the play scene, when the
+## effect stack has changed: only while the normal picture is shown, as the others turn
+## effects off.
+func collect() -> void:
+	_own_environment = _camera.environment
+	_effects.clear()
+	var compositors: Array[Compositor] = [_camera.compositor]
+	for node: WorldEnvironment in _scene.find_children("*", "WorldEnvironment", true, false):
 		compositors.append(node.compositor)
 	for compositor in compositors:
 		if compositor == null:
@@ -44,8 +56,6 @@ func _init(scene: Node, camera: Camera3D) -> void:
 		for effect in compositor.compositor_effects:
 			if effect != null and effect.enabled and not _effects.has(effect):
 				_effects.append(effect)
-	_plain.background_mode = Environment.BG_COLOR
-	_plain.background_color = Color.BLACK
 
 
 func apply(mode: int) -> void:

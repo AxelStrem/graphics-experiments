@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // Draws the line partition: every pixel finds its region's signature by testing which side
 // of every live line it is on (lines_inc.glslinc), looks the region up in this frame's

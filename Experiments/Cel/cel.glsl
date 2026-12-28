@@ -16,8 +16,13 @@
 #define FADE_START      pc.p1.w
 #define FADE_END        pc.p2.x
 #define OUTLINE_COLOR   pc.p2.yzw
+#define NORMALS_FROM_DEPTH (pc.p3.x > 0.5)
 
 const float SKY_DISTANCE = 1.0e6;
+
+vec3 cel_normal_at(ivec2 pixel) {
+	return NORMALS_FROM_DEPTH ? postfx_normal_from_depth(pixel) : postfx_normal_at(pixel);
+}
 
 float distance_at(ivec2 pixel) {
 	float raw = postfx_depth_at(pixel);
@@ -65,13 +70,13 @@ float edge(ivec2 pixel, float raw_center) {
 	float d2 = max(zl + zr - 2.0 * zc, 0.0) + max(zu + zd - 2.0 * zc, 0.0);
 	float depth_edge = smoothstep(DEPTH_THRESHOLD, DEPTH_THRESHOLD * 2.0, min(d2, zc) / zc);
 
-	vec3 nc = postfx_normal_at(pixel);
+	vec3 nc = cel_normal_at(pixel);
 	float min_dot = 1.0;
 	ivec2 offsets[4] = ivec2[](-dx, dx, -dy, dy);
 	float zs[4] = float[](zl, zr, zu, zd);
 	for (int k = 0; k < 4; k++) {
 		if (zs[k] < SKY_DISTANCE) {
-			min_dot = min(min_dot, dot(nc, postfx_normal_at(pixel + offsets[k])));
+			min_dot = min(min_dot, dot(nc, cel_normal_at(pixel + offsets[k])));
 		}
 	}
 	float normal_edge = smoothstep(NORMAL_THRESHOLD, NORMAL_THRESHOLD * 1.5, 1.0 - min_dot);
@@ -98,7 +103,7 @@ void main() {
 	if (MODE == 2) {
 		result = vec3(1.0 - e);
 	} else if (MODE == 3) {
-		result = sky ? vec3(0.0) : postfx_normal_at(pixel) * 0.5 + 0.5;
+		result = sky ? vec3(0.0) : cel_normal_at(pixel) * 0.5 + 0.5;
 	} else {
 		result = mix(band(c.rgb), OUTLINE_COLOR, e);
 	}

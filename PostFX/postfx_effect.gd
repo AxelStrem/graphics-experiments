@@ -27,6 +27,10 @@ const GROUP_SIZE := 8
 
 ## Set in a subclass's _init when its shader reads binding 4.
 var needs_color_copy := false
+## Set in memory by the menu's effect stack (Menu/effect_stack.gd) where an effect before this
+## one in the stack has tonemapped the frame: one that tonemaps itself then takes the colours
+## as they come.
+var input_is_display := false
 
 var _rd: RenderingDevice
 var _shader: RID
@@ -56,6 +60,17 @@ func _get_shader_path() -> String:
 ## The shader's parameters, at most MAX_PARAMS floats, in the order the shader reads them.
 func _get_params() -> PackedFloat32Array:
 	return PackedFloat32Array()
+
+
+## Whether the effect does the scene's tonemapping itself, so that the environment has to be
+## Linear with exposure 1 and no glow. One that does also has set_scene_tonemap().
+func tonemaps_itself() -> bool:
+	return false
+
+
+## Tells an effect that tonemaps itself the exposure and white of the scene it is put on.
+func set_scene_tonemap(_exposure: float, _white: float) -> void:
+	pass
 
 
 ## Called once per frame before the main pass, on the render thread, for a subclass that

@@ -1,5 +1,5 @@
 {
-	"_comment": "The test menu's tree. A node with 'children' is a submenu; a node with 'folder' lists every <Scene>/<Scene>.tscn in that folder as its last level; a node with 'scene' opens that one scene. See 'The test menu' in README.md.",
+	"_comment": "The test menu's tree. A node with 'children' is a submenu; a node with 'folder' lists every <Scene>/<Scene>.tscn in that folder as its last level; a node with 'scene' opens that one scene. 'effect' (a script) and 'set' (its values) say what post-process a folder's scenes are the baseline scenes with, to put it on any other scene; 'settings' says which kinds of settings the scenes under a node have (Menu/scene_params.gd). See 'The test menu' in README.md.",
 	"menu": [
 		{
 			"title": "Baseline",
@@ -13,7 +13,8 @@
 				{
 					"title": "Cel shading",
 					"description": "Cel shading with outlines, as a post-process (Experiments/Cel).",
-					"folder": "res://Scenes/Experiments/Cel"
+					"folder": "res://Scenes/Experiments/Cel",
+					"effect": "res://Experiments/Cel/cel_effect.gd"
 				},
 				{
 					"title": "Tetromino mosaic",
@@ -22,22 +23,26 @@
 						{
 							"title": "Fixed tiling",
 							"description": "A screen-fixed tiling of 256 pieces; each piece the mean colour under it, bevelled.",
-							"folder": "res://Scenes/Experiments/Tetromino"
+							"folder": "res://Scenes/Experiments/Tetromino",
+							"effect": "res://Experiments/Tetromino/tetromino_effect.gd"
 						},
 						{
 							"title": "Dynamic tiling",
 							"description": "The tiling changes a few pieces a frame so that piece boundaries settle onto object edges.",
-							"folder": "res://Scenes/Experiments/TetrominoDynamic"
+							"folder": "res://Scenes/Experiments/TetrominoDynamic",
+							"effect": "res://Experiments/Tetromino/dynamic/tetromino_dynamic_effect.gd"
 						},
 						{
 							"title": "Small palette",
 							"description": "Every piece in one of 16 colours, dithered by whole pieces (EARTH_16, PIECE_RANK).",
-							"folder": "res://Scenes/Experiments/TetrominoPalette"
+							"folder": "res://Scenes/Experiments/TetrominoPalette",
+							"effect": "res://Experiments/Tetromino/palette/tetromino_palette_effect.gd"
 						},
 						{
 							"title": "Fixed colours",
 							"description": "Each piece type has its own colour; the image is made by choosing the shapes.",
-							"folder": "res://Scenes/Experiments/TetrominoFixed"
+							"folder": "res://Scenes/Experiments/TetrominoFixed",
+							"effect": "res://Experiments/Tetromino/fixed/tetromino_fixed_effect.gd"
 						}
 					]
 				},
@@ -48,42 +53,55 @@
 						{
 							"title": "Triangles, spirals",
 							"description": "About 512 random triangles; each one's pixels run from dark to bright in a spiral from its centre.",
-							"folder": "res://Scenes/Experiments/PixelSort"
+							"folder": "res://Scenes/Experiments/PixelSort",
+							"effect": "res://Experiments/PixelSort/pixel_sort_effect.gd"
 						},
 						{
 							"title": "Voronoi cells, inset spirals",
 							"description": "About 512 random cells; the spiral takes the shape of the cell's own outline.",
-							"folder": "res://Scenes/Experiments/PixelSortVoronoi"
+							"folder": "res://Scenes/Experiments/PixelSortVoronoi",
+							"effect": "res://Experiments/PixelSort/pixel_sort_effect.gd",
+							"set": {"grains": 1, "path": 1}
 						},
 						{
 							"title": "The whole screen",
 							"description": "All the frame's pixels sorted at once along one Hilbert curve, by brightness and then hue.",
-							"folder": "res://Scenes/Experiments/PixelSortScreen"
+							"folder": "res://Scenes/Experiments/PixelSortScreen",
+							"effect": "res://Experiments/PixelSort/pixel_sort_effect.gd",
+							"set": {"grains": 3, "path": 3, "hue_bits": 9}
 						},
 						{
 							"title": "Streaks",
 							"description": "Glitch-art pixel sorting: in every column, runs of middling brightness sorted from dark to bright.",
-							"folder": "res://Scenes/Experiments/PixelSortStreaks"
+							"folder": "res://Scenes/Experiments/PixelSortStreaks",
+							"effect": "res://Experiments/PixelSort/streaks/pixel_streak_effect.gd"
 						},
 						{
 							"title": "Streaks inside outlines",
 							"description": "Slanted streaks that stop where the depth breaks, so objects keep their shapes, like brush strokes.",
-							"folder": "res://Scenes/Experiments/PixelSortOutlines"
+							"folder": "res://Scenes/Experiments/PixelSortOutlines",
+							"effect": "res://Experiments/PixelSort/streaks/pixel_streak_effect.gd",
+							"set": {"depth_edge": 0.05, "angle_degrees": -35.0}
 						},
 						{
 							"title": "Voronoi cells, dark pixels only",
 							"description": "Inset spirals of the darker pixels alone; the bright ones stay where they are.",
-							"folder": "res://Scenes/Experiments/PixelSortMasked"
+							"folder": "res://Scenes/Experiments/PixelSortMasked",
+							"effect": "res://Experiments/PixelSort/pixel_sort_effect.gd",
+							"set": {"grains": 1, "path": 1, "high": 0.6}
 						},
 						{
 							"title": "Cells that follow the picture",
 							"description": "About 512 cells fitted to the frame's edges as it moves, each sorted along a spiral of its shape.",
-							"folder": "res://Scenes/Experiments/PixelSortFitted"
+							"folder": "res://Scenes/Experiments/PixelSortFitted",
+							"effect": "res://Experiments/PixelSort/fitted/pixel_sort_fitted_effect.gd",
+							"set": {"cells": 512}
 						},
 						{
 							"title": "Sorting spread over time",
 							"description": "A few swaps a frame on a picture kept from frame to frame: grainy chalk that smears as you move.",
-							"folder": "res://Scenes/Experiments/PixelSortCrawl"
+							"folder": "res://Scenes/Experiments/PixelSortCrawl",
+							"effect": "res://Experiments/PixelSort/crawl/pixel_crawl_effect.gd"
 						}
 					]
 				},
@@ -98,34 +116,43 @@
 								{
 									"title": "Smooth gradients",
 									"description": "Each cell its fitted 1D gradient (fill_style SMOOTH).",
-									"folder": "res://Scenes/Experiments/PartitionVoronoi"
+									"folder": "res://Scenes/Experiments/PartitionVoronoi",
+									"effect": "res://Experiments/Partition/voronoi/voronoi_effect.gd"
 								},
 								{
 									"title": "Palette bands",
 									"description": "Each cell's gradient in three flat bands of the 16-colour EARTH_16 palette, tonemapped by the effect (fill_style PALETTE).",
-									"folder": "res://Scenes/Experiments/PartitionVoronoiPalette"
+									"folder": "res://Scenes/Experiments/PartitionVoronoiPalette",
+									"effect": "res://Experiments/Partition/voronoi/voronoi_effect.gd",
+									"set": {"fill_style": 1}
 								},
 								{
 									"title": "Halftone",
 									"description": "Each cell's two gradient ends as dots on a grid turned to its slope, the dots growing along it (fill_style HALFTONE).",
-									"folder": "res://Scenes/Experiments/PartitionVoronoiHalftone"
+									"folder": "res://Scenes/Experiments/PartitionVoronoiHalftone",
+									"effect": "res://Experiments/Partition/voronoi/voronoi_effect.gd",
+									"set": {"fill_style": 2}
 								},
 								{
 									"title": "Hatching",
 									"description": "Each cell's two gradient ends as strokes along its slope, their width following it (fill_style HATCH).",
-									"folder": "res://Scenes/Experiments/PartitionVoronoiHatch"
+									"folder": "res://Scenes/Experiments/PartitionVoronoiHatch",
+									"effect": "res://Experiments/Partition/voronoi/voronoi_effect.gd",
+									"set": {"fill_style": 3}
 								}
 							]
 						},
 						{
 							"title": "Straight lines",
 							"description": "32 straight lines across the frame, fitted to edges by gradient descent, each polygon a 1D gradient; new lines run in like cracks and old ones close.",
-							"folder": "res://Scenes/Experiments/PartitionLines"
+							"folder": "res://Scenes/Experiments/PartitionLines",
+							"effect": "res://Experiments/Partition/lines/lines_effect.gd"
 						},
 						{
 							"title": "BSP shards",
 							"description": "128 convex shards cut by a tree of splits, each line cutting only its own region, fitted by gradient descent; each shard a 1D gradient, new splits run in like cracks.",
-							"folder": "res://Scenes/Experiments/PartitionBSP"
+							"folder": "res://Scenes/Experiments/PartitionBSP",
+							"effect": "res://Experiments/Partition/bsp/bsp_effect.gd"
 						},
 						{
 							"title": "Delaunay triangles",
@@ -134,12 +161,15 @@
 								{
 									"title": "Linear fill",
 									"description": "Each triangle the linear interpolation of its three fitted vertex colours (fill_mode LINEAR).",
-									"folder": "res://Scenes/Experiments/PartitionDelaunay"
+									"folder": "res://Scenes/Experiments/PartitionDelaunay",
+									"effect": "res://Experiments/Partition/delaunay/delaunay_effect.gd"
 								},
 								{
 									"title": "Flat facets",
 									"description": "Each triangle the mean of its three vertex colours, for a faceted low-poly look (fill_mode FLAT).",
-									"folder": "res://Scenes/Experiments/PartitionDelaunayFlat"
+									"folder": "res://Scenes/Experiments/PartitionDelaunayFlat",
+									"effect": "res://Experiments/Partition/delaunay/delaunay_effect.gd",
+									"set": {"fill_mode": 1}
 								}
 							]
 						}
@@ -176,7 +206,8 @@
 					"description": "The whole scene as one splat cloud trained with gsplat from renders of the baseline; only the sky stays.",
 					"folder": "res://Scenes/Experiments/GaussianSplatTrained"
 				}
-			]
+			],
+			"settings": ["splats"]
 		},
 		{
 			"title": "Neural impostors",
@@ -191,8 +222,15 @@
 					"title": "32-wide nets",
 					"description": "The same meshes with 3 hidden layers of 32: about a third of the work a pixel, and more smeared.",
 					"folder": "res://Scenes/Experiments/NeuralImpostorW32"
+				},
+				{
+					"title": "Vertex and pixel nets",
+					"description": "A net run at the corners of a grid does most of the work, and a small one finishes it in each pixel.",
+					"folder": "res://Scenes/Experiments/NeuralImpostorVnet",
+					"settings": ["neural_impostor", "neural_grid"]
 				}
-			]
+			],
+			"settings": ["neural_impostor"]
 		},
 		{
 			"title": "Neural splats",
@@ -208,7 +246,8 @@
 					"description": "The same, tinted by tree level: red root, green level 1, blue leaves.",
 					"folder": "res://Scenes/Experiments/NeuralSplatLevels"
 				}
-			]
+			],
+			"settings": ["neural_splat"]
 		},
 		{
 			"title": "Ray marching",
@@ -221,27 +260,32 @@
 						{
 							"title": "Fractal solids",
 							"description": "Boxes, cylinders and spheres carved with Menger, kaleidoscopic and Mandelbox folds, coloured by orbit traps.",
-							"folder": "res://Scenes/Experiments/RayMarch"
+							"folder": "res://Scenes/Experiments/RayMarch",
+							"settings": ["carved"]
 						},
 						{
 							"title": "Kaleidoscope",
 							"description": "The patterns seen through a polyhedron's mirrors, or mirrored at each solid's own surface, in bright palettes.",
-							"folder": "res://Scenes/Experiments/RayMarchKaleidoscope"
+							"folder": "res://Scenes/Experiments/RayMarchKaleidoscope",
+							"settings": ["carved"]
 						},
 						{
 							"title": "Glow",
 							"description": "Dark solids with light in their creases, orange and blue.",
-							"folder": "res://Scenes/Experiments/RayMarchGlow"
+							"folder": "res://Scenes/Experiments/RayMarchGlow",
+							"settings": ["carved"]
 						},
 						{
 							"title": "Overgrown, no two alike",
 							"description": "Moss and ruins without symmetry: every wall differs from end to end, some blocks are whole and some are gone.",
-							"folder": "res://Scenes/Experiments/RayMarchOvergrown"
+							"folder": "res://Scenes/Experiments/RayMarchOvergrown",
+							"settings": ["carved", "drift"]
 						},
 						{
 							"title": "Fractal sets in the walls",
 							"description": "Blockout built of Mandelbulbs, Julia sets, sponge and coral, in the cells the other fractals are carved into.",
-							"folder": "res://Scenes/Experiments/RayMarchSets"
+							"folder": "res://Scenes/Experiments/RayMarchSets",
+							"settings": ["carved", "sets"]
 						}
 					]
 				},
@@ -252,22 +296,26 @@
 						{
 							"title": "Clockwork, moving",
 							"description": "Brass, chrome and banded solids whose patterns slowly turn and swell.",
-							"folder": "res://Scenes/Experiments/RayMarchClockwork"
+							"folder": "res://Scenes/Experiments/RayMarchClockwork",
+							"settings": ["carved"]
 						},
 						{
 							"title": "Vertigo, changes as you walk",
 							"description": "Stone that turns, screws and bends further the farther it is from you: walk forward and every building changes.",
-							"folder": "res://Scenes/Experiments/RayMarchVertigo"
+							"folder": "res://Scenes/Experiments/RayMarchVertigo",
+							"settings": ["carved", "drift"]
 						},
 						{
 							"title": "Cathedral, kaleidoscope and glow, moving",
 							"description": "Dark solids lit from within through kaleidoscope mirrors, in colours that change with place and distance. Waves of light run towards you.",
-							"folder": "res://Scenes/Experiments/RayMarchCathedral"
+							"folder": "res://Scenes/Experiments/RayMarchCathedral",
+							"settings": ["carved", "drift"]
 						},
 						{
 							"title": "Frenzy, fast and glowing",
 							"description": "Everything at once and fast: time and distance turn the folds, the colours flow and light pulses in waves.",
-							"folder": "res://Scenes/Experiments/RayMarchFrenzy"
+							"folder": "res://Scenes/Experiments/RayMarchFrenzy",
+							"settings": ["carved", "drift"]
 						}
 					]
 				},
@@ -278,12 +326,14 @@
 						{
 							"title": "Citadel of joined solids",
 							"description": "A small map of six prefabs (arch, tower, stairs, hall, dome, bridge), each several solids cut and melted into one distance field.",
-							"folder": "res://Scenes/Experiments/RayMarchCsg"
+							"folder": "res://Scenes/Experiments/RayMarchCsg",
+							"settings": ["carved"]
 						},
 						{
 							"title": "Carved models",
 							"description": "The props carved by the same folds, through distance fields baked from their meshes. The bus and the washing line are too thin for it, and stay plain.",
-							"folder": "res://Scenes/Experiments/RayMarchMesh"
+							"folder": "res://Scenes/Experiments/RayMarchMesh",
+							"settings": ["carved"]
 						}
 					]
 				},
@@ -294,17 +344,20 @@
 						{
 							"title": "Gallery of fractal sets",
 							"description": "Fractals that stand free: Mandelbulbs, Julia sets, corals and six attractors of broken lines, some with light running along them, some writhing, some carved, melted into each other or carried along by an attractor's flow. The giant at the end changes as you walk up to it.",
-							"folder": "res://Scenes/Experiments/RayMarchGallery"
+							"folder": "res://Scenes/Experiments/RayMarchGallery",
+							"settings": ["carved", "free", "sets", "bent"]
 						},
 						{
 							"title": "Gallery of uneven fractals",
 							"description": "Fractals that are no kaleidoscope: stacked Julia sets with seahorse spirals, chains of circles, spirals of pearls, rocks and reefs whose levels all differ, and sets in bent space. The giant at the end breathes slowly.",
-							"folder": "res://Scenes/Experiments/RayMarchUneven"
+							"folder": "res://Scenes/Experiments/RayMarchUneven",
+							"settings": ["carved", "free", "sets", "bent"]
 						},
 						{
 							"title": "Fractal objects in an ordinary scene",
 							"description": "The ruins as they are, with a few FractalObject nodes before the gate: one floats, one can be pushed, one carves itself as you come near, one is a carved model.",
-							"folder": "res://Scenes/Experiments/RayMarchObject"
+							"folder": "res://Scenes/Experiments/RayMarchObject",
+							"settings": ["carved", "drift"]
 						}
 					]
 				},
@@ -315,22 +368,26 @@
 						{
 							"title": "Grove of marched trees",
 							"description": "Broad-leaved trees, firs, a bare one and a strange one, grown by the fractals' folds instead of triangles. Thousands of leaves each, moving in the wind, with light through them. Walk in under a crown and look up.",
-							"folder": "res://Scenes/Experiments/RayMarchTrees"
+							"folder": "res://Scenes/Experiments/RayMarchTrees",
+							"settings": ["trees"]
 						},
 						{
 							"title": "Garden of living things",
 							"description": "Ferns that uncurl as you come near, tendrils, vines, flowers, anemones, jellyfish and a hydra, growing from the ground and out of walls carved by the other fractals. All of it formulas, and all of it moves.",
-							"folder": "res://Scenes/Experiments/RayMarchLife"
+							"folder": "res://Scenes/Experiments/RayMarchLife",
+							"settings": ["carved", "free", "sets", "drift", "life"]
 						},
 						{
 							"title": "Reef of chains",
 							"description": "Seahorses, sea dragons, ammonites, crawlers and spiral colonies under water: bodies of rings, some with smaller chains growing on them, and smaller ones on those. The purple colonies unroll as you come near, the chains at the end glow.",
-							"folder": "res://Scenes/Experiments/RayMarchReef"
+							"folder": "res://Scenes/Experiments/RayMarchReef",
+							"settings": ["carved", "free", "sets", "life"]
 						},
 						{
 							"title": "Meadow of hundreds",
 							"description": "280 ferns, flowers, anemones, jellyfish and others on both sides of a path. Those far away are pictures of themselves, drawn anew all the time, lit and with shadows: walk towards one and look for the moment it changes.",
-							"folder": "res://Scenes/Experiments/RayMarchMeadow"
+							"folder": "res://Scenes/Experiments/RayMarchMeadow",
+							"settings": ["life"]
 						}
 					]
 				}

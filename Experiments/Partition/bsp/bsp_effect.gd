@@ -177,6 +177,15 @@ var _has_camera := false
 var _cut := false
 
 
+func tonemaps_itself() -> bool:
+	return fill_style == FillStyle.Style.PALETTE
+
+
+func set_scene_tonemap(scene_exposure: float, scene_white: float) -> void:
+	palette_exposure = scene_exposure
+	palette_white = scene_white
+
+
 func _get_shader_path() -> String:
 	return DIR + "bsp.glsl"
 
@@ -192,7 +201,8 @@ func _get_params() -> PackedFloat32Array:
 		view, ink_px * scale, ink_darkening, aa_px,
 		fit.x, fit.y, saturation, grow_soft_px / 1080.0,
 		0.0, 0.0, 0.0, 0.0,
-	] + FillStyle.params(fill_style, pattern_px, palette_bands, palette_exposure, palette_white, size.y))
+	] + FillStyle.params(fill_style, pattern_px, palette_bands,
+			-1.0 if input_is_display else palette_exposure, palette_white, size.y))
 
 
 ## Node slots: a tree of n leaves has 2n - 1 nodes; room for the changes under way.

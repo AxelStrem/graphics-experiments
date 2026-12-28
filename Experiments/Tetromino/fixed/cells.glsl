@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // The colour of every cell as it looks on screen, for the fixed-colour repair pass: the mean
 // of the frame over the cell, through the scene's tonemapper, in Oklab, smoothed over frames

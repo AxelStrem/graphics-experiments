@@ -52,6 +52,34 @@ vec3 postfx_normal_at(ivec2 pixel) {
 	return normalize(texelFetch(normal_tex, pixel, 0).xyz * 2.0 - 1.0);
 }
 
+// The place in view space of a pixel. The sky comes out very far away.
+vec3 postfx_place_at(ivec2 pixel) {
+	vec2 uv = (vec2(pixel) + 0.5) / pc.raster_size;
+	vec4 p = scene.inv_projection_matrix * vec4(uv * 2.0 - 1.0, max(postfx_depth_at(pixel), 1.0e-9), 1.0);
+	return p.xyz / p.w;
+}
+
+// View-space normal rebuilt from the depth buffer, for what is not in the normal buffer: ray
+// marched objects and impostors skip the pass it is written in. Along each axis it goes by the
+// neighbour nearer in depth, so that an edge does not mix the two surfaces it parts.
+vec3 postfx_normal_from_depth(ivec2 pixel) {
+	ivec2 last = ivec2(pc.raster_size) - 1;
+	pixel = clamp(pixel, ivec2(0), last);
+	vec3 here = postfx_place_at(pixel);
+	vec3 steps[2];
+	for (int k = 0; k < 2; k++) {
+		ivec2 axis = k == 0 ? ivec2(1, 0) : ivec2(0, 1);
+		vec3 ahead = postfx_place_at(pixel + axis) - here;
+		vec3 behind = here - postfx_place_at(pixel - axis);
+		// Past the edge of the frame there is no neighbour.
+		bool use_ahead = pixel[k] == 0 || (pixel[k] != last[k] && abs(ahead.z) < abs(behind.z));
+		steps[k] = use_ahead ? ahead : behind;
+	}
+	vec3 n = cross(steps[0], steps[1]);
+	// Towards the eye, whichever way the rows of pixels run.
+	return normalize(dot(n, here) > 0.0 ? -n : n);
+}
+
 float postfx_luma(vec3 c) {
 	return dot(c, vec3(0.2126, 0.7152, 0.0722));
 }

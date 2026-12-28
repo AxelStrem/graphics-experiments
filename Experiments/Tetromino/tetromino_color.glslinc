@@ -6,7 +6,12 @@
 // Godot's ACES tonemapper (tonemap.glsl, TONEMAPPER_ACES), the same constants and the same
 // row-vector products, after the environment's exposure. white is Godot's white after the
 // curve (TetrominoPaletteEffect.aces_white). Clamped to [0, 1], as the 8-bit frame clamps it.
+// An exposure below 0 says that the frame has been tonemapped already, by an effect earlier in
+// a stack (PostFXEffect.input_is_display), and is only clamped.
 vec3 aces_tonemap(vec3 color, float exposure, float white) {
+	if (exposure < 0.0) {
+		return clamp(color, vec3(0.0), vec3(1.0));
+	}
 	const float exposure_bias = 1.8f;
 	const float A = 0.0245786f;
 	const float B = 0.000090537f;

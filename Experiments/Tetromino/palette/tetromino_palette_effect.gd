@@ -79,6 +79,15 @@ func _init() -> void:
 	detail = 0.0
 
 
+func tonemaps_itself() -> bool:
+	return true
+
+
+func set_scene_tonemap(scene_exposure: float, scene_white: float) -> void:
+	exposure = scene_exposure
+	white = scene_white
+
+
 func _get_shader_path() -> String:
 	return SHADER
 
@@ -133,7 +142,7 @@ static func aces_white(w: float) -> float:
 ## Writes the palette, then runs the pre-pass, which chooses from it.
 func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame_number: int) -> void:
 	var cols := colours()
-	var data := PackedFloat32Array([exposure, aces_white(white), cols.size(),
+	var data := PackedFloat32Array([-1.0 if input_is_display else exposure, aces_white(white), cols.size(),
 			FLAG_BEVEL if bevel_in_palette else 0])
 	for c in cols:
 		data.append_array([c.r, c.g, c.b, 1.0])

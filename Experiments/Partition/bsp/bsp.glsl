@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // Draws the BSP partition: every pixel descends the tree to its leaf, a test per split on
 // its path, and takes the leaf's fill (flat or a 1D gradient, partition_fit.glslinc). On

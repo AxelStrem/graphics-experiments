@@ -7,10 +7,15 @@ extends Node
 ## [--screenshot <file.png>], which saves a frame once the scene has settled and quits.
 ## --view <n> starts with the nth of VIEW_SETTINGS, --no-shadows with the shadows off,
 ## --mode <n> with the nth display mode (display_modes.gd), counted from 0 as well.
+## --stack <file.json> puts a saved stack (stack_data.gd) on its base scene, or on the one
+## given, and --tune starts with its settings open.
 
 const State := preload("res://Menu/menu_state.gd")
 const ViewScaling := preload("res://Tools/view_scaling.gd")
 const DisplayModes := preload("res://Menu/display_modes.gd")
+const StackData := preload("res://Menu/stack_data.gd")
+const EffectStack := preload("res://Menu/effect_stack.gd")
+const StackBuilder := preload("res://Menu/stack_builder.gd")
 const PlayerScript := preload("res://Menu/player.gd")
 const MENU_SCENE := "res://Menu/main_menu.tscn"
 ## Bodies under a node whose name holds one of these do not block the walker: grass
@@ -42,16 +47,35 @@ var _own_view: Dictionary
 var _shadow_lights: Array[Light3D] = []
 var _display: DisplayModes
 var _auto: AutoResolution
+## The stack on the scene; null while it is as its file has it.
+var _stack: EffectStack
+var _builder: StackBuilder
+var _layer: CanvasLayer
+var _path := ""
 
 
 func _ready() -> void:
 	_own_view = ViewScaling.save(get_viewport())
 	_set_view(State.view_setting)
 	var path := State.scene_path
+	var stack: StackData = State.stack
+	if stack != null:
+		path = stack.base
+	var stack_arg := OS.get_cmdline_user_args().find("--stack")
+	if stack_arg >= 0 and stack_arg + 1 < OS.get_cmdline_user_args().size():
+		var file := OS.get_cmdline_user_args()[stack_arg + 1]
+		stack = StackData.load_from(file)
+		if stack == null:
+			push_error("play: %s is no stack that can be opened" % file)
+		else:
+			path = stack.base
 	for arg in OS.get_cmdline_user_args():
 		if arg.ends_with(".tscn"):
 			path = arg
 			State.scene_title = arg
+			if stack != null:
+				stack.set_base(arg)
+	_path = path
 	var view_arg := OS.get_cmdline_user_args().find("--view")
 	if view_arg >= 0 and view_arg + 1 < OS.get_cmdline_user_args().size():
 		_set_view(clampi(int(OS.get_cmdline_user_args()[view_arg + 1]), 0, VIEW_SETTINGS.size() - 1))
@@ -94,13 +118,16 @@ func _ready() -> void:
 		player.copy_lens(reference)
 		_spawn = reference.global_transform
 	player.camera.make_current()
+	if stack != null:
+		_stack = EffectStack.new(_scene, player.camera, stack, path)
+		_stack.apply()
 	_display = DisplayModes.new(_scene, player.camera)
 	_display.apply(State.display_mode)
 	player.global_position = _spawn.origin
 	print("play: %s, %d collider(s) added, %d shot(s)" % [path, added, _shots.size()])
 
 	_keys_text = "WASD move   mouse look   wheel speed   Shift run   Space jump   F fly (Space/Ctrl up/down)\n" \
-			+ "1-%d jump to the scene's shots   R respawn   U upscaling   H shadows   V display mode   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
+			+ "1-%d jump to the scene's shots   R respawn   U upscaling   H shadows   V display mode   Tab tune and stack effects   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# The colliders added above are in the physics space only after a physics frame.
 	player.set_physics_process(false)
@@ -110,6 +137,8 @@ func _ready() -> void:
 	player.set_physics_process(true)
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--screenshot")
+	if args.has("--tune"):
+		_open_builder()
 	if at >= 0 and at + 1 < args.size():
 		await _screenshot(args[at + 1])
 
@@ -119,6 +148,47 @@ func _exit_tree() -> void:
 	ViewScaling.restore(get_viewport(), _own_view)
 	if _display != null:
 		_display.restore()
+	if _stack != null:
+		_stack.restore()
+		# A run for one picture is a test, not what the user was last at.
+		if State.keep_stack and not OS.get_cmdline_user_args().has("--screenshot"):
+			_stack.data.save_to(StackData.LAST)
+		# A scene opened as it is stays that, however it was tuned: the builder has the rest.
+		State.stack = _stack.data
+
+
+## The settings and the stack, at the side of the scene, with the mouse free to use them.
+func _open_builder() -> void:
+	if _stack == null:
+		_stack = EffectStack.new(_scene, player.camera, StackData.of_scene(_path), _path)
+		_show_stack()
+	if _builder == null:
+		_builder = StackBuilder.new()
+		_layer.add_child(_builder)
+		_builder.setup(_stack.data, true)
+		_builder.changed.connect(_show_stack)
+		_builder.closed.connect(_close_builder)
+	_builder.show()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _close_builder() -> void:
+	_builder.hide()
+	get_viewport().gui_release_focus()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _show_stack() -> void:
+	# The other display modes turn the effects off, and give the camera another environment.
+	_display.apply(0)
+	_stack.apply()
+	_display.collect()
+	_display.apply(State.display_mode)
+
+
+func _is_typing() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus is LineEdit and focus.is_editing()
 
 
 func _set_view(setting: int) -> void:
@@ -165,19 +235,40 @@ func _screenshot(file: String) -> void:
 func _process(_delta: float) -> void:
 	if player == null:
 		return
+	player.hears_keys = not _is_typing()
 	if player.global_position.y < _spawn.origin.y - 300.0:
 		_respawn()
-	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s%s%s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
+	# Not under the panel.
+	var tuning := _builder != null and _builder.visible
+	_overlay.size.x = _overlay.get_viewport_rect().size.x - 24.0 - (StackBuilder.LIVE_WIDTH if tuning else 0)
+	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s%s%s\n%s" % [_title(), Engine.get_frames_per_second(),
 			"FLYING" if player.flying else "walking", player.speed_scale, _view_text(),
 			"" if State.shadows else "   shadows off",
-			"" if State.display_mode == 0 else "   showing " + DisplayModes.MODES[State.display_mode][0], _keys_text]
+			"" if State.display_mode == 0 else "   showing " + DisplayModes.MODES[State.display_mode][0], "" if tuning else _keys_text]
+
+
+func _title() -> String:
+	return State.scene_title if _stack == null or _stack.data.is_plain() else _stack.data.describe()
+
+
+## Before the panel's controls, which would take Tab to go from one to the next.
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB and player != null:
+		if _builder != null and _builder.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			_close_builder()
+		else:
+			_open_builder()
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and player != null:
+		get_viewport().gui_release_focus()
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("ui_cancel"):
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if _builder != null and _builder.visible:
+			_close_builder()
+		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		else:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -262,11 +353,12 @@ func _make_passable(root: Node) -> void:
 
 
 func _build_overlay() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
+	_layer = CanvasLayer.new()
+	add_child(_layer)
 	_overlay = Label.new()
 	_overlay.position = Vector2(12, 8)
 	_overlay.add_theme_color_override("font_color", Color.WHITE)
 	_overlay.add_theme_color_override("font_outline_color", Color.BLACK)
 	_overlay.add_theme_constant_override("outline_size", 4)
-	layer.add_child(_overlay)
+	_overlay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_layer.add_child(_overlay)

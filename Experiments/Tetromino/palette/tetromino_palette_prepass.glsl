@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // The pre-pass of the tetromino mosaic in a small palette: the colour and palette index of
 // each cell's piece, once per cell, and the table of bevel shades. The shader is in

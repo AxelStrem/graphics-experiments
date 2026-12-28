@@ -50,7 +50,9 @@ false)` at runtime, or make the instances local in its copy and rework them.
 
 The project's main scene, `Menu/main_menu.tscn`, is a menu of every scene above, so that
 an effect can be judged in motion as it would look in a first-person game. Run the
-project (the fork's editor binary, windowed):
+project (the fork's editor binary, windowed). Beside opening a scene as it is, it can change
+the scene's settings and put post-processes on top: see
+[Tuning scenes and stacking effects](#tuning-scenes-and-stacking-effects).
 
 ```
 godot --path .
@@ -75,6 +77,7 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | U | go through the ways to draw the 3D view: native, FSR 1 at 0.77, 0.67, 0.5, 0.4 and 0.33 of the size, FSR 2 at 1.0 and 0.67, and "auto, 60 fps", which lowers the size only while frames come late ([below](#a-least-frame-rate-up-close)). `--view <n>` after a scene's path starts with the nth, from 0. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
 | H | shadows off and on again, for every light of the scene that casts them. Kept from scene to scene; `--no-shadows` after a scene's path starts with them off. It does not reach shadows baked into splats (GaussianSplatShadowBaked, GaussianSplatShadowBoth, the trained splats), nor the ray marched shaders' own ambient occlusion, which can darken direct light too |
 | V | go through the display modes, below. Kept from scene to scene; `--mode <n>` after a scene's path starts with the nth, from 0 |
+| Tab | settings of the scene and the effects on it, [below](#tuning-scenes-and-stacking-effects); Tab or Esc closes them |
 | Esc | free the mouse (click to take it again); Esc again goes back to the menu |
 
 The display modes (`Menu/display_modes.gd`). Post-processes are off in all but the first, as
@@ -104,6 +107,69 @@ player, collision or anything else of its own to be walkable.
 To open a scene by path without the menu:
 `godot --path . res://Menu/play.tscn -- res://Scenes/Experiments/Cel/Grove/Grove.tscn`.
 
+### Tuning scenes and stacking effects
+
+A **stack** is a base scene with any number of post-processes on top, each with settings of
+its own. "Build your own" at the top of the menu goes on with the last one; "Tune" beside a
+scene starts one from it. The builder has the base and the effects on the left, in the order
+they run (`^` and `v` move one, Copy puts it on once more), and the settings of the selected
+one on the right, with a tooltip for most. Launch opens it. In the scene, Tab opens the same
+at the side, for a scene that was opened as it is too, and every change shows at once; click
+the scene to look around, Tab again for the mouse. Going back leads to the builder. Saved stacks
+are JSON files in `user://stacks/`, that hold only what was changed.
+
+What can go where:
+
+| | Scenes | |
+| --- | --- | --- |
+| Only the base | Baseline, Gaussian splats, neural impostors, neural splats, ray marching | they are things in space, so one cannot go on another |
+| On top of anything, in any order, more than once | cel shading, the tetromino mosaics, pixel sorting, the screen partitions | each changes the picture that the one before it left. Their scenes in the menu are a baseline scene with one of them, and open in the builder as that |
+
+Three things to know:
+
+- **Effects that choose colours as they look on the screen** (the small palette, the fixed colours, the
+  partitions' Palette fill style) do the scene's tonemapping themselves. While one is on, the
+  environment is set to Linear without glow or adjustments. A second one takes the colours as
+  they come, so they are not tonemapped twice.
+- **Cel shading on ray marched scenes and neural nets** takes its normals from the depth buffer
+  (`normals_from_depth`), as those things are not in the renderer's normals. It draws every
+  edge of a fractal; `normal_threshold` thins the lines out.
+- **Splats write no depth**, so outlines and edges found by depth do not see them.
+
+The settings of a base scene (`Menu/scene_params.gd`) say how to change what the scene has, not
+what to set: a ray marched Blockout has 50 materials with values of their own. All scenes have
+their sun, sky, exposure, glow and fog; ray marched ones the folds, the size and depth of the
+pattern, colours, light in the creases, speed, sway, growth and drift, each only where a scene has
+it; Gaussian splats their style, with the saved looks to start from; neural nets a few of their own.
+Changing Speed makes moving patterns jump, as they go by the time since the start.
+
+How it works:
+
+| File | Does |
+| --- | --- |
+| `Menu/stack_data.gd` | a stack, and its file |
+| `Menu/effect_stack.gd` | puts it on the open scene: the walker's camera gets a compositor and an environment of its own, so the scene's are not touched |
+| `Menu/scene_params.gd` | the base scenes' settings |
+| `Menu/setting_list.gd` | an effect's settings, from its script's `@export` lines |
+| `Menu/param_panel.gd`, `Menu/stack_builder.gd` | the panel and the builder |
+| `Menu/param_help.json` | the tooltips: the `##` comments, which an exported build does not have. `godot --headless --path . -s res://Tools/gen_param_help.gd` writes it |
+
+`godot --path . res://Menu/play.tscn -- --stack <file.json> [--tune] [--screenshot <file.png>]`
+opens a stack without the menu. `Tools/check_stacks.gd` checks all of this; its head says how. Run
+without options it takes seconds and needs no window.
+
+Every effect in a stack is a pass of its own over the whole frame, so their costs add up. Roughly,
+at 1920x1080 on the RTX 3090, over the ray marched Kaleidoscope (the median of 200 frames in a
+single run, with other programs on the GPU, so good to a millisecond or so at best):
+
+| On the scene | GPU, ms a frame | Video memory, MB |
+| --- | --- | --- |
+| nothing | 6.4 | 236 |
+| cel shading | 8.8 | 236 |
+| tetromino mosaic | 7.8 | 254 |
+| pixel sorting in Voronoi cells | 10.1 | 307 |
+| dynamic tetromino mosaic, then pixel sorting in Voronoi cells | 13.5 | 308 |
+
 ### Adding a new effect to the menu
 
 1. Make its scenes as usual, `Scenes/Experiments/<Name>/<Scene>/<Scene>.tscn` (the rule
@@ -118,6 +184,12 @@ To open a scene by path without the menu:
    	"folder": "res://Scenes/Experiments/TetrominoFixed"
    }
    ```
+
+   For a post-process, `"effect": "res://....gd"` and, if its scenes have it with other values
+   than the script's own, `"set": {"name": value}` make it one of those that go on top of any
+   scene. For scenes of another kind, `"settings": [...]` names the kinds of settings they have
+   (the list is in `Menu/scene_params.gd`), here or at a node above. Then run
+   `Tools/gen_param_help.gd` and `Tools/check_stacks.gd`, which says what does not match.
 
    An entry with `"children": [...]` is a submenu. One with `"folder"` lists the scenes in
    that folder. One with `"scene": "res://..."` opens that one scene, for a scene that is
@@ -218,7 +290,7 @@ A post-process is a `CompositorEffect` that extends `PostFXEffect`
 (`PostFX/postfx_effect.gd`): a compute shader run over the frame after the transparent
 pass, which can read depth, Forward+'s view-space normals (`needs_normal_roughness`) and a
 copy of the frame (`needs_color_copy`, for shaders that read neighbours while writing).
-A subclass gives its shader path and up to 12 float parameters, and its shader includes
+A subclass gives its shader path and up to 16 float parameters, and its shader includes
 `res://PostFX/postfx_inc.glslinc` for the bindings and helpers. Godot has no hook after
 tonemapping, so the effect sees linear HDR colour, and glow and tonemapping come after it.
 

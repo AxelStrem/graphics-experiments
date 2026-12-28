@@ -78,6 +78,8 @@ class Form:
 	# How fast it moves by itself, against its size.
 	var restless := 0.0
 	var reach := Vector2.ZERO
+	# The colours and energies of the light through it and of its glow, as its shader has them.
+	var light := {}
 	# Something it is drawn by has changed: for its own pictures, and for the sun's.
 	var stale := true
 	var sun_stale := true
@@ -251,14 +253,19 @@ func join(object: FractalObject, preset: RayMarchLifePreset) -> void:
 	_any_fur = _any_fur or form.fur
 	_make_room()
 	var scale := form.half.y * 2.0 / preset.hull_size.y
-	var through := preset.through_color.srgb_to_linear() * preset.through_energy
-	var glow := preset.glow_color.srgb_to_linear() * preset.glow_energy
+	for same: String in ["through_color", "through_energy", "glow_color", "glow_energy"]:
+		form.light[same] = preset.get(same)
 	_put(form, 0, form.half.x, form.half.y, form.half.z, preset.shadow_push * scale)
 	if preset.has_fur():
 		_put(form, 1, preset.fur_length * scale, preset.fur_shine, preset.fur_gloss, 1.0)
 	else:
-		_put(form, 1, through.r, through.g, through.b, 1.0)
-	_put(form, 2, glow.r, glow.g, glow.b, 0.0)
+		_put_light(form, 1, "through", 1.0)
+	_put_light(form, 2, "glow", 0.0)
+
+
+func _put_light(form: Form, column: int, which: String, fourth: float) -> void:
+	var color: Color = (form.light[which + "_color"] as Color).srgb_to_linear() * float(form.light[which + "_energy"])
+	_put(form, column, color.r, color.g, color.b, fourth)
 
 
 func leave(object: FractalObject) -> void:
@@ -303,6 +310,13 @@ func tell(object: FractalObject, parameter: String, value: Variant) -> void:
 		"ao_strength":
 			_data[(form.index * FORM_TEXELS + 1) * 4 + 3] = value
 			_data_new = true
+		"through_color", "through_energy", "glow_color", "glow_energy":
+			form.light[parameter] = value
+			# Of fur that column says how it shines.
+			if parameter.begins_with("glow"):
+				_put_light(form, 2, "glow", _data[(form.index * FORM_TEXELS + 2) * 4 + 3])
+			elif not form.fur:
+				_put_light(form, 1, "through", _data[(form.index * FORM_TEXELS + 1) * 4 + 3])
 
 
 func _make_room() -> void:

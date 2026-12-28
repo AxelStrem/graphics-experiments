@@ -1,5 +1,6 @@
 #[compute]
 #version 450
+// Its exposure is below 0 for a frame that an effect before it has tonemapped (aces_tonemap).
 
 // Draws the Voronoi partition: every pixel takes its cell's fill (flat or a 1D gradient,
 // partition_fit.glslinc), blended with the neighbouring cell's over a pixel or two at the

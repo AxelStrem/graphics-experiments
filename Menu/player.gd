@@ -22,6 +22,8 @@ const SPEED_MOST := 4.0
 const NEAR := 0.02
 
 var flying := false
+## Off while something is being typed, as the walker asks which keys are down by itself.
+var hears_keys := true
 ## Set by the wheel, for walking and flying alike.
 var speed_scale := 1.0
 var camera: Camera3D
@@ -94,10 +96,16 @@ func _physics_process(delta: float) -> void:
 		float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)),
 		float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
 	var fast := Input.is_key_pressed(KEY_SHIFT)
+	var up := Input.is_key_pressed(KEY_SPACE)
+	var down := Input.is_key_pressed(KEY_CTRL)
+	if not hears_keys:
+		input = Vector2.ZERO
+		up = false
+		down = false
 	if flying:
 		# Fly where the camera looks.
 		var dir := camera.global_basis * Vector3(input.x, 0.0, input.y)
-		dir.y += float(Input.is_key_pressed(KEY_SPACE)) - float(Input.is_key_pressed(KEY_CTRL))
+		dir.y += float(up) - float(down)
 		velocity = dir.limit_length(1.0) * (FLY_FAST_SPEED if fast else FLY_SPEED) * speed_scale
 		global_position += velocity * delta
 		return
@@ -108,7 +116,7 @@ func _physics_process(delta: float) -> void:
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 	if is_on_floor():
-		if Input.is_key_pressed(KEY_SPACE):
+		if up:
 			velocity.y = JUMP_SPEED
 	else:
 		velocity.y -= _gravity * delta
