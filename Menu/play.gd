@@ -16,7 +16,8 @@ const MENU_SCENE := "res://Menu/main_menu.tscn"
 ## Bodies under a node whose name holds one of these do not block the walker: grass
 ## prefabs import with trimesh colliders that a capsule cannot step over.
 const PASSABLE := ["Grass"]
-## What the U key goes through: [name, ViewScaling kind, scale]. The first is the
+## What the U key goes through: [name, ViewScaling kind, scale], or "auto" for the kind, which
+## leaves the scale to an AutoResolution. The first is the
 ## project's own setting, so a scene looks as it was made until the key is pressed.
 const VIEW_SETTINGS := [
 	["native", "", 1.0],
@@ -27,6 +28,7 @@ const VIEW_SETTINGS := [
 	["FSR 1 at 0.33", "fsr1", 0.33],
 	["FSR 2 at 1.0 (antialiasing)", "fsr2", 1.0],
 	["FSR 2 at 0.67", "fsr2", 0.67],
+	["auto, 60 fps", "auto", 1.0],
 ]
 
 var player: CharacterBody3D
@@ -39,6 +41,7 @@ var _own_view: Dictionary
 ## The scene's lights that cast shadows as it was made: the only ones the H key touches.
 var _shadow_lights: Array[Light3D] = []
 var _display: DisplayModes
+var _auto: AutoResolution
 
 
 func _ready() -> void:
@@ -121,12 +124,27 @@ func _exit_tree() -> void:
 func _set_view(setting: int) -> void:
 	State.view_setting = setting
 	var chosen: Array = VIEW_SETTINGS[setting]
+	if _auto != null and chosen[1] != "auto":
+		_auto.free()
+		_auto = null
 	if chosen[1] == "":
 		ViewScaling.restore(get_viewport(), _own_view)
+	elif chosen[1] == "auto":
+		if _auto == null:
+			ViewScaling.restore(get_viewport(), _own_view)
+			_auto = AutoResolution.new()
+			add_child(_auto)
 	else:
 		ViewScaling.apply(get_viewport(), chosen[1], chosen[2])
 	if _scene != null:
 		ViewScaling.tell_shaders(_scene, chosen[1], chosen[2])
+
+
+func _view_text() -> String:
+	var text: String = VIEW_SETTINGS[State.view_setting][0]
+	if _auto != null:
+		text += ": native" if _auto.scale == 1.0 else ": FSR 1 at %s" % _auto.scale
+	return text
 
 
 func _set_shadows(on: bool) -> void:
@@ -150,7 +168,7 @@ func _process(_delta: float) -> void:
 	if player.global_position.y < _spawn.origin.y - 300.0:
 		_respawn()
 	_overlay.text = "%s   %d fps   %s, speed x%.2f   %s%s%s\n%s" % [State.scene_title, Engine.get_frames_per_second(),
-			"FLYING" if player.flying else "walking", player.speed_scale, VIEW_SETTINGS[State.view_setting][0],
+			"FLYING" if player.flying else "walking", player.speed_scale, _view_text(),
 			"" if State.shadows else "   shadows off",
 			"" if State.display_mode == 0 else "   showing " + DisplayModes.MODES[State.display_mode][0], _keys_text]
 

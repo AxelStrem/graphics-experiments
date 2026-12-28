@@ -72,7 +72,7 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | F | fly, passing through everything (Space / Ctrl up and down) |
 | 1-9 | jump to the scene's `Shot_*` cameras, flying, to compare with the stills |
 | R | back to the start |
-| U | go through the ways to draw the 3D view: native, FSR 1 at 0.77, 0.67, 0.5, 0.4 and 0.33 of the size, FSR 2 at 1.0 and 0.67. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
+| U | go through the ways to draw the 3D view: native, FSR 1 at 0.77, 0.67, 0.5, 0.4 and 0.33 of the size, FSR 2 at 1.0 and 0.67, and "auto, 60 fps", which lowers the size only while frames come late ([below](#a-least-frame-rate-up-close)). `--view <n>` after a scene's path starts with the nth, from 0. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
 | H | shadows off and on again, for every light of the scene that casts them. Kept from scene to scene; `--no-shadows` after a scene's path starts with them off. It does not reach shadows baked into splats (GaussianSplatShadowBaked, GaussianSplatShadowBoth, the trained splats), nor the ray marched shaders' own ambient occlusion, which can darken direct light too |
 | V | go through the display modes, below. Kept from scene to scene; `--mode <n>` after a scene's path starts with the nth, from 0 |
 | Esc | free the mouse (click to take it again); Esc again goes back to the menu |
@@ -3883,6 +3883,39 @@ Limits:
 
 - One camera, the viewport's current one, and one sun. Other lights are lit by, but their shadows have the shape that the sun sees.
 - When the view turns fast round a thing (30 degrees a second), the frames in which its picture is swapped change about twice as many pixels as a marched one's.
+
+### A least frame rate up close
+
+A living thing that fills the screen is the slowest there is to draw. For that there is a mode that lowers the resolution, by FSR 1,
+only while frames come late: press U until the overlay says **"auto, 60 fps"** (or `--view 8`). It is off until chosen. The overlay
+shows the scale of the moment. In a scene of your own, and in the addon, it is the node `AutoResolution`, with `target_fps` and `lowest` (0.5).
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/auto_test.gd -- check|walk|stand|swap|look [--scene <Garden|Meadow>] [--preset <name>] [--vsync] [--out <dir>]
+```
+
+- **Down** when frames come late over 12 frames and the GPU's time is why, in one go to the first of 0.77, 0.67 and 0.5 that should do.
+- **Up** a step after a second in which the time to expect there was well short, or as a try after 4 seconds with no late frame. If the
+  step up fails within 2 seconds, it waits twice as long before the next, up to 16 seconds.
+- **On a Mac** the GPU's time cannot be read, as Metal has no timestamps in Godot. There it goes by late frames and tries alone, a step at a time. Tested
+  on Windows with `ignore_gpu_time`, not on a Mac.
+- **Impostors** keep to the full size while it is on (`RayMarchImpostors.fixed_scale`): else each step would have many drawn anew at once.
+
+Up to a thing from 8 m to 0.4 m at 3 m/s, 4 s there, and back, twice each in turns (`walk --vsync`), 1080p, RTX 3090. The GPU was hot and ran at about a third
+of its highest clock, so these are slower than the times elsewhere here:
+
+| frames over 20 ms, and the time that 95% stay under | native | auto | auto, without the GPU's time |
+|---|---|---|---|
+| Meadow, `life_anemone` | 397 of 791, 36.1 ms | 52 of 1074, 19.9 ms | 58 of 1071, 20.3 ms |
+| Garden, `life_fern` | 392 of 874, 28.4 ms | 5 of 1087, 17.8 ms | 13 of 1080, 18.4 ms |
+
+- **What it looks like:** as FSR 1 at that scale, softer, and at 0.5 with coarser speckles in the shadows. A step changes 3 to 6% of the pixels in the middle of the picture by more than 12%, where
+  a slow move changes about 0.8%; the picture gets no lighter or darker, by less than 1%. So it is seen as a change of sharpness, not as a flash.
+- **The frame of a change** takes 6 to 9 ms longer, for the new buffers, whichever step it is. So 0.77 stays, though fewer steps would mean fewer such frames.
+- **Standing still** for 20 s (`stand`), it changed 2 to 7 times, most of these the tries, which last about 0.4 s when they fail.
+- **A coarser hit** (`hit_pixels`) is not used as a step before the resolution: 1 instead of 0.5 saves 9% and puts 5% of the pixels off, 2 saves
+  19% and puts 9.6% off, where FSR 1 at 0.77 has 6.6% off and saves about 30%.
+- Where something other than the GPU is slow, it leaves the size alone. Without the GPU's time it cannot tell, and goes down in vain.
 
 ### Ever finer detail up close
 

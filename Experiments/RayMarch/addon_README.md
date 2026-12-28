@@ -78,6 +78,12 @@ A creature with a `fur_length` has fur instead, by the group "Fur"; `fur_shape` 
 `detail_levels` in the preset is how many levels of them there are; 0 turns them off, which is up to
 1.8 times cheaper from 5 cm. Give the camera a `near` of about 0.02 to come that close.
 
+## A least frame rate
+
+Add an `AutoResolution` node, and the viewport it is in is drawn smaller, by FSR 1, only while frames come late.
+`target_fps` is the rate to keep and `lowest` the smallest part of the size, 0.5. When the node leaves, the viewport is
+as it was. Do not set `scaling_3d_scale` yourself meanwhile.
+
 ## Any other mesh
 
 Bake its distance field first, in a window (`--headless` has no GPU):

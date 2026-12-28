@@ -31,6 +31,9 @@ const TILES: Array[Vector2i] = [Vector2i(256, 256), Vector2i(256, 128), Vector2i
 @export var sun: DirectionalLight3D
 ## The two atlases have this many texels each way, at 16 bytes for both. Where they are full, new pictures are coarser.
 @export_enum("1024:1024", "2048:2048", "4096:4096") var atlas_size := 2048
+## The scale of the 3D view to choose and draw the pictures for, 0 for the viewport's own. AutoResolution sets it, so that they
+## stay as they are when that changes.
+var fixed_scale := 0.0
 
 const HOLD := 1.15
 ## Of a frame's things, only every so manieth is looked at, but for those that fade.
@@ -375,7 +378,7 @@ func _draw_wrong_ones(delta: float) -> void:
 		return
 	_from = camera.get_camera_transform().origin
 	# As raymarch_life.gdshaderinc works it out.
-	_pixel = 2.0 / (absf(camera.get_camera_projection().y.y) * view.size.y * view.scaling_3d_scale)
+	_pixel = 2.0 / (absf(camera.get_camera_projection().y.y) * view.size.y * (fixed_scale if fixed_scale > 0.0 else view.scaling_3d_scale))
 	_frustum = camera.get_frustum()
 	if not is_instance_valid(sun) and _frame >= _search_at:
 		_search_at = _frame + 60
