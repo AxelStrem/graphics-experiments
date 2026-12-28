@@ -42,6 +42,27 @@
 					]
 				},
 				{
+					"title": "Pixel sorting",
+					"description": "The frame's own pixels moved into order of brightness along a path, inside each grain of the screen.",
+					"children": [
+						{
+							"title": "Triangles, spirals",
+							"description": "About 512 random triangles; each one's pixels run from dark to bright in a spiral from its centre.",
+							"folder": "res://Scenes/Experiments/PixelSort"
+						},
+						{
+							"title": "Voronoi cells, inset spirals",
+							"description": "About 512 random cells; the spiral takes the shape of the cell's own outline.",
+							"folder": "res://Scenes/Experiments/PixelSortVoronoi"
+						},
+						{
+							"title": "The whole screen",
+							"description": "All the frame's pixels sorted at once along one Hilbert curve, by brightness and then hue.",
+							"folder": "res://Scenes/Experiments/PixelSortScreen"
+						}
+					]
+				},
+				{
 					"title": "Screen partitions",
 					"description": "The screen cut into a few large regions that flow from frame to frame, each one colour or gradient.",
 					"children": [

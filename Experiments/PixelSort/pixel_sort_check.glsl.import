@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://do42dddfpom8e"
+path="res://.godot/imported/pixel_sort_check.glsl-fcfa526116e48595511133f36f2ce3f3.res"
+
+[deps]
+
+source_file="res://Experiments/PixelSort/pixel_sort_check.glsl"
+dest_files=["res://.godot/imported/pixel_sort_check.glsl-fcfa526116e48595511133f36f2ce3f3.res"]
+
+[params]
+

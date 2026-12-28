@@ -1,0 +1,187 @@
+// Shared by the pixel sort's shaders: the parameters, as PixelSortEffect._get_params packs
+// them, and grain_at, which says what grain of the screen a pixel is in and where in it.
+// Include after res://PostFX/postfx_inc.glslinc.
+
+#define GRID ivec2(pc.p0.xy)
+#define KIND (int(pc.p0.z) & 7)
+#define PATH (int(pc.p0.z) >> 3)
+#define LINE_DARKENING pc.p0.w
+#define PITCH pc.p1.x
+#define ANGLE pc.p1.y
+#define ANGLE_RANDOM pc.p1.z
+#define JITTER pc.p1.w
+#define SORT_KEY (int(pc.p2.x) & 7)
+#define DESCENDING ((int(pc.p2.x) & 8) != 0)
+#define HUE_BITS (int(pc.p2.x) >> 4)
+#define VIEW int(pc.p2.y)
+// Bits of a colour key: the grain's number in the high ones, the pixel's key in the low.
+#define GRAIN_BITS int(pc.p2.z)
+#define KEY_BITS int(pc.p2.w)
+#define DRIFT_PHASE pc.p3.x
+#define SEED uint(pc.p3.y)
+#define AMOUNT pc.p3.z
+#define LINE_PX pc.p3.w
+
+const int KIND_TRIANGLES = 0;
+const int KIND_VORONOI = 1;
+const int KIND_SQUARES = 2; // KIND_SCREEN too, on a grid of one
+const float TAU = 6.28318530718;
+
+// grains[]: the pixel's grain in the low 20 bits, and above them its distance to the grain's
+// outline in 1/16 pixel, up to 255 pixels.
+#define GRAIN_ID(packed) ((packed) & 0xfffffu)
+#define GRAIN_EDGE(packed) (float((packed) >> 20u) / 16.0)
+
+struct Grain {
+	int id;
+	vec2 rel;     // from the grain's centre, in pixels
+	float gauge;  // 0 at the centre, 1 on the outline, linear along any ray between
+	float edge;   // distance to the outline, in pixels
+	float inner;  // distance from the centre to the outline's nearest side, in pixels
+	vec2 extent;  // half-size of a box about the centre that holds the grain, in pixels
+};
+
+uvec3 pcg3d(uvec3 v) {
+	v = v * 1664525u + 1013904223u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	v ^= v >> 16u;
+	v.x += v.y * v.z;
+	v.y += v.z * v.x;
+	v.z += v.x * v.y;
+	return v;
+}
+
+vec3 hash3(ivec2 p, uint salt) {
+	return vec3(pcg3d(uvec3(uvec2(p + 4096), SEED * 16u + salt)) >> 8u) / 16777216.0;
+}
+
+vec2 cell_px() {
+	return pc.raster_size / vec2(GRID);
+}
+
+// A point of the jittered grid, in pixels. It lies within `reach` cells of `home`, and
+// turns round it as the grains drift.
+vec2 grid_point(ivec2 p, vec2 home, float reach) {
+	vec3 h = hash3(p, 0u);
+	float a = TAU * (h.x + DRIFT_PHASE * (h.z < 0.5 ? -1.0 : 1.0));
+	return (vec2(p) + home + reach * JITTER * sqrt(h.y) * vec2(cos(a), sin(a))) * cell_px();
+}
+
+// Distance of p inside the side a-b of a triangle wound so that its inside is positive.
+float side_distance(vec2 p, vec2 a, vec2 b) {
+	vec2 e = b - a;
+	return (e.x * (p.y - a.y) - e.y * (p.x - a.x)) / length(e);
+}
+
+// Triangles: a grid with its points moved by up to 0.33 of a cell, each quad cut along one
+// of its diagonals. At under 0.35 (a quarter of the diagonal) every quad stays convex, so
+// either diagonal is good. The triangle taken is the one the pixel is deepest inside, not
+// the first that holds it, so that rounding on a shared side leaves no pixel without one.
+Grain triangle_at(vec2 p) {
+	ivec2 q0 = ivec2(floor(p / cell_px()));
+	Grain g;
+	float best = -1.0e30;
+	vec2 ba, bb, bc;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			ivec2 q = q0 + ivec2(x, y);
+			if (any(lessThan(q, ivec2(-1))) || any(greaterThan(q, GRID))) {
+				continue;
+			}
+			vec2 c[4];
+			c[0] = grid_point(q, vec2(0.0), 0.33);
+			c[1] = grid_point(q + ivec2(1, 0), vec2(0.0), 0.33);
+			c[2] = grid_point(q + ivec2(1, 1), vec2(0.0), 0.33);
+			c[3] = grid_point(q + ivec2(0, 1), vec2(0.0), 0.33);
+			int s = hash3(q, 1u).x < 0.5 ? 0 : 1;
+			for (int t = 0; t < 2; t++) {
+				vec2 a = c[s];
+				vec2 b = c[(s + 1 + t) & 3];
+				vec2 d = c[(s + 2 + t) & 3];
+				float inside = min(min(side_distance(p, a, b), side_distance(p, b, d)), side_distance(p, d, a));
+				if (inside > best) {
+					best = inside;
+					g.id = ((q.y + 1) * (GRID.x + 2) + q.x + 1) * 2 + t;
+					ba = a;
+					bb = b;
+					bc = d;
+				}
+			}
+		}
+	}
+	// The incentre: as far from each side as it can be, so rings round it fill the triangle.
+	vec3 l = vec3(distance(bb, bc), distance(bc, ba), distance(ba, bb));
+	vec2 centre = (ba * l.x + bb * l.y + bc * l.z) / (l.x + l.y + l.z);
+	g.rel = p - centre;
+	g.inner = side_distance(centre, ba, bb);
+	g.edge = max(best, 0.0);
+	g.gauge = 1.0 - g.edge / g.inner;
+	g.extent = max(max(abs(ba - centre), abs(bb - centre)), abs(bc - centre));
+	return g;
+}
+
+// Voronoi cells of one site a grid cell, anywhere in it with JITTER at 1.
+Grain voronoi_at(vec2 p) {
+	ivec2 q0 = ivec2(floor(p / cell_px()));
+	Grain g;
+	float best = 1.0e30;
+	ivec2 own = q0;
+	vec2 site = p;
+	for (int y = -2; y <= 2; y++) {
+		for (int x = -2; x <= 2; x++) {
+			ivec2 q = q0 + ivec2(x, y);
+			vec2 s = grid_point(q, vec2(0.5), 0.5);
+			float d = distance(p, s);
+			if (d < best) {
+				best = d;
+				own = q;
+				site = s;
+			}
+		}
+	}
+	// A site outside the frame may be nearest a border pixel: ids have a rim of 2 cells.
+	g.id = (own.y + 2) * (GRID.x + 4) + own.x + 2;
+	g.rel = p - site;
+	g.gauge = 0.0;
+	g.edge = 1.0e30;
+	g.inner = 1.0e30;
+	for (int y = -3; y <= 3; y++) {
+		for (int x = -3; x <= 3; x++) {
+			if (x == 0 && y == 0) {
+				continue;
+			}
+			vec2 to = grid_point(own + ivec2(x, y), vec2(0.5), 0.5) - site;
+			float half_way = 0.5 * length(to);
+			float along = dot(g.rel, to) / (2.0 * half_way);
+			g.gauge = max(g.gauge, along / half_way);
+			g.edge = min(g.edge, half_way - along);
+			g.inner = min(g.inner, half_way);
+		}
+	}
+	g.extent = 1.5 * cell_px();
+	return g;
+}
+
+Grain square_at(vec2 p) {
+	Grain g;
+	vec2 cell = cell_px();
+	ivec2 q = clamp(ivec2(floor(p / cell)), ivec2(0), GRID - 1);
+	g.id = q.y * GRID.x + q.x;
+	g.rel = p - (vec2(q) + 0.5) * cell;
+	g.extent = 0.5 * cell;
+	vec2 inside = g.extent - abs(g.rel);
+	g.edge = min(inside.x, inside.y);
+	g.gauge = max(abs(g.rel.x) / g.extent.x, abs(g.rel.y) / g.extent.y);
+	g.inner = min(g.extent.x, g.extent.y);
+	return g;
+}
+
+Grain grain_at(ivec2 pixel) {
+	vec2 p = vec2(pixel) + 0.5;
+	if (KIND == KIND_TRIANGLES) {
+		return triangle_at(p);
+	}
+	return KIND == KIND_VORONOI ? voronoi_at(p) : square_at(p);
+}

@@ -244,6 +244,7 @@ the capture runs the new one.
 | Line partition | `Experiments/Partition/lines/lines_effect.gd` | `Scenes/Experiments/PartitionLines/` | `Screenshots/partition_lines/` (and `_crossfade`, `_l96`, `_regions`) |
 | BSP partition | `Experiments/Partition/bsp/bsp_effect.gd` | `Scenes/Experiments/PartitionBSP/` | `Screenshots/partition_bsp/` (and `_crossfade`, `_s512`, `_regions`) |
 | Delaunay partition | `Experiments/Partition/delaunay/delaunay_effect.gd` | `Scenes/Experiments/PartitionDelaunay/`, `PartitionDelaunayFlat/` | `Screenshots/partition_delaunay/` (and `_flat`, `_wire`) |
+| Pixel sorting | `Experiments/PixelSort/pixel_sort_effect.gd` | `Scenes/Experiments/PixelSort/`, `PixelSortVoronoi/`, `PixelSortScreen/` | `Screenshots/pixel_sort/`, `pixel_sort_voronoi/`, `pixel_sort_screen/`, `pixel_sort_looks.png` |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/`, `NeuralImpostorVnet/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/`, `neural_impostor_vnet/` |
 
 ### Tetromino mosaic
@@ -1608,6 +1609,126 @@ and `_flat/`):
   hard facets change more per frame than smooth gradients do.
 - As with the other partitions, the triangles live in screen space and chase the picture
   at `speed`.
+
+### Pixel sorting
+
+`PixelSortEffect` (`Experiments/PixelSort/`) divides the screen into grains and moves the
+frame's own pixels about inside each, until they lie in order of brightness along a path
+through the grain, such as a spiral from its centre. No colour is made or lost. It all runs
+on the GPU, with no readback.
+
+`Screenshots/pixel_sort_looks.png` shows twelve settings on one shot.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/pixel_sort_effect.gd res://Scenes/Experiments/PixelSort
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/pixel_sort_effect.gd res://Scenes/Experiments/PixelSortVoronoi --set grains=1 --set path=1
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/pixel_sort_effect.gd res://Scenes/Experiments/PixelSortScreen --set grains=3 --set path=3 --set hue_bits=9
+godot --path . res://Tools/capture/capture.tscn -- --scenes res://Scenes/Experiments/PixelSort --out res://Screenshots/pixel_sort
+```
+
+**One sort for any division of the screen.** Two lists of all the pixels are kept:
+
+- the *path* list, in order of (grain, place along the grain's path). It does not depend on
+  the picture, so it is only sorted again when the grains change;
+- the *colour* list, in order of (grain, colour key), sorted every frame.
+
+A grain has the same stretch of both lists, so the i-th pixel of the first gets the colour
+of the i-th of the second. Grains can have any shape and size, up to the whole screen.
+
+The sort is GDGS's radix sort (`addons/gdgs/`), its shaders loaded as they are, 8 bits a
+pass. A colour key is the grain's number and at least 12 bits of brightness: 2 passes for a
+few grains, 3 up to 4096 grain numbers (the numbers count the grains at the frame's border
+too), 4 above. The buffers take 24 bytes a pixel: 50 MB at 1080p, 199 MB at 4K.
+
+**Parameters.**
+
+- `grains`: `TRIANGLES` (a jittered grid cut along random diagonals), `VORONOI`, `SQUARES`,
+  or `SCREEN`, the whole frame as one grain. `count` is about how many, up to 16384.
+  None of them looks at the picture. `drift_frames` makes them slowly change shape, and
+  `reshuffle_frames` deals new ones now and then.
+- `path`:
+  - `SPIRAL`, round. With `pitch_px` at 1 the colours lie in rings; at 10 or more the arms
+    of the spiral show.
+  - `INSET`, a spiral in the shape of the grain's own outline.
+  - `LINEAR`, across the grain, at an angle that can differ from grain to grain.
+  - `HILBERT`, a space-filling curve stretched over the grain's box.
+- `sort_by`: brightness (on a logarithmic scale, as the colour is linear light), hue,
+  saturation or depth; `descending` turns the order round.
+- `hue_bits`: gives the low bits of the brightness key to the hue. See "In motion".
+- `amount` blends with the frame as it was, and `line_px` draws a dark line between grains.
+- `view = GRAINS` colours the grains at random.
+
+**What it costs.** GPU times on an RTX 3090 in ms: the median over the RuinsVista
+flythrough (stepped), and the fastest of four runs. "Write" moves the colours, and the total
+includes the copy of the frame the pass reads from.
+
+The card was hot, and the fastest run is the one the clocks spoiled least. The driver
+reported thermal slowdown in most of the later runs, with the GPU at 350 to 500 MHz, and
+those took up to about ten times as long. So read the table as what the effect costs on a
+card at its normal clocks, to perhaps a third either way. There is no `bench.json` for the
+same reason. Before timing anything, look at the clocks:
+`nvidia-smi --query-gpu=clocks.gr,clocks_event_reasons.active --format=csv` (reason 0x20 is
+thermal slowdown).
+
+| Setting | 1080p sort | 1080p write | 1080p total | 4K sort | 4K write | 4K total |
+| --- | --- | --- | --- | --- | --- | --- |
+| 64 triangles | 0.56 | 0.12 | 0.81 | 1.81 | 0.25 | 3.01 |
+| 512 triangles | 0.37 | 0.08 | 0.55 | 1.87 | 0.26 | 2.86 |
+| 4096 triangles (4 passes) | 0.73 | 0.12 | 0.98 | 2.80 | 0.39 | 4.13 |
+| 512 Voronoi cells | 0.33 | 0.06 | 0.48 | 1.45 | 0.25 | 2.33 |
+| the whole screen (2 passes) | 0.45 | 0.12 | 0.73 | 1.00 | 0.24 | 2.02 |
+| 512 triangles, `line_px` 2 | 0.62 | 0.18 | 0.94 | 1.95 | 0.46 | 2.79 |
+| 512 triangles, drifting | 0.35 | 0.07 | 1.89 | 1.68 | 0.29 | 8.77 |
+
+- **Sorting every pixel of the screen fits in a frame.** The whole screen as one grain is
+  among the cheapest, as it needs no bits for grain numbers. Grains are a choice of look.
+- The number of grains matters only through the number of passes. The differences between
+  rows of 3 passes are the noise between runs.
+- Drifting grains cost most: every pixel's grain is found again and the path list sorted
+  again, 1.0 ms at 1080p and 5.4 ms at 4K.
+
+```
+PIXELSORT_PASS_TIMES=times.txt PIXELSORT_SET="count=4096" godot --path . res://Experiments/Tetromino/tools/step_flythrough.tscn -- --scenes res://Scenes/Experiments/PixelSort --out <dir> --only RuinsVista --video --no-stills --seconds 4 --size 3840x2160
+```
+
+`PIXELSORT_CHECK=1` checks the lists on the GPU after a sort and prints the faults: pixels
+not in the list exactly once, keys out of order, and places whose grain is not that of the
+colour they get. There were none in any division, path or key tried.
+
+**What it looks like.**
+
+- **Voronoi cells with inset spirals** read best. The brightest colour of each cell becomes
+  a rim along its outline and the darkest its heart, like stained glass or cobbles. The
+  picture is easy to recognise at 512 cells.
+- **Triangles with round spirals** turn anything dark into round dots, and plain areas into
+  a faint low-poly texture. The scene is harder to read.
+- Cells of one colour do not change, so smooth sky and sand stay calm, and the effect
+  gathers at edges and details.
+- `LINEAR` with random angles looks like crumpled foil, and `INSET` with `descending` like
+  cut gems.
+- At thousands of grains the picture is nearly the original, with its edges broken up.
+- **The whole screen** is a map of the frame's colours, and nothing of the scene is left:
+  the walker cannot see where to go. It shows how the light and palette change.
+
+**In motion** (`bench.mp4` of RuinsVista in `pixel_sort/` and `pixel_sort_voronoi/`, of
+DesertCamp in `pixel_sort/` and `pixel_sort_screen/`):
+
+- The grains stay still on the screen, and the scene passes behind them as behind patterned
+  glass.
+- They do not sparkle. A small change of the picture changes the sorted brightnesses little,
+  and within a small grain pixels of one brightness mostly have one hue.
+- The whole screen does sparkle when sorted by brightness alone: blue sky and yellow sand of
+  equal brightness mix pixel by pixel, differently every frame. With `hue_bits` at 9 they
+  gather in patches instead.
+
+| RuinsVista, 720p, 5 s | Median change a frame, grey levels | Pixels changing by over 16 levels, median |
+| --- | --- | --- |
+| Baseline | 2.46 | 4.9 % |
+| Triangles, spiral | 1.36 | 2.6 % |
+| Voronoi, inset spiral | 1.39 | 2.7 % |
+| Whole screen, `hue_bits` 0 | 6.59 | 21.7 % |
+| Whole screen, `hue_bits` 6 | 4.93 | 13.1 % |
+| Whole screen, `hue_bits` 9 | 2.76 | 4.2 % |
 
 ## Neural impostors
 
