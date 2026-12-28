@@ -460,7 +460,7 @@
 						},
 						{
 							"title": "Granules against marching",
-							"description": "A romanesco, ember buds and two walls, each drawn twice in the same place, with a line between: marched on the left, and on the right with one small picture of a bud standing for all of them. G changes what is shown, Q and E move the line, B times both.",
+							"description": "A sunflower, a broccoli, a cauliflower, a romanesco, ember buds and two walls, each drawn twice in the same place, with a line between: marched on the left, and on the right with one small picture of a part standing for all of them. The keys 2 to 8 go to each, G changes what is shown, Q and E move the line, B times both.",
 							"folder": "res://Scenes/Experiments/RayMarchGranules",
 							"settings": ["carved", "sets", "life"]
 						}

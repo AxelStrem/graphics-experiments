@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 7
+first_pass = true
+max_steps = 96
+hull_size = Vector3(1.65, 0.95, 1.7)
+head_body = 1
+head_middle = Vector3(0, 0.42, 0)
+disc_radius = 0.42
+disc_high = 0.07
+disc_lean = 0.5
+disc_florets = 420.0
+disc_floret_size = 1.35
+disc_open = Vector2(0.44, 0.52)
+part_count = 60.0
+part_low = 0.45
+part_size = 1.15
+part_uneven = 0.15
+part_core = 0.72
+part_cup = 0.16
+part_rim = 0.28
+petal_rings = 2
+petal_count = 24
+petal_length = 0.38
+petal_width = 0.2
+petal_thick = 0.003
+life_sway = 0.05
+leaf_color = Color(0.85, 0.38, 0.03, 1)
+leaf_tip_color = Color(1, 0.72, 0.06, 1)
+leaf_other_color = Color(0.32, 0.36, 0.08, 1)
+leaf_other = 0.85
+body_color = Color(0.12, 0.045, 0.015, 1)
+body_tip_color = Color(0.8, 0.45, 0.08, 1)
+through_color = Color(1, 0.7, 0.1, 1)
+through_energy = 0.8
+solid_part = Vector2(0.45, 0.6)

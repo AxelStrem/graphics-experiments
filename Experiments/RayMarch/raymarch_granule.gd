@@ -1,6 +1,7 @@
 class_name RayMarchGranule
 extends RayMarchFirst
-## Lets one picture of a bud stand for all the buds of a living thing (granule_buds.gdshaderinc). FractalObject makes one, as
+## Lets one picture of a part stand for all the parts of a living thing: a cone's buds (granule_buds.gdshaderinc), or those of a
+## head (granule_head.gdshaderinc). FractalObject makes one, as
 ## a child of itself, if its `granules` is on. It does two things:
 ##   - it has the picture drawn, once for all things of the same shape, and gives the thing the shaders that read it as soon as
 ##     it is there. Until then the thing is marched as without;
@@ -10,8 +11,6 @@ extends RayMarchFirst
 const TEXELS := 512
 ## Its first pass pays from a smaller size on.
 const LEAST_WITH_PICTURE := 0.2
-## What the picture goes by. One of another shape needs another.
-const SHAPE: PackedStringArray = ["cone_slope", "bud_step", "bud_neighbours", "bud_size", "bud_upward", "bud_out", "bud_levels", "detail_levels"]
 
 ## The thing has been given the shaders that read the picture, or another picture.
 signal shown
@@ -21,7 +20,7 @@ var _picture: Picture
 var _asked := false
 
 
-## The picture of a bud, for all things of its shape.
+## The picture of a part, for all things of its shape.
 class Picture extends RefCounted:
 	signal drawn
 
@@ -34,18 +33,18 @@ class Picture extends RefCounted:
 	# So that one being drawn outlives who asked for it.
 	static var _drawing: Array[Picture] = []
 
-	## The one of a shape, by the values of SHAPE.
-	static func of(tree: SceneTree, values: Dictionary, texels := TEXELS) -> Picture:
-		var key := [values, texels].hash()
+	## The one of a shape, by the shader that draws it and the values it goes by.
+	static func of(tree: SceneTree, shader: Shader, values: Dictionary, texels := TEXELS) -> Picture:
+		var key := [shader.resource_path, values, texels].hash()
 		var known: Picture = (_all[key] as WeakRef).get_ref() if _all.has(key) else null
 		if known == null:
 			known = Picture.new()
 			_all[key] = weakref(known)
 			_drawing.append(known)
-			known._draw(tree, values, texels)
+			known._draw(tree, shader, values, texels)
 		return known
 
-	func _draw(tree: SceneTree, values: Dictionary, texels: int) -> void:
+	func _draw(tree: SceneTree, shader: Shader, values: Dictionary, texels: int) -> void:
 		var targets: Array[SubViewport] = []
 		# Each mipmap is drawn by itself, with the buds that a pixel as wide as its texels shows.
 		for shading: bool in [false, true]:
@@ -53,7 +52,7 @@ class Picture extends RefCounted:
 			while side > 0:
 				var vp := RayMarchGranule.target(Vector2i.ONE * side)
 				var mat := ShaderMaterial.new()
-				mat.shader = load("res://Experiments/RayMarch/granule_buds_draw.gdshader")
+				mat.shader = shader
 				for key: String in values:
 					mat.set_shader_parameter(key, values[key])
 				mat.set_shader_parameter("life_sway", 0.0)
@@ -112,7 +111,7 @@ func is_ready() -> bool:
 ## The thing's material has been told this too.
 func tell(parameter: String, value: Variant) -> void:
 	super(parameter, value)
-	if parameter in SHAPE and not _asked:
+	if parameter in _preset.granule_shape() and not _asked:
 		_asked = true
 		_ask.call_deferred()
 
@@ -120,9 +119,9 @@ func tell(parameter: String, value: Variant) -> void:
 func _ask() -> void:
 	_asked = false
 	var values := {}
-	for key in SHAPE:
+	for key in _preset.granule_shape():
 		values[key] = _carved[0].get_shader_parameter(key)
-	var picture := Picture.of(get_tree(), values)
+	var picture := Picture.of(get_tree(), _preset.granule_draw_shader(), values)
 	if picture == _picture:
 		return
 	if _picture != null and _picture.drawn.is_connected(_show):

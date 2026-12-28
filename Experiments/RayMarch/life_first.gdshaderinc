@@ -4,7 +4,11 @@
 #include "res://Experiments/RayMarch/sdf_life.gdshaderinc"
 #include "res://Experiments/RayMarch/life_pose.gdshaderinc"
 #ifdef GRANULE
+#ifdef LIFE_HEAD
+#include "res://Experiments/RayMarch/granule_head.gdshaderinc"
+#else
 #include "res://Experiments/RayMarch/granule_buds.gdshaderinc"
+#endif
 #endif
 #include "res://Experiments/RayMarch/life_surface.gdshaderinc"
 

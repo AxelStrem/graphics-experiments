@@ -9,13 +9,17 @@
 //     of it. Such a pass draws nothing for a camera outside, and casts no shadow;
 //   - with WRAP it crosses what is empty of the box on a grid made each frame (life_wrap.gdshaderinc);
 //   - with FIRST_PASS rays start from where a pass of fewer rays found that nothing is nearer (life_first.gdshaderinc);
-//   - with GRANULE it reads one picture of a bud in place of a cone's finer buds (granule_buds.gdshaderinc). That
-//     has FIRST_PASS too.
+//   - with GRANULE it reads one picture of a bud in place of a cone's finer buds (granule_buds.gdshaderinc), or of a
+//     head's finer parts (granule_head.gdshaderinc). That has FIRST_PASS too.
 #include "res://Experiments/RayMarch/sdf_life.gdshaderinc"
 #include "res://Experiments/RayMarch/life_pose.gdshaderinc"
 #ifdef GRANULE
 #define FIRST_PASS
+#ifdef LIFE_HEAD
+#include "res://Experiments/RayMarch/granule_head.gdshaderinc"
+#else
 #include "res://Experiments/RayMarch/granule_buds.gdshaderinc"
+#endif
 #endif
 #include "res://Experiments/RayMarch/life_surface.gdshaderinc"
 #include "res://Experiments/RayMarch/impostor_view.gdshaderinc"

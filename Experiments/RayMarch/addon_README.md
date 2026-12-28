@@ -31,7 +31,7 @@ carved as the camera comes near.
 | `cell`, `shell_depth` | The size of the pattern's cells and the depth of the carving, in metres. 0: the preset's. |
 | `shadows` | `CHEAP` is hard to tell from `FULL`. `PLAIN` casts the plain mesh's. |
 | `impostor` | For a living thing (`life_*`): far away, a picture of it is drawn instead, lit and with a shadow. For a scene with hundreds. The node `RayMarchImpostors` has the settings. |
-| `granules` | For cones of buds (`life_romanesco`, `life_buds_ember`): one picture of a bud, drawn once when the game runs, stands for all of them. About half the GPU time close up, and not quite the same picture. |
+| `granules` | For cones of buds (`life_romanesco`, `life_buds_ember`) and heads (`life_cauliflower`, `life_broccoli`, `life_sunflower`): one picture of a part, drawn once when the game runs, stands for all of them. A third to a half of the GPU time close up, and not quite the same picture. |
 | `view_scale` | Set it to the viewport's `scaling_3d_scale` when using FSR 2. |
 | `collider` | A collider of the plain mesh. Under a physics body it is a shape of that body. |
 
@@ -60,7 +60,8 @@ godot --path . -s res://addons/fractal_object/tools/bake_trees.gd
 ## Ferns, tendrils and creatures
 
 The `life_*` presets are plants and creatures that move by themselves: `life_fern`, `life_fern_night`,
-`life_tendril`, `life_vine`, `life_romanesco`, `life_buds_ember`, `life_succulent`, `life_lotus`,
+`life_tendril`, `life_vine`, `life_romanesco`, `life_buds_ember`, `life_cauliflower`, `life_broccoli`,
+`life_sunflower`, `life_succulent`, `life_lotus`,
 `life_anemone`, `life_jelly`, `life_hydra`, `life_dragon_tail`, `life_basilisk`, `life_pangolin`,
 `life_furball`, `life_caterpillar`, `life_moss`, `life_seahorse`, `life_sea_dragon`, `life_ammonite`,
 `life_crawler`, `life_colony` and `life_glowchain`. Give the node a box of the preset's `hull_size`, standing on

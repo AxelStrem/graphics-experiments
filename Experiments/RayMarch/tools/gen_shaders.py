@@ -37,15 +37,15 @@ WARPED = ["bulb", "julia", "seahorse", "uneven", "spiral", "chain"]
 FLOWING = ["bulb", "julia"]
 WITH_PATH = ["bulb", "julia"]
 TREES = ["broad", "fir"]
-LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature", "chain"]
+LIVING = ["fern", "tendril", "vine", "buds", "rosette", "creature", "chain", "head"]
 # Those with a wrap, which is drawn by a shader of its own.
 WRAPPED = [("fern", ""), ("tendril", ""), ("buds", ""), ("creature", ""), ("chain", "")] + [("creature", family) for family in FAMILIES]
 # What wears fur: a ball, a long body along an arm, a cushion.
 FUR = {"fur": "", "fur_arm": "#define FUR_ARM\n", "fur_flat": "#define FUR_FLAT\n"}
-# Those whose parts are all alike (granule_buds.gdshaderinc).
-GRANULES = ["buds"]
+# Those whose parts are all alike (granule_buds.gdshaderinc, granule_head.gdshaderinc).
+GRANULES = ["buds", "head"]
 # Those with an impostor.
-PICTURED = WRAPPED + [("rosette", ""), ("vine", "")] + [("creature", fur) for fur in FUR]
+PICTURED = WRAPPED + [("rosette", ""), ("vine", ""), ("head", "")] + [("creature", fur) for fur in FUR]
 
 out = Path(__file__).resolve().parent.parent / "shaders"
 out.mkdir(exist_ok=True)

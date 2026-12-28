@@ -1,17 +1,20 @@
 [gd_scene format=3]
 
-[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_1ftks"]
-[ext_resource type="Script" path="res://Experiments/RayMarch/fractal_object.gd" id="2_tcoom"]
-[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/life_romanesco.tres" id="3_1ma7w"]
-[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/life_buds_ember.tres" id="4_dpggj"]
-[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/bulb_wall.tres" id="5_bf2li"]
-[ext_resource type="Resource" path="res://Scenes/Experiments/RayMarchGranules/Comparison/bulb_wall_patch.res" id="6_ylht7"]
-[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/kaleido.tres" id="7_t512i"]
-[ext_resource type="Resource" path="res://Scenes/Experiments/RayMarchGranules/Comparison/kaleido_patch.res" id="8_3cj3o"]
-[ext_resource type="Script" path="res://Experiments/RayMarch/granule_compare.gd" id="9_5raht"]
+[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_dpggj"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/fractal_object.gd" id="2_bf2li"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/life_sunflower.tres" id="3_ylht7"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/life_broccoli.tres" id="4_t512i"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/life_cauliflower.tres" id="5_3cj3o"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/life_romanesco.tres" id="6_5raht"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/life_buds_ember.tres" id="7_6mla1"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/bulb_wall.tres" id="8_grx2r"]
+[ext_resource type="Resource" path="res://Scenes/Experiments/RayMarchGranules/Comparison/bulb_wall_patch.res" id="9_66d18"]
+[ext_resource type="Resource" path="res://Experiments/RayMarch/presets/kaleido.tres" id="10_g88b2"]
+[ext_resource type="Resource" path="res://Scenes/Experiments/RayMarchGranules/Comparison/kaleido_patch.res" id="11_dglfa"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/granule_compare.gd" id="12_7duqr"]
 
 [sub_resource type="Sky" id="Sky_ju66r"]
-sky_material = ExtResource("1_1ftks")
+sky_material = ExtResource("1_dpggj")
 
 [sub_resource type="Environment" id="Environment_i30hn"]
 background_mode = 2
@@ -31,38 +34,47 @@ glow_strength = 0.8
 glow_bloom = 0.05
 glow_hdr_threshold = 1.3
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6mla1"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_chk5f"]
 albedo_color = Color(0.42, 0.42, 0.4, 1)
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_grx2r"]
-material = SubResource("StandardMaterial3D_6mla1")
+[sub_resource type="PlaneMesh" id="PlaneMesh_fv4cy"]
+material = SubResource("StandardMaterial3D_chk5f")
 size = Vector2(400, 400)
 
-[sub_resource type="BoxMesh" id="BoxMesh_66d18"]
+[sub_resource type="BoxMesh" id="BoxMesh_0nbtl"]
+size = Vector3(1.65, 0.95, 1.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dyore"]
+size = Vector3(1.3, 1.1, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_825kf"]
+size = Vector3(1.3, 0.85, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_np038"]
 size = Vector3(1.9, 0.85, 1.9)
 
-[sub_resource type="BoxMesh" id="BoxMesh_g88b2"]
+[sub_resource type="BoxMesh" id="BoxMesh_g7pt8"]
 size = Vector3(2.1, 0.6, 2.1)
 
-[sub_resource type="BoxMesh" id="BoxMesh_dglfa"]
+[sub_resource type="BoxMesh" id="BoxMesh_dahek"]
 size = Vector3(4, 3, 4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_7duqr"]
+[sub_resource type="BoxMesh" id="BoxMesh_6uc2b"]
 size = Vector3(4, 3, 4)
 
-[sub_resource type="Curve3D" id="Curve3D_chk5f"]
+[sub_resource type="Curve3D" id="Curve3D_geeah"]
 _data = {
-"points": PackedVector3Array(-0.8, 0, 0, 0.8, 0, 0, -8.305619, 0.6747751, 0.9463531, -0.8, 0, 0, 0.8, 0, 0, -4.828619, 0.52077514, 0.9413531, -0.8, 0, 0, 0.8, 0, 0, 0.7262628, 0.96439433, 2.4363656, -0.8, 0, 0, 0.8, 0, 0, 7.3245144, 1.1362861, 2.6706305),
-"tilts": PackedFloat32Array(0, 0, 0, 0)
+"points": PackedVector3Array(-0.8, 0, 0, 0.8, 0, 0, -18.32962, 0.6937752, 0.7883531, -0.8, 0, 0, 0.8, 0, 0, -14.935619, 0.88977516, 0.9673531, -0.8, 0, 0, 0.8, 0, 0, -11.623619, 0.7807751, 0.9973531, -0.8, 0, 0, 0.8, 0, 0, -8.305619, 0.6747751, 0.9463531, -0.8, 0, 0, 0.8, 0, 0, -4.828619, 0.52077514, 0.9413531, -0.8, 0, 0, 0.8, 0, 0, 0.7262628, 0.96439433, 2.4363656, -0.8, 0, 0, 0.8, 0, 0, 7.3245144, 1.1362861, 2.6706305),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0)
 }
-point_count = 4
+point_count = 7
 
-[node name="Comparison" type="Node3D" unique_id=1272987559]
+[node name="Comparison" type="Node3D" unique_id=526770241]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=163704022]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1954930205]
 environment = SubResource("Environment_i30hn")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1639623569]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=519075801]
 transform = Transform3D(0.9135454, -0.2504121, 0.32051286, 0, 0.7880108, 0.6156615, -0.40673664, -0.56243473, 0.7198836, 0, 0, 0)
 light_color = Color(1, 0.945, 0.855, 1)
 light_energy = 1.25
@@ -72,144 +84,231 @@ shadow_normal_bias = 2.5
 directional_shadow_blend_splits = true
 directional_shadow_max_distance = 40.0
 
-[node name="Ground" type="MeshInstance3D" parent="." unique_id=744813734]
-mesh = SubResource("PlaneMesh_grx2r")
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=723250795]
+mesh = SubResource("PlaneMesh_fv4cy")
 
-[node name="Shot_A_All" type="Camera3D" parent="." unique_id=372255291]
-transform = Transform3D(0.99607265, 0.017298495, -0.0868335, 0, 0.9807286, 0.1953754, 0.08853979, -0.19460809, 0.9768769, -2, 2.4, 9)
+[node name="Shot_A_All" type="Camera3D" parent="." unique_id=633707804]
+transform = Transform3D(1, 0, 0, 0, 0.98407245, 0.17776793, 0, -0.17776793, 0.98407245, -4.9, 3.6, 15.5)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="Romanesco" type="Node3D" parent="." unique_id=39824412 groups=["granule_station"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0, 0)
+[node name="Sunflower" type="Node3D" parent="." unique_id=1006802009 groups=["granule_station"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.5, 0, 0)
 
-[node name="Marched" type="MeshInstance3D" parent="Romanesco" unique_id=24866953]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
-mesh = SubResource("BoxMesh_66d18")
-script = ExtResource("2_tcoom")
-preset = ExtResource("3_1ma7w")
+[node name="Marched" type="MeshInstance3D" parent="Sunflower" unique_id=36153244]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.475, 0)
+mesh = SubResource("BoxMesh_0nbtl")
+script = ExtResource("2_bf2li")
+preset = ExtResource("3_ylht7")
 collider = true
 
-[node name="Granules" type="MeshInstance3D" parent="Romanesco" unique_id=1845287176]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
-mesh = SubResource("BoxMesh_66d18")
-script = ExtResource("2_tcoom")
-preset = ExtResource("3_1ma7w")
+[node name="Granules" type="MeshInstance3D" parent="Sunflower" unique_id=1995025614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.475, 0)
+mesh = SubResource("BoxMesh_0nbtl")
+script = ExtResource("2_bf2li")
+preset = ExtResource("3_ylht7")
 granules = true
 
-[node name="Shot_B_Romanesco_40cm" type="Camera3D" parent="." unique_id=1066855673]
+[node name="Shot_B_Sunflower_40cm" type="Camera3D" parent="." unique_id=424050346]
+transform = Transform3D(0.9246777, -0.16740796, 0.34197322, 0, 0.8981552, 0.4396787, -0.3807507, -0.4065611, 0.8305041, -18.43221, 0.5618715, 0.53920174)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Shot_I_Sunflower_10cm" type="Camera3D" parent="." unique_id=968708104]
+transform = Transform3D(0.92467964, -0.16740616, 0.34196895, 0, 0.89815485, 0.43967927, -0.3807461, -0.40656248, 0.8305055, -18.534803, 0.42996788, 0.29005045)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Broccoli" type="Node3D" parent="." unique_id=937261990 groups=["granule_station"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -15.2, 0, 0)
+
+[node name="Marched" type="MeshInstance3D" parent="Broccoli" unique_id=1113299279]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mesh = SubResource("BoxMesh_dyore")
+script = ExtResource("2_bf2li")
+preset = ExtResource("4_t512i")
+collider = true
+
+[node name="Granules" type="MeshInstance3D" parent="Broccoli" unique_id=1644346786]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mesh = SubResource("BoxMesh_dyore")
+script = ExtResource("2_bf2li")
+preset = ExtResource("4_t512i")
+granules = true
+
+[node name="Shot_C_Broccoli_40cm" type="Camera3D" parent="." unique_id=946612300]
+transform = Transform3D(0.9246777, -0.16740791, 0.3419732, 0, 0.8981552, 0.43967858, -0.38075066, -0.406561, 0.8305041, -15.038211, 0.7578715, 0.71820176)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Shot_J_Broccoli_10cm" type="Camera3D" parent="." unique_id=785970124]
+transform = Transform3D(0.9246796, -0.1674063, 0.34196895, 0, 0.8981547, 0.43967956, -0.38074616, -0.40656272, 0.8305053, -15.140803, 0.6259679, 0.46905044)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Cauliflower" type="Node3D" parent="." unique_id=1901854071 groups=["granule_station"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11.9, 0, 0)
+
+[node name="Marched" type="MeshInstance3D" parent="Cauliflower" unique_id=938596434]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
+mesh = SubResource("BoxMesh_825kf")
+script = ExtResource("2_bf2li")
+preset = ExtResource("5_3cj3o")
+collider = true
+
+[node name="Granules" type="MeshInstance3D" parent="Cauliflower" unique_id=2118700842]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
+mesh = SubResource("BoxMesh_825kf")
+script = ExtResource("2_bf2li")
+preset = ExtResource("5_3cj3o")
+granules = true
+
+[node name="Shot_D_Cauliflower_40cm" type="Camera3D" parent="." unique_id=1451196307]
+transform = Transform3D(0.9246777, -0.16740793, 0.34197322, 0, 0.8981552, 0.4396786, -0.3807507, -0.40656102, 0.8305041, -11.726211, 0.6488715, 0.7482017)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Shot_K_Cauliflower_10cm" type="Camera3D" parent="." unique_id=987937126]
+transform = Transform3D(0.9246796, -0.1674063, 0.34196895, 0, 0.8981547, 0.43967956, -0.38074616, -0.40656272, 0.8305053, -11.828803, 0.5169679, 0.49905044)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Romanesco" type="Node3D" parent="." unique_id=318517304 groups=["granule_station"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 0, 0)
+
+[node name="Marched" type="MeshInstance3D" parent="Romanesco" unique_id=228791251]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
+mesh = SubResource("BoxMesh_np038")
+script = ExtResource("2_bf2li")
+preset = ExtResource("6_5raht")
+collider = true
+
+[node name="Granules" type="MeshInstance3D" parent="Romanesco" unique_id=1974771672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.425, 0)
+mesh = SubResource("BoxMesh_np038")
+script = ExtResource("2_bf2li")
+preset = ExtResource("6_5raht")
+granules = true
+
+[node name="Shot_E_Romanesco_40cm" type="Camera3D" parent="." unique_id=1590436920]
 transform = Transform3D(0.9246777, -0.16740796, 0.34197322, 0, 0.8981552, 0.4396787, -0.3807507, -0.4065611, 0.8305041, -8.408211, 0.54287153, 0.6972017)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="Shot_C_Romanesco_10cm" type="Camera3D" parent="." unique_id=1061156205]
+[node name="Shot_L_Romanesco_10cm" type="Camera3D" parent="." unique_id=297057416]
 transform = Transform3D(0.92467964, -0.16740623, 0.34196898, 0, 0.8981548, 0.43967932, -0.3807462, -0.4065625, 0.8305054, -8.510803, 0.4109679, 0.44805044)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="BudsEmber" type="Node3D" parent="." unique_id=1698002402 groups=["granule_station"]]
+[node name="BudsEmber" type="Node3D" parent="." unique_id=595604876 groups=["granule_station"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, 0)
 
-[node name="Marched" type="MeshInstance3D" parent="BudsEmber" unique_id=801070734]
+[node name="Marched" type="MeshInstance3D" parent="BudsEmber" unique_id=1699934916]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
-mesh = SubResource("BoxMesh_g88b2")
-script = ExtResource("2_tcoom")
-preset = ExtResource("4_dpggj")
+mesh = SubResource("BoxMesh_g7pt8")
+script = ExtResource("2_bf2li")
+preset = ExtResource("7_6mla1")
 collider = true
 
-[node name="Granules" type="MeshInstance3D" parent="BudsEmber" unique_id=1686943005]
+[node name="Granules" type="MeshInstance3D" parent="BudsEmber" unique_id=352284351]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
-mesh = SubResource("BoxMesh_g88b2")
-script = ExtResource("2_tcoom")
-preset = ExtResource("4_dpggj")
+mesh = SubResource("BoxMesh_g7pt8")
+script = ExtResource("2_bf2li")
+preset = ExtResource("7_6mla1")
 granules = true
 
-[node name="Shot_D_BudsEmber_40cm" type="Camera3D" parent="." unique_id=1595036833]
+[node name="Shot_F_BudsEmber_40cm" type="Camera3D" parent="." unique_id=1455718635]
 transform = Transform3D(0.9246782, -0.16740751, 0.34197217, 0, 0.8981551, 0.4396788, -0.38074958, -0.4065614, 0.8305044, -4.931211, 0.3888715, 0.69220173)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="Shot_E_BudsEmber_10cm" type="Camera3D" parent="." unique_id=1111610459]
+[node name="Shot_M_BudsEmber_10cm" type="Camera3D" parent="." unique_id=545526254]
 transform = Transform3D(0.9246777, -0.16740793, 0.34197322, 0, 0.8981552, 0.4396786, -0.3807507, -0.40656102, 0.8305041, -5.0338025, 0.25696787, 0.44305044)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="BulbWall" type="Node3D" parent="." unique_id=1758819529 groups=["granule_station"]]
+[node name="BulbWall" type="Node3D" parent="." unique_id=636404091 groups=["granule_station"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, 0)
 
-[node name="Marched" type="MeshInstance3D" parent="BulbWall" unique_id=2052093192]
+[node name="Marched" type="MeshInstance3D" parent="BulbWall" unique_id=31863646]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-mesh = SubResource("BoxMesh_dglfa")
-script = ExtResource("2_tcoom")
-preset = ExtResource("5_bf2li")
+mesh = SubResource("BoxMesh_dahek")
+script = ExtResource("2_bf2li")
+preset = ExtResource("8_grx2r")
 collider = true
 
-[node name="Granules" type="MeshInstance3D" parent="BulbWall" unique_id=1500017504]
+[node name="Granules" type="MeshInstance3D" parent="BulbWall" unique_id=1844184056]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-mesh = SubResource("BoxMesh_dglfa")
-script = ExtResource("2_tcoom")
-preset = ExtResource("5_bf2li")
-metadata/patch = ExtResource("6_ylht7")
+mesh = SubResource("BoxMesh_dahek")
+script = ExtResource("2_bf2li")
+preset = ExtResource("8_grx2r")
+metadata/patch = ExtResource("9_66d18")
 
-[node name="Shot_F_BulbWall_40cm" type="Camera3D" parent="." unique_id=749767116]
+[node name="Shot_G_BulbWall_40cm" type="Camera3D" parent="." unique_id=1480009274]
 transform = Transform3D(0.9938838, -0.018046774, 0.108946994, 0, 0.9865566, 0.16342041, -0.11043158, -0.1624209, 0.98052245, 0.6935788, 0.9153682, 2.142209)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="Shot_G_BulbWall_140cm" type="Camera3D" parent="." unique_id=280869919]
+[node name="Shot_N_BulbWall_140cm" type="Camera3D" parent="." unique_id=1081416844]
 transform = Transform3D(0.9938838, -0.01804677, 0.10894695, 0, 0.9865566, 0.16342044, -0.11043154, -0.16242093, 0.98052245, 0.8025257, 1.0787886, 3.1227314)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="Kaleido" type="Node3D" parent="." unique_id=1231276702 groups=["granule_station"]]
+[node name="Kaleido" type="Node3D" parent="." unique_id=1216291451 groups=["granule_station"]]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0)
 
-[node name="Marched" type="MeshInstance3D" parent="Kaleido" unique_id=1414901160]
+[node name="Marched" type="MeshInstance3D" parent="Kaleido" unique_id=126774223]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-mesh = SubResource("BoxMesh_7duqr")
-script = ExtResource("2_tcoom")
-preset = ExtResource("7_t512i")
+mesh = SubResource("BoxMesh_6uc2b")
+script = ExtResource("2_bf2li")
+preset = ExtResource("10_g88b2")
 collider = true
 
-[node name="Granules" type="MeshInstance3D" parent="Kaleido" unique_id=276076212]
+[node name="Granules" type="MeshInstance3D" parent="Kaleido" unique_id=1738507246]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
-mesh = SubResource("BoxMesh_7duqr")
-script = ExtResource("2_tcoom")
-preset = ExtResource("7_t512i")
-metadata/patch = ExtResource("8_3cj3o")
+mesh = SubResource("BoxMesh_6uc2b")
+script = ExtResource("2_bf2li")
+preset = ExtResource("10_g88b2")
+metadata/patch = ExtResource("11_dglfa")
 
-[node name="Shot_H_Kaleido_40cm" type="Camera3D" parent="." unique_id=643403102]
+[node name="Shot_H_Kaleido_40cm" type="Camera3D" parent="." unique_id=1371072700]
 transform = Transform3D(0.9938837, -0.02938836, 0.10644913, 0, 0.963939, 0.26612327, -0.11043139, -0.26449558, 0.95804334, 7.2925797, 1.0564493, 2.3832173)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="Shot_I_Kaleido_140cm" type="Camera3D" parent="." unique_id=1699915538]
+[node name="Shot_O_Kaleido_140cm" type="Camera3D" parent="." unique_id=758275592]
 transform = Transform3D(0.9938837, -0.029388346, 0.10644913, 0, 0.963939, 0.26612312, -0.11043139, -0.26449543, 0.95804334, 7.399029, 1.3225724, 3.3412607)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="BenchPath" type="Path3D" parent="." unique_id=1766171010]
-curve = SubResource("Curve3D_chk5f")
-metadata/bench_seconds = 16.0
+[node name="BenchPath" type="Path3D" parent="." unique_id=1817182988]
+curve = SubResource("Curve3D_geeah")
+metadata/bench_seconds = 28.0
 
-[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=588666390]
+[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=1967267822]
 rotation_mode = 0
 loop = false
 
-[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=2037851275]
+[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=232784784]
 transform = Transform3D(0.9246781, -0.1674076, 0.34197235, 0, 0.8981551, 0.43967876, -0.3807498, -0.40656132, 0.83050436, 0, 0, 0)
 fov = 60.0
 near = 0.02
 far = 1000.0
 
-[node name="Compare" type="Node" parent="." unique_id=1415726026]
-script = ExtResource("9_5raht")
+[node name="Compare" type="Node" parent="." unique_id=183728594]
+script = ExtResource("12_7duqr")

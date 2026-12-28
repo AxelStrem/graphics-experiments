@@ -15,7 +15,7 @@ extends SceneTree
 ##   bake     a wall's patch for --away, saved for the comparison scene (tools/build_granules.gd)
 ##   motion   --count frames of a slow move past it, for shimmer.py, with --sway of the plant
 ##
-## A living thing that is a cone of buds gets one bud's picture, any other preset a wall's: `tiles`, of one patch of it, and for a
+## A living thing that is a cone of buds or a head of parts gets one bud's or part's picture, any other preset a wall's: `tiles`, of one patch of it, and for a
 ## kaleidoscope `granules`, of the whole in all three directions. --only takes some of these ways: marched, granules, tiles, each also with
 ## " + first pass" after it. --at is the place on a wall that is looked at, --turn looks at a living thing from so many degrees round it.
 ## --size is the side in texels of a wall's picture. --patch, --part and --deep are the wall's patch, --whole and --whole-levels
@@ -34,7 +34,7 @@ const EVERY := 2
 const CHANGED := 0.12
 
 var _out := "res://Screenshots/raymarch_granules"
-var _presets: PackedStringArray = ["life_romanesco", "life_buds_ember"]
+var _presets: PackedStringArray = ["life_romanesco", "life_buds_ember", "life_cauliflower", "life_broccoli", "life_sunflower"]
 var _away: PackedFloat64Array = [0.1, 0.4, 1.0]
 var _rounds := 5
 var _turn := 0.0
@@ -401,13 +401,14 @@ func _tell_same(mat: ShaderMaterial) -> void:
 			mat.set_shader_parameter(u.name, value)
 
 
-## The height of a granule, and its slopes, four times over to see its seams.
+## The height of a granule, and its slopes, four times over to see its seams. A part's is how far it stays inside its ball.
 func _save_granule(img: Image, most: float, title: String) -> void:
 	var seen := Image.create_empty(_size, _size, false, Image.FORMAT_RGB8)
 	for y in _size:
 		for x in _size:
 			var c := img.get_pixel((x * 2) % _size, (y * 2) % _size)
-			seen.set_pixel(x, y, Color(clampf(0.3 + 0.7 * c.r / most, 0, 1) * (0.75 + 0.35 * c.g - 0.35 * c.b), clampf(0.3 + 0.7 * c.r / most, 0, 1) * 0.8, c.a))
+			var high := clampf(0.3 + 0.7 * c.r / most if most > 0.0 else 1.0 + 1.5 * c.r, 0, 1)
+			seen.set_pixel(x, y, Color(high * (0.75 + 0.35 * c.g - 0.35 * c.b), high * 0.8, c.a))
 	seen.save_png(_out.path_join("granule_%s.png" % title))
 
 
@@ -619,6 +620,17 @@ func _check() -> int:
 	var two := _grown("life_romanesco", 40.0)
 	var other := _grown("life_buds_ember", 44.0)
 	hold.call("another of its shape shares it at once", two.get_granule().is_ready() and two.get_granule()._picture == picture.get_ref())
+	var head := _grown("life_cauliflower", 48.0)
+	hold.call("a head has its own kind of picture and shader", await _until_ready(head) and head.get_carved_material().shader == head.preset.granule_shader(false)
+			and head.get_granule()._picture != picture.get_ref() and head.get_granule()._picture.shape.get_image().get_pixel(256, 256).r < 0.0)
+	var its: WeakRef = weakref(head.get_granule()._picture)
+	head.set_carved_parameter(0, "disc_lean", 0.1)
+	await _frames(2)
+	hold.call("what is not of a part's shape leaves its picture", head.get_granule()._picture == its.get_ref())
+	head.set_carved_parameter(0, "part_size", 1.2)
+	await _frames(2)
+	hold.call("what is gets it another", await _until_ready(head) and head.get_granule()._picture != its.get_ref())
+	head.free()
 	hold.call("one of another shape has another", await _until_ready(other) and other.get_granule()._picture != picture.get_ref())
 	two.free()
 	other.free()

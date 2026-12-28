@@ -4,7 +4,7 @@ extends Node
 ## one on its left. Neither draws the other's side, and only one casts the shadow.
 ##
 ## G goes through divided, all marched and all granules; Q and E move the line; B times both, undivided, from where the
-## camera is. One that is no form of buds has the tiles of the trial instead, from the file in its metadata `patch`.
+## camera is. One that is no living form has the tiles of the trial instead, from the file in its metadata `patch`.
 
 const Walls := preload("res://Experiments/RayMarch/granule_walls.gd")
 const GROUP := &"granule_station"

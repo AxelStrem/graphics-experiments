@@ -171,6 +171,13 @@ void paint(vec4 trap, vec4 at, float fine, out vec3 color, out float thin, out f
 		color = mix(color, leaf_other_color, leaf_other * trap.y);
 		glow = smoothstep(0.55, 0.95, top);
 		pulse = mix(glow_rest, 1.0, pow(0.5 + 0.5 * sin(now_life.y - at.x * 0.16), 4.0));
+#elif defined(LIFE_HEAD)
+		// As buds: what stands out is lighter than what lies between.
+		float top = clamp(at.z, 0.0, 1.0);
+		color = mix(body_color, body_tip_color, top);
+		color = mix(color, leaf_other_color * (0.4 + 0.8 * top), leaf_other * trap.y);
+		glow = smoothstep(0.7, 1.0, top);
+		pulse = mix(glow_rest, 1.0, pow(0.5 + 0.5 * sin(now_life.y - at.x * 0.16), 4.0));
 #elif defined(LIFE_CREATURE)
 		float stripes = 0.5 + 0.5 * cos(at.y * body_ribs);
 		color = mix(color, leaf_other_color, leaf_other * stripes * smoothstep(0.0, 0.5, 1.0 - along));

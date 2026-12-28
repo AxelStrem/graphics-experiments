@@ -4129,6 +4129,7 @@ fails on Windows too if a `life_*` shader has more. The one shader error it prin
 | `life_tendril` | `TENDRIL` | curling tendrils with leaves |
 | `life_vine` | `VINE` | a vine that climbs round a column; the column is another object |
 | `life_romanesco`, `life_buds_ember` | `BUDS` | buds made of buds, on a golden-angle spiral |
+| `life_cauliflower`, `life_broccoli`, `life_sunflower` | `HEAD` | round parts made of round parts: on a dome of several heads, and as the florets of a disc with petals round it |
 | `life_succulent`, `life_lotus` | `ROSETTE` | thick petals, and a flower on a stalk |
 | `life_anemone` | `CREATURE` | arms on a column; shy, it shuts as you come near |
 | `life_jelly` | `CREATURE` | a bell that beats, with arms hanging from it |
@@ -4373,8 +4374,8 @@ The medians of rounds that take all in turn, on a shared and hot GPU: compare th
 From close by, rays spend much of their time on the way to the thing. With `first_pass` in a `RayMarchLifePreset`, a picture a third of
 the size each way first finds how far all the rays near each other may go at once (`raymarch_first.gd`, `life_first.gdshaderinc`,
 `granule_first.gdshaderinc`), and the full rays start there. It works beside a wrap too. It is on for `life_lotus`, `life_succulent`, `life_vine`,
-`life_seahorse`, `life_sea_dragon`, `life_ammonite`, `life_tendril`, `life_dragon_tail`, `life_romanesco`, `life_fern`, `life_fern_night` and `life_basilisk`;
-the default is off. Fur, and a `CREATURE` with a `skin`, cannot have it.
+`life_seahorse`, `life_sea_dragon`, `life_ammonite`, `life_tendril`, `life_dragon_tail`, `life_romanesco`, `life_fern`, `life_fern_night`, `life_basilisk`, `life_cauliflower`,
+`life_broccoli` and `life_sunflower`; the default is off. Fur, and a `CREATURE` with a `skin`, cannot have it.
 
 GPU ms at 1920x1080, one thing on the ground, the pass itself and the ground included; and in how many places of 16 x 16 pixels something is
 missing in 12 pictures (`holes`):
@@ -4533,7 +4534,7 @@ of the thing's pixels are off by more than 12%. The picture is 3 degrees old, as
 
 A fractal is made of parts that look like the whole. So one such part is drawn once, as height, slope, occlusion and what its colours are made of,
 and that picture is used for all of them. It is for forms whose parts are truly alike: `granules` on a `FractalObject` with a preset of the kind `BUDS`
-(`life_romanesco`, `life_buds_ember`). It is off by default.
+(`life_romanesco`, `life_buds_ember`) or `HEAD` (`life_cauliflower`, `life_broccoli`, `life_sunflower`). It is off by default.
 
 **The scene to compare**: `Scenes/Experiments/RayMarchGranules/Comparison`, in the menu under Ray marching > Plants and creatures. Each form stands twice in the
 same place, with a line down the screen: marched on its left, granules on its right (`Screenshots/raymarch_granules/scene.jpg`).
@@ -4543,6 +4544,9 @@ same place, with a line down the screen: marched on its left, granules on its ri
 | G | divided, all marched, all granules |
 | Q, E | move the line |
 | B | times both ways in turns, undivided, from where the camera is |
+| 1 | all of them |
+| 2 to 8 | each from 40 cm: sunflower, broccoli, cauliflower, romanesco, ember buds, and the two walls |
+| 9 | the sunflower from 10 cm |
 
 The two walls there show the tiles of the trial, which do not pay (below).
 
@@ -4556,7 +4560,8 @@ The two walls there show the tiles of the trial, which do not pay (below).
 
 | | |
 |---|---|
-| Suited | romanesco, cauliflower, broccoli, sunflower, flower balls, pine cones, raspberries, cacti with warts, some corals |
+| Suited, and made | romanesco, ember buds, cauliflower, broccoli, sunflower |
+| Suited, not tried | flower balls, pine cones, raspberries, cacti with warts, some corals |
 | Perhaps | succulents, lotus, dahlias: the petals are alike, but thin and with deep gaps. Scales and warts, which are cheap already |
 | Not suited | ferns, tendrils, anemones (3); folded walls (5); Mandelbulb and Julia sets (1) |
 
@@ -4564,8 +4569,10 @@ The two walls there show the tiles of the trial, which do not pay (below).
 
 - **The picture** (`granule_buds.gdshaderinc`, `granule_buds_draw.gdshader`): rolled out by the angle and the logarithm of the way from the tip, a cone's buds stand on
   a grid and all look the same. One cell of it, 512 texels wide, stands for them all. Closer than a texel, the bud's own buds are found by the formula, and the same picture is read for those.
+- **A head's picture** (`granule_head.gdshaderinc`, `granule_head_draw.gdshader`) is of one whole round part, by the direction from its middle, as a globe is laid out on a map. So it holds for a part seen
+  from any side. The part nearest to a point is found by a formula from the spiral they all stand on.
 - **It is drawn when the game runs** (`raymarch_granule.gd`), once for all things of the same shape, and again if the shape changes. Until it is there the thing is marched as without.
-  The frame that reads it back takes about 0.05 to 0.1 s.
+  The frame that reads it back takes about 0.05 to 0.1 s, a head's up to 0.2 s. The very first time on a machine, compiling the shader for a head's picture takes about 3 s more.
 - **The first pass** (`life_first.gdshaderinc`, `granule_first.gdshaderinc`), at a third of the size each way, follows a ray for all the pixels it covers, as far as nothing is near. The full rays
   start there. It is drawn only while the thing is at least a fifth as large as the view is high. Forms without granules can have one of their own (above).
 - **The seams** between buds are about a pixel wide when marched, however near one is. So they are drawn into each mipmap, as wide as its texels (`granule_seam`).
@@ -4581,14 +4588,28 @@ GPU time in percent of marching at full size, 1080p, RTX 3090, ground and shadow
 | `life_buds_ember`, from 0.1 m | 37 (11) | 79 (0.5) | 47 (5) | 29 (9) |
 | `life_buds_ember`, from 0.4 m | 51 (10) | 84 (0.6) | 50 (6) | 32 (8) |
 | `life_buds_ember`, from 1 m | 56 (10) | 88 (0.5) | 53 (5) | 33 (8) |
+| `life_cauliflower`, from 0.1 m | 37 (13) | 95 (0.6) | 48 (7) | 28 (15) |
+| `life_cauliflower`, from 0.4 m | 37 (8) | 83 (0.4) | 49 (8) | 28 (14) |
+| `life_cauliflower`, from 1 m | 48 (5) | 102 (0.1) | 58 (3) | 41 (4) |
+| `life_broccoli`, from 0.1 m | 46 (11) | 85 (0.1) | 50 (3) | 30 (7) |
+| `life_broccoli`, from 0.4 m | 40 (6) | 78 (0.2) | 48 (2) | 30 (3) |
+| `life_broccoli`, from 1 m | 51 (6) | 100 (0.1) | 61 (3) | 44 (5) |
+| `life_sunflower`, from 0.1 m | 29 (8) | 89 (0.2) | 52 (1) | 32 (2) |
+| `life_sunflower`, from 0.4 m | 28 (13) | 92 (0.2) | 52 (4) | 32 (7) |
+| `life_sunflower`, from 1 m | 31 (11) | 82 (0.4) | 52 (7) | 31 (15) |
 
-Shifting the marched picture by half a pixel puts 8 to 14% off on the romanesco, and 1 to 3% on the ember buds. The GPU was shared: compare within a row.
+Shifting the marched picture by half a pixel puts 8 to 14% off on the romanesco, and 1 to 3% on the ember buds. The GPU was shared: compare within a row. The three heads were
+timed in a later run than the buds; in it the romanesco took 31, 40 and 43% with granules.
 
 - **The look** (`buds.jpg`: marched, FSR 1 at 0.67, granules): every bud is in its place and sharp. It is not the same picture. Wide dark gaps between large buds are
   partly closed, and steep sides show streaks.
 - **The ember buds** gain only right up close. There the buds at a rim stand on streaked pillars, as a height map cannot be hollow underneath, and the dark undersides are missing.
+- **The heads** (`forms.jpg`: marched, FSR 1 at 0.67, granules, from 0.4 m) are heavy to march: 40, 45 and 31 ms from 0.4 m for the cauliflower, the broccoli and the sunflower, about three times
+  the romanesco. With granules it is 15, 18 and 9 ms. The sunflower's florets then show fewer of their smallest parts, and the broccoli's more than marching does. From 0.1 m there are
+  small streaks where parts meet. A few half-open florets of the sunflower look see-through, marched too.
 - **More detail** is there to be had: `granule_blur` at 0.35 shows more small buds than marching does (`deeper.jpg`, from 0.1 m, marched and granules), for 43% of the marched time.
 - **In motion** nothing swims, as the granules are fixed to the thing. The romanesco flickers as much as the marched one (19.0 against 19.2, each against its own larger picture; FSR 1 at 0.67: 26.0).
+  The heads flicker more than marched ones: the cauliflower 17.9 against 13.1, the broccoli 9.5 against 5.4, the sunflower 7.4 against 4.0. FSR 1 at 0.67: 19.0, 7.5 and 8.1.
   The buds' own buds do not breathe.
 
 **Tried for walls, not worth it** (`walls.jpg`: `bulb_wall` marched and in tiles; `kaleido` marched, in tiles, and from a picture in three directions). A patch of the real

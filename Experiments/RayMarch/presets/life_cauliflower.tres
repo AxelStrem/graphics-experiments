@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="RayMarchLifePreset" format=3]
+
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 7
+first_pass = true
+max_steps = 96
+hull_size = Vector3(1.3, 0.85, 1.3)
+dome_heads = 15
+dome_radius = 0.3
+dome_size = 2.1
+dome_uneven = 0.35
+dome_low = -0.35
+head_middle = Vector3(0, 0.24, 0)
+head_core = 0.3
+part_count = 60.0
+part_low = -0.3
+part_size = 1.6
+part_off = 0.12
+part_core = 0.82
+life_variety = 0.6
+life_sway = 0.05
+body_color = Color(0.58, 0.47, 0.27, 1)
+body_tip_color = Color(0.95, 0.9, 0.74, 1)
+leaf_other_color = Color(0.86, 0.72, 0.42, 1)
+leaf_other = 0.35
+through_color = Color(0.9, 0.75, 0.45, 1)
+through_energy = 0.5
+solid_part = Vector2(0.4, 0.7)

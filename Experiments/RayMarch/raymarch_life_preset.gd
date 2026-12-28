@@ -8,7 +8,9 @@ extends RayMarchPreset
 ##
 ## Of what RayMarchPreset has, it uses `max_steps`, `relaxation`, and `skin` on a CREATURE.
 
-enum Kind { FERN, TENDRIL, VINE, BUDS, ROSETTE, CREATURE, CHAIN }
+enum Kind { FERN, TENDRIL, VINE, BUDS, ROSETTE, CREATURE, CHAIN, HEAD }
+## What a HEAD's first parts stand on: a dome, as a cauliflower's, or a disc, as a sunflower's.
+enum Body { DOME, DISC }
 ## What wears fur: a round body, a long one along an arm, a low cushion.
 enum Fur { BALL, ARM, CUSHION }
 
@@ -29,7 +31,14 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"stem_color", "stem_tip_color", "leaf_color", "leaf_tip_color", "leaf_other_color", "leaf_other", "body_color", "body_tip_color",
 		"through_color", "through_energy", "life_roughness", "glow_color", "glow_energy", "glow_spots", "glow_rest",
 		"shadow_push", "ao_reach", "detail_levels"]
-## The same for a CHAIN alone.
+## The same for a HEAD alone.
+const HEAD_SAME: PackedStringArray = ["head_middle", "head_core", "stalk_spread", "disc_radius", "disc_high", "disc_lean", "disc_florets", "disc_floret_size", "disc_open",
+		"part_count", "part_low", "part_size", "part_off", "part_uneven", "part_core", "part_cup", "part_rim", "part_lobes", "head_levels"]
+## What the picture of a bud or of a head's part goes by (raymarch_granule.gd).
+const BUD_SHAPE: PackedStringArray = ["cone_slope", "bud_step", "bud_neighbours", "bud_size", "bud_upward", "bud_out", "bud_levels", "detail_levels"]
+const HEAD_SHAPE: PackedStringArray = ["part_count", "part_low", "part_size", "part_off", "part_uneven", "part_core", "part_cup", "part_rim", "part_lobes",
+		"head_levels", "detail_levels"]
+## The same as SAME for a CHAIN alone.
 const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius", "spine_length", "spine_sway", "spine_waves",
 		"spine_from", "spine_lean", "spine_bob", "spine_flat", "ring_count", "ring_shrink", "ring_high", "corner_high", "knob_high", "ring_round",
 		"corner_count", "corner_fade", "thorn_high", "thorn_every", "spine_skin",
@@ -210,8 +219,8 @@ const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius
 @export_range(1, 4) var bud_levels := 3.0
 
 @export_group("Rosette")
-@export_range(1, 9, 1) var petal_rings := 7.0
-@export_range(3, 12, 1) var petal_count := 5.0
+@export_range(0, 9, 1) var petal_rings := 7.0
+@export_range(3, 60, 1) var petal_count := 5.0
 @export var petal_length := 0.5
 @export var petal_inner := 0.35
 @export var petal_width := 0.26
@@ -226,6 +235,48 @@ const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius
 @export var stalk_height := 0.05
 @export var stalk_radius := 0.03
 @export var middle_size := 0.05
+
+## Of a HEAD: large heads on a dome, or florets on a disc with petals round it (petal_rings of petal_count, 0 for none), each made of
+## parts that are made of parts. Lengths in metres. stalk_radius above 0 gives a dome's heads stalks, which meet at stalk_height.
+## body_color and body_tip_color are between and on top of the parts, leaf_other_color is what others of them have some of, and on
+## a disc the shut ones; leaf_color and leaf_tip_color are the petals'.
+@export_group("Head")
+@export var head_body := Body.DOME
+## Of a dome: how many heads, how far their middles are from the dome's, how large they are at 1 for as much room as each has, how much
+## smaller some are, and down to which height on it they stand, from 1 at the top to -1.
+@export_range(1, 16, 1) var dome_heads := 9
+@export var dome_radius := 0.2
+@export var dome_size := 1.0
+@export_range(0.0, 0.8) var dome_uneven := 0.3
+@export_range(-1.0, 0.9) var dome_low := -0.2
+## The middle of the dome or the disc, and the ball that fills the dome.
+@export var head_middle := Vector3(0, 0.1, 0)
+@export var head_core := 0.2
+## How thick a stalk is at its head, against that.
+@export var stalk_spread := 0.35
+## Of a disc: its radius, how much higher its middle is, how far it leans to the front, in radians, its florets, and from which
+## part of the way out on they are open.
+@export var disc_radius := 0.3
+@export var disc_high := 0.05
+@export var disc_lean := 0.4
+@export_range(20, 1200, 1) var disc_florets := 400.0
+@export var disc_floret_size := 1.05
+@export var disc_open := Vector2(0.35, 0.65)
+## How many parts a part has, as many as would cover a whole ball; down to which height on it they stand; how large they are; how far
+## off their places; and how much smaller some are.
+@export_range(12, 200, 1) var part_count := 60.0
+@export_range(-0.9, 0.9) var part_low := -0.35
+@export var part_size := 1.2
+@export_range(0.0, 0.4) var part_off := 0.15
+@export_range(0.0, 0.8) var part_uneven := 0.3
+## The ball between them, against the part.
+@export_range(0.3, 1.0) var part_core := 0.8
+## A floret's cup: how deep its bottom is, how high its rim, and how many lobes that has. A rim of 0 for none.
+@export var part_cup := 0.0
+@export var part_rim := 0.0
+@export_range(3, 12, 1) var part_lobes := 5.0
+## How often a part is made of parts.
+@export_range(1, 5) var head_levels := 3.0
 
 ## Of a CHAIN: a body of rings, whose two halves grow from one place, the hip, to the head and to the tail. Lengths in metres.
 ## body_color and body_tip_color are the body's, stem_tip_color is on its ridges, leaf_other_color in its bands, leaf_color
@@ -397,7 +448,16 @@ func _first_material(mesh: BoxMesh, suffix: String) -> ShaderMaterial:
 
 ## Whether its parts are all alike, so that one picture may stand for them (raymarch_granule.gd).
 func can_have_granules() -> bool:
-	return kind == Kind.BUDS
+	return kind == Kind.BUDS or kind == Kind.HEAD
+
+
+## What draws that picture, and the parameters it goes by: a thing with others needs another picture.
+func granule_draw_shader() -> Shader:
+	return load("res://Experiments/RayMarch/granule_%s_draw.gdshader" % (Kind.keys()[kind] as String).to_lower())
+
+
+func granule_shape() -> PackedStringArray:
+	return HEAD_SHAPE if kind == Kind.HEAD else BUD_SHAPE
 
 
 ## The shader that reads that picture, and the one for a camera inside.
@@ -429,6 +489,17 @@ func _tell(mat: ShaderMaterial, mesh: BoxMesh) -> void:
 		for key in CHAIN_SAME:
 			mat.set_shader_parameter(key, get(key))
 		mat.set_shader_parameter("spine_starts", _spine_starts())
+	if kind == Kind.HEAD:
+		for key in HEAD_SAME:
+			mat.set_shader_parameter(key, get(key))
+		var places := _head_places()
+		mat.set_shader_parameter("head_count", places.size())
+		var reach := 0.0
+		for place in places:
+			reach = maxf(reach, Vector3(place.x, place.y - stalk_height, place.z).length() + stalk_spread * place.w)
+		mat.set_shader_parameter("stalk_reach", maxf(reach, stalk_height + 1.25 * stalk_radius))
+		places.resize(16)
+		mat.set_shader_parameter("head_places", places)
 	if kind == Kind.BUDS:
 		mat.set_shader_parameter("cone_slope", Vector2.from_angle(PI / 2 - deg_to_rad(cone_angle)))
 		mat.set_shader_parameter("bud_neighbours", _neighbours())
@@ -463,6 +534,28 @@ func _spine_starts() -> PackedFloat32Array:
 			starts.append(along / whole)
 			along += pow(shrink, i)
 	return starts
+
+
+## Of a HEAD on a dome: its heads, each a middle and a radius, on the golden-angle spiral, uneven by life_seed. None on a disc.
+func _head_places() -> PackedVector4Array:
+	var places := PackedVector4Array()
+	if head_body == Body.DISC:
+		return places
+	var random := RandomNumberGenerator.new()
+	random.seed = life_seed
+	# As many as would cover the whole ball.
+	var whole := dome_heads * 2.0 / (1.0 - dome_low)
+	var gap := sqrt(4.0 * PI / whole)
+	for n in dome_heads:
+		var up := 1.0 - (2.0 * n + 1.0) / whole
+		var angle := n * 2.39996323 + 0.5 * life_variety * random.randf_range(-1, 1) * gap
+		var across := sqrt(maxf(1.0 - up * up, 0.0))
+		var radius := dome_size * 0.5 * gap * dome_radius * (1.0 - dome_uneven * random.randf())
+		# Larger ones stand out further, or all would end on one ball.
+		var far := dome_radius * (1.0 + 0.25 * life_variety * random.randf_range(-1, 1))
+		var place := head_middle + Vector3(cos(angle) * across, up, sin(angle) * across) * far
+		places.append(Vector4(place.x, place.y, place.z, radius))
+	return places
 
 
 ## Which steps along the golden-angle spiral lead from a bud to its two nearest neighbours: two
