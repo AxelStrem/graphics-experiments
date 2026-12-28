@@ -9,8 +9,11 @@ extends RayMarchPreset
 ## Of what RayMarchPreset has, it uses `max_steps`, `relaxation`, and `skin` on a CREATURE.
 
 enum Kind { FERN, TENDRIL, VINE, BUDS, ROSETTE, CREATURE, CHAIN, HEAD }
-## What a HEAD's first parts stand on: a dome, as a cauliflower's, or a disc, as a sunflower's.
-enum Body { DOME, DISC }
+## What a HEAD's first parts stand on: a dome, as a cauliflower's; a disc, as a sunflower's; or a ball or an egg, as a flower ball's
+## and a pine cone's.
+enum Body { DOME, DISC, BALL }
+## What such a part is under its own parts: round, or a cup if it has a rim; a flower; or a cone's scale.
+enum Part { ROUND, FLOWER, SCALE }
 ## What wears fur: a round body, a long one along an arm, a low cushion.
 enum Fur { BALL, ARM, CUSHION }
 
@@ -32,11 +35,12 @@ const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open
 		"through_color", "through_energy", "life_roughness", "glow_color", "glow_energy", "glow_spots", "glow_rest",
 		"shadow_push", "ao_reach", "detail_levels"]
 ## The same for a HEAD alone.
-const HEAD_SAME: PackedStringArray = ["head_middle", "head_core", "stalk_spread", "disc_radius", "disc_high", "disc_lean", "disc_florets", "disc_floret_size", "disc_open",
-		"part_count", "part_low", "part_size", "part_off", "part_uneven", "part_core", "part_cup", "part_rim", "part_lobes", "head_levels"]
+const HEAD_SAME: PackedStringArray = ["head_body", "head_middle", "head_core", "stalk_spread", "disc_radius", "disc_high", "disc_lean", "disc_florets", "disc_floret_size", "disc_open",
+		"ball_radius", "ball_long", "ball_taper", "ball_parts", "ball_low", "ball_part_size", "ball_shrink", "ball_lean", "ball_turned",
+		"part_form", "part_cut", "part_count", "part_low", "part_size", "part_off", "part_uneven", "part_core", "part_cup", "part_rim", "part_lobes", "head_levels"]
 ## What the picture of a bud or of a head's part goes by (raymarch_granule.gd).
 const BUD_SHAPE: PackedStringArray = ["cone_slope", "bud_step", "bud_neighbours", "bud_size", "bud_upward", "bud_out", "bud_levels", "detail_levels"]
-const HEAD_SHAPE: PackedStringArray = ["part_count", "part_low", "part_size", "part_off", "part_uneven", "part_core", "part_cup", "part_rim", "part_lobes",
+const HEAD_SHAPE: PackedStringArray = ["part_form", "part_cut", "part_count", "part_low", "part_size", "part_off", "part_uneven", "part_core", "part_cup", "part_rim", "part_lobes",
 		"head_levels", "detail_levels"]
 ## The same as SAME for a CHAIN alone.
 const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius", "spine_length", "spine_sway", "spine_waves",
@@ -236,8 +240,9 @@ const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius
 @export var stalk_radius := 0.03
 @export var middle_size := 0.05
 
-## Of a HEAD: large heads on a dome, or florets on a disc with petals round it (petal_rings of petal_count, 0 for none), each made of
-## parts that are made of parts. Lengths in metres. stalk_radius above 0 gives a dome's heads stalks, which meet at stalk_height.
+## Of a HEAD: large heads on a dome, florets on a disc with petals round it (petal_rings of petal_count, 0 for none), or parts all over
+## a ball or an egg, each made of parts that are made of parts. Lengths in metres. stalk_radius above 0 gives a dome's heads stalks,
+## which meet at stalk_height, and a ball one stalk.
 ## body_color and body_tip_color are between and on top of the parts, leaf_other_color is what others of them have some of, and on
 ## a disc the shut ones; leaf_color and leaf_tip_color are the petals'.
 @export_group("Head")
@@ -249,7 +254,7 @@ const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius
 @export var dome_size := 1.0
 @export_range(0.0, 0.8) var dome_uneven := 0.3
 @export_range(-1.0, 0.9) var dome_low := -0.2
-## The middle of the dome or the disc, and the ball that fills the dome.
+## The middle of the dome, the disc or the ball, and the radius of what fills the dome or the ball.
 @export var head_middle := Vector3(0, 0.1, 0)
 @export var head_core := 0.2
 ## How thick a stalk is at its head, against that.
@@ -262,6 +267,24 @@ const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius
 @export_range(20, 1200, 1) var disc_florets := 400.0
 @export var disc_floret_size := 1.05
 @export var disc_open := Vector2(0.35, 0.65)
+## Of a ball: how far out its parts' middles are, how long it is along y against that, and how much narrower at its top.
+@export var ball_radius := 0.2
+@export_range(0.5, 2.5) var ball_long := 1.0
+@export_range(-0.6, 0.6) var ball_taper := 0.0
+## Its parts, as many as would cover all of it; down to which height on it they stand, from 1 at the top to -1; how large they are at
+## 1 for as much room as each has, and how much smaller at the top.
+@export_range(20, 1200, 1) var ball_parts := 120.0
+@export_range(-1.0, 0.9) var ball_low := -0.95
+@export var ball_part_size := 1.2
+@export_range(0.0, 0.8) var ball_shrink := 0.0
+## How far they lean to the top, in radians, and how much each is turned and moved its own way.
+@export var ball_lean := 0.0
+@export_range(0.0, 1.0) var ball_turned := 1.0
+## What a part is under its own parts: part_cup is how much deeper its middle or what is round it is, part_rim how far its petals or
+## its edge stand out, and part_lobes how many petals a flower has.
+@export var part_form := Part.ROUND
+## How far in the notches between a flower's petals go; or how long a scale is, against its width.
+@export_range(0.1, 1.0) var part_cut := 0.45
 ## How many parts a part has, as many as would cover a whole ball; down to which height on it they stand; how large they are; how far
 ## off their places; and how much smaller some are.
 @export_range(12, 200, 1) var part_count := 60.0
@@ -536,10 +559,10 @@ func _spine_starts() -> PackedFloat32Array:
 	return starts
 
 
-## Of a HEAD on a dome: its heads, each a middle and a radius, on the golden-angle spiral, uneven by life_seed. None on a disc.
+## Of a HEAD on a dome: its heads, each a middle and a radius, on the golden-angle spiral, uneven by life_seed. None on a disc or a ball.
 func _head_places() -> PackedVector4Array:
 	var places := PackedVector4Array()
-	if head_body == Body.DISC:
+	if head_body != Body.DOME:
 		return places
 	var random := RandomNumberGenerator.new()
 	random.seed = life_seed

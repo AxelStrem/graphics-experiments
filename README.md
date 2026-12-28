@@ -72,7 +72,7 @@ A scene opens in `Menu/play.tscn` with a walker (`Menu/player.gd`):
 | Shift | run (fly faster when flying) |
 | Space | jump; up when flying |
 | F | fly, passing through everything (Space / Ctrl up and down) |
-| 1-9 | jump to the scene's `Shot_*` cameras, flying, to compare with the stills |
+| 1-9, 0 | jump to the scene's first ten `Shot_*` cameras, flying, to compare with the stills |
 | R | back to the start |
 | U | go through the ways to draw the 3D view: native, FSR 1 at 0.77, 0.67, 0.5, 0.4 and 0.33 of the size, FSR 2 at 1.0 and 0.67, and "auto, 60 fps", which lowers the size only while frames come late ([below](#a-least-frame-rate-up-close)). `--view <n>` after a scene's path starts with the nth, from 0. Kept from scene to scene; only looked at with the ray marched scene, and post-processes that draw cells or lines will change size with it |
 | H | shadows off and on again, for every light of the scene that casts them. Kept from scene to scene; `--no-shadows` after a scene's path starts with them off. It does not reach shadows baked into splats (GaussianSplatShadowBaked, GaussianSplatShadowBoth, the trained splats), nor the ray marched shaders' own ambient occlusion, which can darken direct light too |
@@ -4130,7 +4130,7 @@ fails on Windows too if a `life_*` shader has more. The one shader error it prin
 | `life_tendril` | `TENDRIL` | curling tendrils with leaves |
 | `life_vine` | `VINE` | a vine that climbs round a column; the column is another object |
 | `life_romanesco`, `life_buds_ember` | `BUDS` | buds made of buds, on a golden-angle spiral |
-| `life_cauliflower`, `life_broccoli`, `life_sunflower` | `HEAD` | round parts made of round parts: on a dome of several heads, and as the florets of a disc with petals round it |
+| `life_cauliflower`, `life_broccoli`, `life_sunflower`, `life_allium`, `life_pine_cone` | `HEAD` | parts made of parts: round ones on a dome of several heads, the florets of a disc with petals round it, flowers all over a ball, and the scales of a closed pine cone |
 | `life_succulent`, `life_lotus` | `ROSETTE` | thick petals, and a flower on a stalk |
 | `life_anemone` | `CREATURE` | arms on a column; shy, it shuts as you come near |
 | `life_jelly` | `CREATURE` | a bell that beats, with arms hanging from it |
@@ -4376,7 +4376,7 @@ From close by, rays spend much of their time on the way to the thing. With `firs
 the size each way first finds how far all the rays near each other may go at once (`raymarch_first.gd`, `life_first.gdshaderinc`,
 `granule_first.gdshaderinc`), and the full rays start there. It works beside a wrap too. It is on for `life_lotus`, `life_succulent`, `life_vine`,
 `life_seahorse`, `life_sea_dragon`, `life_ammonite`, `life_tendril`, `life_dragon_tail`, `life_romanesco`, `life_fern`, `life_fern_night`, `life_basilisk`, `life_cauliflower`,
-`life_broccoli` and `life_sunflower`; the default is off. Fur, and a `CREATURE` with a `skin`, cannot have it.
+`life_broccoli`, `life_sunflower`, `life_allium` and `life_pine_cone`; the default is off. Fur, and a `CREATURE` with a `skin`, cannot have it.
 
 GPU ms at 1920x1080, one thing on the ground, the pass itself and the ground included; and in how many places of 16 x 16 pixels something is
 missing in 12 pictures (`holes`):
@@ -4535,7 +4535,7 @@ of the thing's pixels are off by more than 12%. The picture is 3 degrees old, as
 
 A fractal is made of parts that look like the whole. So one such part is drawn once, as height, slope, occlusion and what its colours are made of,
 and that picture is used for all of them. It is for forms whose parts are truly alike: `granules` on a `FractalObject` with a preset of the kind `BUDS`
-(`life_romanesco`, `life_buds_ember`) or `HEAD` (`life_cauliflower`, `life_broccoli`, `life_sunflower`). It is off by default.
+(`life_romanesco`, `life_buds_ember`) or `HEAD` (`life_cauliflower`, `life_broccoli`, `life_sunflower`, `life_allium`, `life_pine_cone`). It is off by default.
 
 **The scene to compare**: `Scenes/Experiments/RayMarchGranules/Comparison`, in the menu under Ray marching > Plants and creatures. Each form stands twice in the
 same place, with a line down the screen: marched on its left, granules on its right (`Screenshots/raymarch_granules/scene.jpg`).
@@ -4546,8 +4546,7 @@ same place, with a line down the screen: marched on its left, granules on its ri
 | Q, E | move the line |
 | B | times both ways in turns, undivided, from where the camera is |
 | 1 | all of them |
-| 2 to 8 | each from 40 cm: sunflower, broccoli, cauliflower, romanesco, ember buds, and the two walls |
-| 9 | the sunflower from 10 cm |
+| 2 to 9, 0 | each from 40 cm: pine cone, flower ball, sunflower, broccoli, cauliflower, romanesco, ember buds, and the two walls |
 
 The two walls there show the tiles of the trial, which do not pay (below).
 
@@ -4561,8 +4560,8 @@ The two walls there show the tiles of the trial, which do not pay (below).
 
 | | |
 |---|---|
-| Suited, and made | romanesco, ember buds, cauliflower, broccoli, sunflower |
-| Suited, not tried | flower balls, pine cones, raspberries, cacti with warts, some corals |
+| Suited, and made | romanesco, ember buds, cauliflower, broccoli, sunflower, flower ball, closed pine cone |
+| Suited, not tried | raspberries, cacti with warts, some corals |
 | Perhaps | succulents, lotus, dahlias: the petals are alike, but thin and with deep gaps. Scales and warts, which are cheap already |
 | Not suited | ferns, tendrils, anemones (3); folded walls (5); Mandelbulb and Julia sets (1) |
 
@@ -4598,9 +4597,15 @@ GPU time in percent of marching at full size, 1080p, RTX 3090, ground and shadow
 | `life_sunflower`, from 0.1 m | 29 (8) | 89 (0.2) | 52 (1) | 32 (2) |
 | `life_sunflower`, from 0.4 m | 28 (13) | 92 (0.2) | 52 (4) | 32 (7) |
 | `life_sunflower`, from 1 m | 31 (11) | 82 (0.4) | 52 (7) | 31 (15) |
+| `life_allium`, from 0.1 m | 28 (7) | 86 (0.3) | 46 (2) | 28 (4) |
+| `life_allium`, from 0.4 m | 19 (10) | 89 (0.7) | 49 (5) | 30 (8) |
+| `life_allium`, from 1 m | 26 (11) | 104 (0.5) | 59 (7) | 39 (11) |
+| `life_pine_cone`, from 0.1 m | 31 (2) | 87 (0.1) | 47 (1) | 28 (2) |
+| `life_pine_cone`, from 0.4 m | 22 (5) | 90 (0.3) | 49 (4) | 29 (6) |
+| `life_pine_cone`, from 1 m | 25 (8) | 104 (0.2) | 55 (5) | 38 (7) |
 
-Shifting the marched picture by half a pixel puts 8 to 14% off on the romanesco, and 1 to 3% on the ember buds. The GPU was shared: compare within a row. The three heads were
-timed in a later run than the buds; in it the romanesco took 31, 40 and 43% with granules.
+Shifting the marched picture by half a pixel puts 8 to 14% off on the romanesco, and 1 to 3% on the ember buds. The GPU was shared: compare within a row. The cauliflower, the
+broccoli and the sunflower were timed in a later run than the buds; in it the romanesco took 31, 40 and 43% with granules. The flower ball and the pine cone were timed in a third.
 
 - **The look** (`buds.jpg`: marched, FSR 1 at 0.67, granules): every bud is in its place and sharp. It is not the same picture. Wide dark gaps between large buds are
   partly closed, and steep sides show streaks.
@@ -4608,9 +4613,13 @@ timed in a later run than the buds; in it the romanesco took 31, 40 and 43% with
 - **The heads** (`forms.jpg`: marched, FSR 1 at 0.67, granules, from 0.4 m) are heavy to march: 40, 45 and 31 ms from 0.4 m for the cauliflower, the broccoli and the sunflower, about three times
   the romanesco. With granules it is 15, 18 and 9 ms. The sunflower's florets then show fewer of their smallest parts, and the broccoli's more than marching does. From 0.1 m there are
   small streaks where parts meet. A few half-open florets of the sunflower look see-through, marched too.
+- **The flower ball and the pine cone** (`ball_cone.jpg`: marched, FSR 1 at 0.67, granules, both from 0.4 m and the flower ball from 0.1 m) gain the most: from 0.4 m 53 and 69 ms marched, 10 and 15 ms with
+  granules. A flower's petals and a scale's face are a relief of their own (`part_form`), with smaller flowers or scales on its middle. Closer than the picture's texels the relief is asked of the formula, with its normal
+  and occlusion. The scales are solid underneath, as a picture by direction cannot show a hollow: a cone that has opened, or an artichoke with loose leaves, is not tried. The dark gaps between them show grainy shadow, marched too.
 - **More detail** is there to be had: `granule_blur` at 0.35 shows more small buds than marching does (`deeper.jpg`, from 0.1 m, marched and granules), for 43% of the marched time.
 - **In motion** nothing swims, as the granules are fixed to the thing. The romanesco flickers as much as the marched one (19.0 against 19.2, each against its own larger picture; FSR 1 at 0.67: 26.0).
   The heads flicker more than marched ones: the cauliflower 17.9 against 13.1, the broccoli 9.5 against 5.4, the sunflower 7.4 against 4.0. FSR 1 at 0.67: 19.0, 7.5 and 8.1.
+  The flower ball: 7.9 against 5.1, and FSR 1 8.8. The pine cone: 3.8 against 3.7, and FSR 1 6.4.
   The buds' own buds do not breathe.
 
 **Tried for walls, not worth it** (`walls.jpg`: `bulb_wall` marched and in tiles; `kaleido` marched, in tiles, and from a picture in three directions). A patch of the real

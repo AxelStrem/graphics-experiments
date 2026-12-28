@@ -524,7 +524,8 @@ func _check() -> void:
 	var vp: SubViewport = stage[0]
 	var cam: Camera3D = stage[1]
 	# Not given a node, it makes one.
-	var o := _put(vp, _presets[0], true, true)
+	# One that looks another from afar with another seed, as a ball of flowers does not.
+	var o := _put(vp, "life_ammonite" if "life_ammonite" in _presets else _presets[0], true, true)
 	var p := o.preset as RayMarchLifePreset
 	_look(cam, p, 60.0, 0.0, size.y)
 	var alone := await _picture(vp, 80)

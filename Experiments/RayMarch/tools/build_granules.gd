@@ -15,6 +15,8 @@ const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
 const WALL := Vector3(4, 3, 4)
 ## [preset, x of its place, what is looked at from its middle's place on the ground, from which direction, and from how far].
 const STATIONS := [
+	["life_pine_cone", -25.1, Vector3(0.055, 0.67, 0.383), Vector3(0.35, 0.45, 0.85), [0.4, 0.1]],
+	["life_allium", -21.8, Vector3(0.059, 0.651, 0.394), Vector3(0.35, 0.45, 0.85), [0.4, 0.1]],
 	["life_sunflower", -18.5, Vector3(-0.069, 0.386, 0.207), Vector3(0.35, 0.45, 0.85), [0.4, 0.1]],
 	["life_broccoli", -15.2, Vector3(0.025, 0.582, 0.386), Vector3(0.35, 0.45, 0.85), [0.4, 0.1]],
 	["life_cauliflower", -11.9, Vector3(0.037, 0.473, 0.416), Vector3(0.35, 0.45, 0.85), [0.4, 0.1]],
@@ -50,8 +52,8 @@ func _init() -> void:
 	ground.mesh = plane
 	_add(_root, ground)
 
-	_shot("Shot_A_All", Vector3(-4.9, 3.6, 15.5), Vector3(-4.9, 0.8, 0.0))
-	# All from afar first: the keys 1 to 9 go to the first nine shots, so to each form.
+	_shot("Shot_A_All", Vector3(-7.4, 4.6, 20.5), Vector3(-7.4, 0.8, 0.0))
+	# All from afar first: the keys 1 to 9 and 0 go to the first ten shots, so to each form.
 	var letter := "B".unicode_at(0)
 	var walk: Array[Vector3] = []
 	for station: Array in STATIONS:
@@ -64,7 +66,7 @@ func _init() -> void:
 			_shot("Shot_%s_%s_%dcm" % [char(letter + i * STATIONS.size()), short, roundi(away * 100)], to + way * away, to)
 		letter += 1
 		walk.append(to + way * 0.7)
-	_bench(walk, 28.0)
+	_bench(walk, 36.0)
 
 	var compare := Node.new()
 	compare.name = "Compare"

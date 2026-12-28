@@ -127,7 +127,7 @@ func _ready() -> void:
 	print("play: %s, %d collider(s) added, %d shot(s)" % [path, added, _shots.size()])
 
 	_keys_text = "WASD move   mouse look   wheel speed   Shift run   Space jump   F fly (Space/Ctrl up/down)\n" \
-			+ "1-%d jump to the scene's shots   R respawn   U upscaling   H shadows   V display mode   Tab tune and stack effects   Esc free mouse, Esc again: menu" % maxi(1, mini(9, _shots.size()))
+			+ "%s jump to the scene's shots   R respawn   U upscaling   H shadows   V display mode   Tab tune and stack effects   Esc free mouse, Esc again: menu" % ("1-9, 0" if _shots.size() > 9 else "1-%d" % maxi(1, _shots.size()))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# The colliders added above are in the physics space only after a physics frame.
 	player.set_physics_process(false)
@@ -283,8 +283,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_V:
 			State.display_mode = (State.display_mode + 1) % DisplayModes.MODES.size()
 			_display.apply(State.display_mode)
-		elif event.keycode >= KEY_1 and event.keycode <= KEY_9:
-			var i: int = event.keycode - KEY_1
+		elif event.keycode >= KEY_0 and event.keycode <= KEY_9:
+			# 0 is after 9, as on the keyboard: the tenth.
+			var i: int = posmod(event.keycode - KEY_1, 10)
 			if i < _shots.size():
 				# A shot's view exactly, so it can be held against the stills: flying keeps it there.
 				player.set_flying(true)

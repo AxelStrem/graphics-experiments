@@ -1,12 +1,13 @@
-// A head of like parts, for sdf_life.gdshaderinc, which includes it under LIFE_HEAD: a cauliflower, a broccoli, a sunflower.
+// A head of like parts, for sdf_life.gdshaderinc, which includes it under LIFE_HEAD: a cauliflower, a broccoli, a sunflower, a flower
+// ball, a pine cone.
 //
 // A part is a ball of radius 1 with smaller balls on it, about its y axis, and each of those is the same again. They stand at
 // the golden angle from each other on equal areas, so the nearest is found by a formula. How a part's own parts are turned, sized
 // and moved goes by their number alone: so all parts are truly alike, and one picture can stand for them
 // (granule_head.gdshaderinc). What differs from one to the next is the first level's, below: size, turn, tint, and how open it is.
 //
-// The first level is either a few large heads, whose places RayMarchLifePreset works out, each on a stalk if there are any, or
-// a disc of many florets, found by the same formula as the parts, with petals round it.
+// The first level is a few large heads, whose places RayMarchLifePreset works out, each on a stalk if there are any; or a disc of
+// many florets, found by the same formula as the parts, with petals round it; or a ball or an egg with parts all over it.
 
 const float PHI = 1.61803399;
 
@@ -14,9 +15,15 @@ const float PHI = 1.61803399;
 uniform float part_count = 60.0;
 uniform float part_low = -0.35;
 uniform float part_size = 1.2;
+// What a part itself is, under its own parts: round, or a cup if it has a rim; a flower of part_lobes petals; or a cone's scale.
+const int FLOWER = 1;
+const int SCALE = 2;
+uniform int part_form = 0;
+// How far in the notches between a flower's petals go; or how long a scale is, against its width.
+uniform float part_cut = 0.45;
 // How far down a picture of a part goes (granule_head.gdshaderinc): below it is the plain ball.
 float picture_low() {
-	return max(part_low - 0.45, -0.96);
+	return part_form != 0 ? -0.4 : max(part_low - 0.45, -0.96);
 }
 
 // How far they are off their places, against the gap from one to the next, and how much smaller some are.
@@ -31,7 +38,11 @@ uniform float part_lobes = 5.0;
 // How often a part is made of parts for all of the thing; closer by there are more (sdf_detail.gdshaderinc).
 uniform float head_levels : hint_range(1.0, 5.0) = 3.0;
 
-// The large heads, each a middle and a radius, in metres, and how many there are. 0 for a disc.
+// What the first level stands on, in the order of RayMarchLifePreset.Body.
+const int ON_DISC = 1;
+const int ON_BALL = 2;
+uniform int head_body = 0;
+// The large heads, each a middle and a radius, in metres, and how many there are. 0 for a disc or a ball.
 uniform vec4 head_places[16];
 uniform int head_count = 0;
 // The middle they stand round, and the ball that fills it.
@@ -52,6 +63,18 @@ uniform float disc_florets = 400.0;
 uniform float disc_floret_size = 1.05;
 // From which part of its radius on florets are open.
 uniform vec2 disc_open = vec2(0.35, 0.65);
+// The ball: how far out its parts' middles are, how long it is along y against that, and how much narrower at its top; its parts, down
+// to which height, their size, how much smaller they are at the top, how far they lean to it, in radians, and how much each is turned
+// its own way. The ball under them is head_core.
+uniform float ball_radius = 0.2;
+uniform float ball_long = 1.0;
+uniform float ball_taper = 0.0;
+uniform float ball_parts = 120.0;
+uniform float ball_low = -0.95;
+uniform float ball_part_size = 1.2;
+uniform float ball_shrink = 0.0;
+uniform float ball_lean = 0.0;
+uniform float ball_turned = 1.0;
 uniform float petal_count = 26.0;
 uniform float petal_rings = 2.0;
 uniform float petal_length = 0.25;
@@ -83,8 +106,42 @@ mat3 part_axes(vec3 up, float turn) {
 	return mat3(across * c + third * s, up, third * c - across * s);
 }
 
+// A flower's petals, seen from its middle: flat, broad, with round ends, and hollow towards the middle.
+float flower_ball(vec3 u, out float rim) {
+	// From the middle, 0, to the side, 1, on equal areas.
+	float away = sqrt(max(1.0 - u.y, 0.0));
+	float across = abs(2.0 * fract(part_lobes * atan(u.z, u.x) / TAU) - 1.0);
+	float ends = 1.05 * (1.0 - part_cut * across * across * across);
+	float on = 1.0 - smoothstep(ends - 0.24, ends, away);
+	float up = smoothstep(0.35, 0.8, away);
+	// A fold along each petal, and a seam where two meet.
+	float fold = 0.03 * smoothstep(0.25, 0.0, across) + 0.07 * smoothstep(0.7, 1.0, across);
+	rim = on * (0.25 + 0.75 * up) * (1.0 - 5.0 * fold);
+	return part_core - part_cup + on * (part_cup * up + part_rim * up - fold * up);
+}
+
+// A cone's scale: a shield with four corners, wider than long, whose edge towards the top, +x, stands out furthest, with a ridge across.
+float scale_ball(vec3 u, out float rim) {
+	vec2 e = u.xz / sqrt(max(1.0 + u.y, 1e-3));
+	vec2 q = abs(e) / vec2(part_cut, 1.0);
+	// Round at the corners.
+	float out_to = mix(q.x + q.y, length(q), 0.35);
+	float on = 1.0 - smoothstep(0.8, 1.0, out_to);
+	float ridge = 1.0 - smoothstep(0.0, 0.3 * part_cut, abs(e.x));
+	// Faint furrows run out from the middle.
+	float furrow = cos(26.0 * atan(e.y, e.x)) * smoothstep(0.2, 0.5, out_to);
+	rim = on * clamp(0.4 + 0.5 * e.x / part_cut + 0.3 * ridge + 0.1 * furrow, 0.0, 1.0);
+	return part_core - part_cup + on * (part_cup + part_rim * (0.4 + 0.35 * e.x / part_cut + 0.25 * ridge + 0.05 * furrow));
+}
+
 // How far the ball between a part's parts reaches along `u`, a direction. `rim` is how much of a floret's rim is there.
 float part_ball(vec3 u, out float rim) {
+	if (part_form == FLOWER) {
+		return flower_ball(u, rim);
+	}
+	if (part_form == SCALE) {
+		return scale_ball(u, rim);
+	}
 	rim = 0.0;
 	if (part_rim <= 0.0) {
 		return part_core;
@@ -99,7 +156,21 @@ float part_ball(vec3 u, out float rim) {
 // How far the ball between a part's parts is from `q`, in the part's units. The rim's slope makes it look further than it is.
 float part_ball_distance(vec3 q, out float rim) {
 	float away = length(q);
-	return (away - part_ball(q / max(away, 1e-6), rim)) * (part_rim > 0.0 ? 0.45 : 1.0);
+	return (away - part_ball(q / max(away, 1e-6), rim)) * (part_form != 0 ? 0.4 : part_rim > 0.0 ? 0.45 : 1.0);
+}
+
+// The way out of that ball at `q`: a round one's is the direction itself.
+vec3 part_ball_normal(vec3 q) {
+	if (part_form == 0) {
+		return normalize(q + vec3(0.0, 1e-6, 0.0));
+	}
+	vec3 n = vec3(1e-12);
+	for (int i = 0; i < 4; i++) {
+		vec3 way = vec3(ivec3(i & 1, i >> 1, (i ^ (i >> 1)) & 1)) * 2.0 - 1.0;
+		float unused;
+		n += way * part_ball_distance(q + way * 2e-3, unused);
+	}
+	return normalize(n);
 }
 
 // What stands for `top` on that ball: it is dark, but a floret's cup is of the colour of its florets.
@@ -127,6 +198,10 @@ void nearest_parts(vec3 q, out Part first, out Part other, out vec2 far) {
 	float last = floor(0.5 * (1.0 - part_low) * part_count);
 	float gap = 3.5449 / sqrt(part_count);
 	float outer = part_rim > 0.0 ? part_core - part_cup + 0.5 * part_size * gap : 1.0;
+	if (part_form == SCALE) {
+		// They lie on its face, not in a cup.
+		outer = min(part_core + 0.45 * part_rim + 0.35 * part_size * gap, 1.0);
+	}
 	far = vec2(FAR);
 	first = Part(vec4(0.0, 0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0), 0.0);
 	other = first;
@@ -164,8 +239,19 @@ void nearest_parts(vec3 q, out Part first, out Part other, out vec2 far) {
 	}
 }
 
+// The axes of a part that stands along `up` and looks with its x axis as far along `to` as it can.
+mat3 axes_towards(vec3 up, vec3 to) {
+	vec3 across = normalize(to - up * dot(to, up) + vec3(1e-5, 0.0, 1e-5));
+	return mat3(across, up, cross(across, up));
+}
+
+// Scales all look the way the one that carries them does.
+mat3 axes_of(Part part) {
+	return part_form == SCALE ? axes_towards(part.stands, vec3(1.0, 0.0, 0.0)) : part_axes(part.stands, part.turn);
+}
+
 vec3 into_part(vec3 q, Part part) {
-	return (q - part.place.xyz) * part_axes(part.stands, part.turn) / part.place.w;
+	return (q - part.place.xyz) * axes_of(part) / part.place.w;
 }
 
 // How much of a level is shown whose parts are `size` large: up to head_levels by one pixel's size for all of the thing, and beyond
@@ -197,7 +283,7 @@ float part_shape(vec3 q, float size, float first, float footprint, float near, o
 	for (int pass = 0; pass < 2; pass++) {
 		for (float level = first; level < 14.0; level++) {
 			float here = parts_shown(level, size * mean, footprint, near);
-			if (here <= 0.0 || d > 0.5 * size) {
+			if (part_form == 0 && here <= 0.0 || d > 0.5 * size) {
 				break;
 			}
 			float rim;
@@ -205,6 +291,15 @@ float part_shape(vec3 q, float size, float first, float footprint, float near, o
 			if (core < cores) {
 				cores = core;
 				cores_top = part_ball_top(rim);
+			}
+			if (part_form != 0) {
+				// Petals and scales are seen from much farther than the small parts on them.
+				float whole = parts_shown(level - 1.0, size, footprint, near);
+				d = mix(d, cores, whole);
+				its_top = mix(its_top, cores_top, whole);
+				if (here <= 0.0) {
+					break;
+				}
 			}
 			Part part;
 			Part beside;
@@ -272,6 +367,26 @@ float head_breath(float number) {
 	return (1.0 + 0.3 * life_sway * sin(now_life.y - number * 0.7)) * mix(0.5, 1.0, now_life.x);
 }
 
+// How wide the ball is in each direction at a height on it from -1 to 1, against ball_radius.
+vec3 ball_shape(float y) {
+	float wide = 1.0 - ball_taper * y;
+	return vec3(wide, ball_long, wide);
+}
+
+// `p` as it would be on a round ball of radius 1, whose parts are found by the formula.
+vec3 on_ball(vec3 p) {
+	p = (p - head_middle) / ball_radius;
+	return p / ball_shape(clamp(p.y / ball_long, -1.0, 1.0));
+}
+
+// How far the egg is whose radius is `radius` where ball_radius is for the parts' middles.
+float ball_distance(vec3 p, float radius) {
+	p -= head_middle;
+	vec3 wide = radius * ball_shape(clamp(p.y / (ball_long * radius), -1.0, 1.0));
+	float a = length(p / wide);
+	return a * (a - 1.0) / max(length(p / (wide * wide)), 1e-6) * 0.8;
+}
+
 // The two of the first level that are nearest to `p`, which is in the disc's frame if it is one, the nearer first: their middles,
 // radii and numbers.
 void nearest_heads(vec3 p, out vec4 a, out vec4 b, out vec2 numbers) {
@@ -279,7 +394,42 @@ void nearest_heads(vec3 p, out vec4 a, out vec4 b, out vec2 numbers) {
 	a = vec4(0.0, -100.0, 0.0, 1e-3);
 	b = a;
 	numbers = vec2(0.0);
-	if (head_count > 0) {
+	if (head_body == ON_BALL) {
+		vec3 u = normalize(on_ball(p) + vec3(0.0, 1e-6, 0.0));
+		float up = clamp(u.y, ball_low, 1.0);
+		vec3 cell = spiral_cell(atan(u.z, u.x), 0.5 * (1.0 - up) * ball_parts - 0.15, 1.0 - up * up, ball_parts);
+		float last = floor(0.5 * (1.0 - ball_low) * ball_parts);
+		float gap = 3.5449 / sqrt(ball_parts);
+		for (int k = -PARTS_WIDE * 5; k < 4 + PARTS_WIDE * 7; k++) {
+#if PARTS_WIDE
+			vec2 corner = vec2(float((k + 5) & 3), float((k + 5) >> 2)) - 1.0;
+#else
+			vec2 corner = vec2(float(k & 1), float(k >> 1));
+#endif
+			float n = clamp(cell.x + corner.x * cell.y + corner.y * cell.z, 0.0, last);
+			vec4 h = hash4(uint(n) + 31u);
+			float y = 1.0 - (2.0 * n + 0.3) / ball_parts;
+			float angle = n * GOLDEN_ANGLE;
+			vec3 way = vec3(vec2(cos(angle), sin(angle)) * sqrt(max(1.0 - y * y, 0.0)), y).xzy;
+			way = normalize(way + (h.xyz - 0.5) * 0.3 * life_variety * gap * ball_turned);
+			vec4 place = vec4(way * ball_radius * ball_shape(way.y) + head_middle, ball_part_size * 0.5 * gap * ball_radius
+					* (1.0 - ball_shrink * smoothstep(-0.3, 1.0, y)) * (1.0 - 0.25 * life_variety * h.w) * head_breath(n));
+			float d = length(p - place.xyz) - place.w;
+			if (n == numbers.x && nearest.x < FAR || n == numbers.y && nearest.y < FAR) {
+				continue;
+			}
+			if (d < nearest.x) {
+				nearest = vec2(d, nearest.x);
+				b = a;
+				a = place;
+				numbers = vec2(n, numbers.x);
+			} else if (d < nearest.y) {
+				nearest.y = d;
+				b = place;
+				numbers.y = n;
+			}
+		}
+	} else if (head_count > 0) {
 		for (int i = 0; i < head_count; i++) {
 			vec4 place = head_places[i];
 			place.w *= head_breath(float(i));
@@ -329,6 +479,17 @@ Head head_at(vec4 place, float number) {
 	of.open = 1.0;
 	vec4 h = hash4(own_seed() + uint(number) * 3u);
 	vec3 up;
+	if (head_body == ON_BALL) {
+		vec3 wide = ball_shape(0.0);
+		up = normalize((place.xyz - head_middle) / (wide * wide));
+		vec3 to_top = axes_towards(up, vec3(0.0, 1.0, 0.0))[0];
+		up = up * cos(ball_lean) + to_top * sin(ball_lean);
+		of.axes = axes_towards(up, vec3(0.0, 1.0, 0.0));
+		if (ball_turned > 0.0) {
+			of.axes = of.axes * part_axes(vec3(0.0, 1.0, 0.0), h.x * TAU * ball_turned);
+		}
+		return of;
+	}
 	if (head_count > 0) {
 		// On stalks they look up more than outwards.
 		vec3 out_of = place.xyz - head_middle;
@@ -344,6 +505,19 @@ Head head_at(vec4 place, float number) {
 
 // All that is no part: the ball or the disc under them, stalks and petals.
 float head_rest(vec3 p, out vec4 trap, out vec4 at) {
+	if (head_body == ON_BALL) {
+		float egg = ball_distance(p, head_core);
+		trap = vec4(BODY, 0.5, FAR, 0.0);
+		at = vec4(0.0);
+		if (stalk_radius > 0.0) {
+			float stalk = length(p - vec3(0.0, clamp(p.y, 0.0, head_middle.y), 0.0)) - stalk_radius;
+			if (stalk < egg) {
+				egg = stalk;
+				trap = vec4(STEM, 0.5, FAR, clamp(p.y / max(head_middle.y, 1e-3), 0.0, 1.0));
+			}
+		}
+		return egg;
+	}
 	if (head_count > 0) {
 		float d = length(p - head_middle) - head_core;
 		trap = vec4(BODY, 0.5, FAR, 0.0);
@@ -413,6 +587,11 @@ float head_rest(vec3 p, out vec4 trap, out vec4 at) {
 
 // Beyond this nothing needs its parts, and `p` can be anywhere.
 float head_bound(vec3 p) {
+	if (head_body == ON_BALL) {
+		// The parts' balls, the largest of them.
+		float out_to = ball_distance(p, ball_radius) - 0.5 * ball_part_size * 3.5449 / sqrt(ball_parts) * ball_radius * 1.2;
+		return stalk_radius > 0.0 ? min(out_to, length(p - vec3(0.0, clamp(p.y, 0.0, head_middle.y), 0.0)) - stalk_radius) : out_to;
+	}
 	if (head_count > 0) {
 		return FAR;
 	}
@@ -420,13 +599,18 @@ float head_bound(vec3 p) {
 	return length(p) - 1.05 * whole;
 }
 
+// How near that is still worth it.
+float head_bound_near() {
+	return 0.1 * (head_body == ON_BALL ? ball_radius : disc_radius);
+}
+
 // The colours of the part that is `of`: its random number, how far out it is, and its number. On a disc the shut ones have more of
 // the other colour.
 void head_marks(Head of, float top, inout vec4 trap, inout vec4 at) {
 	float own = hash4(own_seed() + uint(of.number)).x;
 	trap.x = BODY;
-	trap.y = head_count > 0 ? own : clamp(1.0 - of.open + 0.3 * (own - 0.5), 0.0, 1.0);
-	trap.w = head_count > 0 ? 0.5 : length(of.place.xz) / disc_radius;
+	trap.y = head_body != ON_DISC ? own : clamp(1.0 - of.open + 0.3 * (own - 0.5), 0.0, 1.0);
+	trap.w = head_body != ON_DISC ? 0.5 : length(of.place.xz) / disc_radius;
 	at = vec4(of.number, 0.0, top, 0.0);
 }
 
@@ -449,13 +633,13 @@ bool head_with_rest(vec3 p, inout float best, inout vec4 trap, inout vec4 at) {
 }
 
 float head(vec3 p, float footprint, float near, out vec4 trap, out vec4 at) {
-	if (head_count == 0) {
+	if (head_body == ON_DISC) {
 		p = into_disc(p);
 	}
 	trap = vec4(BODY, 0.0, FAR, 0.0);
 	at = vec4(0.0);
 	float bound = head_bound(p);
-	if (bound < FAR && bound > 0.1 * disc_radius) {
+	if (bound < FAR && bound > head_bound_near()) {
 		return bound;
 	}
 	float best = FAR;

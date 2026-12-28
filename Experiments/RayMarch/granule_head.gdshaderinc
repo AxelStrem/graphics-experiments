@@ -61,11 +61,11 @@ float granule_head(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 	dark = 0.0;
 	trap = vec4(BODY, 0.0, FAR, 0.0);
 	at = vec4(0.0);
-	if (head_count == 0) {
+	if (head_body == ON_DISC) {
 		p = into_disc(p);
 	}
 	float bound = head_bound(p);
-	if (bound < FAR && bound > 0.1 * disc_radius) {
+	if (bound < FAR && bound > head_bound_near()) {
 		return bound;
 	}
 	float best = FAR;
@@ -85,7 +85,8 @@ float granule_head(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 		mat3 axes = of.axes;
 		float cores = FAR;
 		float core_top = 0.0;
-		vec3 core_normal = vec3(0.0, 1.0, 0.0);
+		vec3 core_place = vec3(0.0, 1.0, 0.0);
+		mat3 core_axes = axes;
 		// Closer up, down to the part whose picture is fine enough.
 		if (of.open > 0.0) {
 			for (int level = 0; level < 6; level++) {
@@ -93,13 +94,13 @@ float granule_head(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 				if (granule_texel() * size < granule_blur * fine || away > 1.3) {
 					break;
 				}
-				vec3 u = q / max(away, 1e-6);
 				float rim;
 				float core = part_ball_distance(q, rim) * size;
 				if (core < cores) {
 					cores = core;
 					core_top = part_ball_top(rim);
-					core_normal = axes * u;
+					core_place = q;
+					core_axes = axes;
 				}
 				Part part;
 				Part beside;
@@ -107,7 +108,7 @@ float granule_head(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 				nearest_parts(q, part, beside, far);
 				q = into_part(q, part);
 				size *= part.place.w;
-				axes = axes * part_axes(part.stands, part.turn);
+				axes = axes * axes_of(part);
 			}
 		}
 		vec4 seen = vec4(0.0);
@@ -129,9 +130,10 @@ float granule_head(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 			head_marks(of, top, trap, at);
 			if (ask) {
 				vec3 u = normalize(q + vec3(0.0, 1e-6, 0.0));
-				n = from_core ? core_normal : axes * (place.z < 0.0 ? u : granule_normal(seen.yz, u));
+				n = from_core ? core_axes * part_ball_normal(core_place) : axes * (place.z < 0.0 ? u : granule_normal(seen.yz, u));
 				vec2 shade = from_core || place.z < 0.0 ? vec2(0.5, 0.0) : textureLod(granule_shade, place.xy, place.z).rg;
-				occ = shade.r * (1.0 - shut);
+				// A petal's own hollows are in no picture.
+				occ = from_core && part_form != 0 ? -1.0 : shade.r * (1.0 - shut);
 				dark = granule_seam * shade.g * (1.0 - shut);
 				if (shut > 0.0) {
 					vec3 slope = vec3(0.0);
@@ -156,7 +158,7 @@ float granule_head(vec3 p, float footprint, float near, bool ask, out vec4 trap,
 			n = normalize(k.xyy * head_rest(p + k.xyy * e, unused, nowhere) + k.yyx * head_rest(p + k.yyx * e, unused, nowhere)
 					+ k.yxy * head_rest(p + k.yxy * e, unused, nowhere) + k.xxx * head_rest(p + k.xxx * e, unused, nowhere) + 1e-12);
 		}
-		if (head_count == 0) {
+		if (head_body == ON_DISC) {
 			// Out of the disc's frame.
 			float c = cos(disc_lean);
 			float s = sin(disc_lean);

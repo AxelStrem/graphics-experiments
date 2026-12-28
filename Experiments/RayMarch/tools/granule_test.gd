@@ -34,7 +34,7 @@ const EVERY := 2
 const CHANGED := 0.12
 
 var _out := "res://Screenshots/raymarch_granules"
-var _presets: PackedStringArray = ["life_romanesco", "life_buds_ember", "life_cauliflower", "life_broccoli", "life_sunflower"]
+var _presets: PackedStringArray = ["life_romanesco", "life_buds_ember", "life_cauliflower", "life_broccoli", "life_sunflower", "life_allium", "life_pine_cone"]
 var _away: PackedFloat64Array = [0.1, 0.4, 1.0]
 var _rounds := 5
 var _turn := 0.0
