@@ -258,6 +258,7 @@ godot --path . res://Tools/capture/capture.tscn -- [--scenes <dir>] [--out <dir>
 - Stills freeze TIME-driven shader motion (wind, cloud drift, animated tints) by zeroing
   those uniforms in memory, so captures repeat (two runs differ by at most 1 in a few
   pixels in a million); `--animate` leaves it running.
+  The first pass and the wrap of a living form (`FractalObject`) are stopped with it.
 - `--bench` runs each `BenchPath` with vsync off after a 2 s warm-up and writes
   frame-time stats (avg/p50/p95/p99/max ms, 1% low fps, GPU ms, draw calls, primitives)
   with the GPU and Godot version to `bench.json`.

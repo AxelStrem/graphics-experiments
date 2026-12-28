@@ -463,15 +463,37 @@ func _freeze_shader_time(root: Node) -> void:
 		var env := (node as WorldEnvironment).environment
 		if env and env.sky:
 			_collect(materials, env.sky.sky_material)
-	for mat in materials:
-		var sm := mat as ShaderMaterial
-		for u in sm.shader.get_shader_uniform_list():
-			var uname: String = u.name
-			if uname.contains("speed") or uname == "wind_strength" or uname == "gust_strength":
-				match u.type:
-					TYPE_FLOAT: sm.set_shader_parameter(uname, 0.0)
-					TYPE_VECTOR2: sm.set_shader_parameter(uname, Vector2.ZERO)
-					TYPE_VECTOR3: sm.set_shader_parameter(uname, Vector3.ZERO)
+	# A FractalObject's first pass and wrap have materials of their own, in viewports inside it. If
+	# they went on moving, its rays would start where the thing no longer is, so the object is told,
+	# which passes it on to all that draws it. Its own materials are still set below: at an intensity
+	# between 0 and 1 what the object is told may be blended with something else.
+	for node in root.find_children("*", "GeometryInstance3D", true, false):
+		var object := node as FractalObject
+		if object == null or object.mesh == null:
+			continue
+		for s in object.mesh.get_surface_count():
+			var stopped := _stopped_values(object.get_carved_material(s))
+			for uname: String in stopped:
+				object.set_carved_parameter(s, uname, stopped[uname])
+	for mat: ShaderMaterial in materials:
+		var stopped := _stopped_values(mat)
+		for uname: String in stopped:
+			mat.set_shader_parameter(uname, stopped[uname])
+
+
+## The uniforms that make a material move, each with the value at which it stands still.
+func _stopped_values(mat: ShaderMaterial) -> Dictionary:
+	var stopped := {}
+	if mat == null or mat.shader == null:
+		return stopped
+	for u in mat.shader.get_shader_uniform_list():
+		var uname: String = u.name
+		if uname.contains("speed") or uname == "wind_strength" or uname == "gust_strength":
+			match u.type:
+				TYPE_FLOAT: stopped[uname] = 0.0
+				TYPE_VECTOR2: stopped[uname] = Vector2.ZERO
+				TYPE_VECTOR3: stopped[uname] = Vector3.ZERO
+	return stopped
 
 
 func _collect(into: Dictionary, mat: Material) -> void:
