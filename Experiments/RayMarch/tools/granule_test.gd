@@ -700,6 +700,44 @@ func _check() -> int:
 	await _frames(3)
 	hold.call("a form without like parts is marched as without", fern.get_granule() == null and fern.get_carved_material() != null)
 	fern.free()
+
+	# What casts a simple shadow is a child with a mesh of its own.
+	var caster := func(o: FractalObject) -> MeshInstance3D:
+		for child in o.get_children(true):
+			if child is MeshInstance3D:
+				return child
+		return null
+	# From where the shadow falls, under a low sun: a flat cone has hardly any from a high one.
+	(_vp.find_children("Sun", "DirectionalLight3D", true, false)[0] as Node3D).rotation_degrees.x = -24.0
+	_cam.global_transform = Transform3D(Basis(), Vector3(-2.4, 2.6, -2.2)).looking_at(Vector3(-0.4, 0.2, -0.35))
+	for title: String in ["life_broccoli", "life_sunflower", "life_pine_cone", "life_romanesco"]:
+		var o := _grown(title, 0.0)
+		await _until_ready(o)
+		await _frames(4)
+		var bare := await _picture(8)
+		o.shadows = FractalObject.Shadows.SIMPLE
+		var simple := await _picture(8)
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o.build()
+		await _until_ready(o)
+		var dark := await _picture(12)
+		o.visible = false
+		var ground := await _picture(8)
+		# Off by its own shadow, against off without any. The bumps' own small shadows are missing, so not nothing.
+		var off := _changed(bare, simple, ground)
+		var none := _changed(bare, dark, ground)
+		o.visible = true
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		o.build()
+		var by: MeshInstance3D = caster.call(o)
+		hold.call("%s: a simple shadow is nearly its own" % title, by != null and off < 0.5 * none, "%.1f%% of the pixels changed, %.1f%% without any" % [off, none])
+		o.shadows = FractalObject.Shadows.CHEAP
+		hold.call("  and it goes when switched off", caster.call(o) == null)
+		o.free()
+	fern = _grown("life_fern", 0.0)
+	fern.shadows = FractalObject.Shadows.SIMPLE
+	hold.call("a form without a simple shape casts its own", caster.call(fern) == null and fern.get_carved_material().get_shader_parameter("shadow_mode") == FractalObject.Shadows.CHEAP)
+	fern.free()
 	print("granule_test: %d failed" % failed_of[0])
 	return mini(failed_of[0], 1)
 

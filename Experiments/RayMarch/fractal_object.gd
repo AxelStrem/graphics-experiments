@@ -14,8 +14,11 @@ extends MeshInstance3D
 ## intensity of 0. The carved ones are handed to the renderer alone, so no scene saves them.
 
 ## How the carving casts its shadow: marched as in the picture, marched with less detail,
-## or as the plain mesh's, which is the cheapest.
-enum Shadows { FULL, CHEAP, PLAIN }
+## or as the plain mesh's, which is the cheapest. SIMPLE is for a RayMarchLifePreset of the kinds HEAD and BUDS: a few balls or a
+## cone cast it, and it is not marched again for the sun. Others cast it as with CHEAP.
+enum Shadows { FULL, CHEAP, PLAIN, SIMPLE }
+
+const SimpleShadow := preload("res://Experiments/RayMarch/raymarch_shadow.gd")
 
 ## The carved materials have been made anew, and know nothing of set_carved_parameter().
 signal built
@@ -63,6 +66,7 @@ signal built
 	set(value):
 		shadows = value
 		_set_all("shadow_mode", _shadow_mode())
+		_make_simple_shadow()
 ## With FSR 2, the viewport's scaling_3d_scale, so that detail is drawn for the finished
 ## picture. Else 1.
 @export_range(0.1, 1.0) var view_scale := 1.0:
@@ -103,6 +107,8 @@ var _ranges: Array[Dictionary] = []
 # What set_carved_parameter() has changed in the first of them, for pictures that are asked for later.
 var _told := {}
 var _collision: Node3D
+# What casts the shadow in its place, with Shadows.SIMPLE.
+var _simple: MeshInstance3D
 # Draws what the carved material finds its way by, for a preset that asks for it.
 var _wrap: RayMarchWrap
 # Finds how far rays may go at once. A RayMarchGranule has the picture drawn too that stands for its parts.
@@ -128,6 +134,9 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_drop_collider()
+	if _simple != null:
+		_simple.free()
+		_simple = null
 	_leave_impostors()
 
 
@@ -206,6 +215,7 @@ func build() -> void:
 		_set_all("view_scale", view_scale)
 	_show_intensity()
 	old.clear()
+	_make_simple_shadow()
 	_make_collider()
 	update_configuration_warnings()
 	built.emit()
@@ -324,11 +334,40 @@ func _show_intensity() -> void:
 		if drawn == null:
 			drawn = get_active_material(s) if on else get_surface_override_material(s)
 		RenderingServer.instance_set_surface_override_material(get_instance(), s, _rid_of(drawn))
+	_size_simple_shadow()
 
 
 ## The plain mesh's shadow means nothing where that is only the room for a free-standing set.
 func _shadow_mode() -> Shadows:
+	if shadows == Shadows.SIMPLE:
+		return Shadows.SIMPLE if has_simple_shadow() else Shadows.CHEAP
 	return Shadows.CHEAP if shadows == Shadows.PLAIN and preset != null and preset.free_standing else shadows
+
+
+## Whether a simple mesh casts its shadow, near and far.
+func has_simple_shadow() -> bool:
+	return shadows == Shadows.SIMPLE and mesh is BoxMesh and SimpleShadow.can_cast(preset) and get_carved_material() != null
+
+
+func _make_simple_shadow() -> void:
+	if _simple != null:
+		_simple.free()
+		_simple = null
+	if not has_simple_shadow() or not is_inside_tree() or cast_shadow == SHADOW_CASTING_SETTING_OFF:
+		return
+	_simple = MeshInstance3D.new()
+	_simple.mesh = SimpleShadow.mesh_of(preset)
+	_simple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_simple.layers = layers
+	_simple.position.y = -0.5 * (mesh as BoxMesh).size.y
+	add_child(_simple, false, Node.INTERNAL_MODE_BACK)
+	_size_simple_shadow()
+
+
+func _size_simple_shadow() -> void:
+	if _simple != null:
+		_simple.visible = intensity > 0.0
+		_simple.scale = Vector3.ONE * maxf(intensity, 1e-3) * (mesh as BoxMesh).size.y / (preset as RayMarchLifePreset).hull_size.y
 
 
 func _set_all(parameter: String, value: Variant) -> void:

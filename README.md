@@ -4574,7 +4574,7 @@ The two walls there show the tiles of the trial, which do not pay (below).
 - **It is drawn when the game runs** (`raymarch_granule.gd`), once for all things of the same shape, and again if the shape changes. Until it is there the thing is marched as without.
   The frame that reads it back takes about 0.05 to 0.1 s, a head's up to 0.2 s. The very first time on a machine, compiling the shader for a head's picture takes about 3 s more.
 - **The first pass** (`life_first.gdshaderinc`, `granule_first.gdshaderinc`), at a third of the size each way, follows a ray for all the pixels it covers, as far as nothing is near. The full rays
-  start there. It is drawn only while the thing is at least a fifth as large as the view is high. Forms without granules can have one of their own (above).
+  start there. It is drawn only while the thing is at least 0.6 times as large as the view is high. Forms without granules can have one of their own (above).
 - **The seams** between buds are about a pixel wide when marched, however near one is. So they are drawn into each mipmap, as wide as its texels (`granule_seam`).
 - **No wrap** (`wrap_texels`) goes with it, and in the editor all is marched.
 
@@ -4633,6 +4633,27 @@ godot --path . -s res://Experiments/RayMarch/tools/granule_test.gd -- check|stil
 
 `check` holds `granules` to what is said here. `bulb_wall` is seen with `--at 0,1`. `tools/build_granules.gd` builds the scene; its head says how the walls' patches beside it were made. **Not tried**: a Mac, where the
 scene times whole frames if the GPU's time cannot be read, and the thing's shadow in particular.
+
+### A gorge of granules
+
+`Scenes/Experiments/RayMarchGranuleGorge/Gorge`, in the menu under Ray marching > Plants and creatures, has 413 forms on the floor and the slopes of a bending gorge, 411 of
+them with granules (`Screenshots/raymarch_granules/gorge.jpg`). They cover 58 to 75% of the screen in the views along the path, sky included, and nearly all of it from close by.
+G draws all of them marched, and with granules again. `tools/build_granule_gorge.gd` builds it, and fails if the walk comes into a form's box: from inside a box all of it is marched.
+
+GPU ms at 1080p on an RTX 3090, the middle of three places on the path, all ways in turns. Other work took part of the GPU, so compare the rows, not with other tables:
+
+| | the picture | first passes before it |
+|---|---|---|
+| granules, simple shadows | 38 | 4 |
+| the same, FSR 1 at 0.67 | 17 | 3 |
+| granules, each form's own shadow | 93 | 4 |
+| marched, simple shadows | 96 | 1 |
+| the same, FSR 1 at 0.67 | 39 | 1 |
+
+- **Shadows cost more than the picture**: each form is marched once more for the sun, and FSR 1 saves nothing there. With `shadows` at `SIMPLE` a few balls, an egg, a disc or a cone cast it
+  (`raymarch_shadow.gd`), for forms of the kinds `HEAD` and `BUDS`. The small shadows of the bumps on each other are gone; a flat romanesco's is plainly a cone's.
+- **A first pass costs about 0.2 ms, however small.** With one for each of a hundred forms in sight they took 17 to 20 ms, and saved about as much. So they begin at 0.6 of the view's height, not at 0.2.
+- **All copies of a form share one picture**, whatever their size, colours and seed.
 
 ### A small relief on smooth skin
 

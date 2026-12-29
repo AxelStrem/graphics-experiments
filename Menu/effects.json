@@ -465,6 +465,12 @@
 							"settings": ["carved", "sets", "life"]
 						},
 						{
+							"title": "Granule gorge",
+							"description": "A gorge covered by cauliflowers, broccoli, romanesco, sunflowers, pine cones, flower balls and ember buds, about 400 of them. One small picture of a part stands for all the parts of a form, and a few simple balls cast its shadow. G draws all of them marched, to compare. If it is slow, press U for a lower resolution.",
+							"folder": "res://Scenes/Experiments/RayMarchGranuleGorge",
+							"settings": ["life"]
+						},
+						{
 							"title": "Finer skin up close",
 							"description": "A lotus, a succulent and an anemone, each drawn twice in the same place, with a line between: as they are on the left, and on the right with a small relief that repeats on their skin at ever smaller scales, for almost no time. The keys 2 to 4 go to each from 40 cm and 5 to 7 from 10 cm, G changes what is shown, Q and E move the line, B times both.",
 							"folder": "res://Scenes/Experiments/RayMarchReliefs",

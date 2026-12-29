@@ -509,7 +509,7 @@ func _change(form: Form, delta: float) -> void:
 
 
 func _look_at_shadow(form: Form, wrong: Array[Array]) -> void:
-	if form.object.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+	if form.object.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or form.object.has_simple_shadow():
 		return
 	var pixels := form.size / maxf(_pixel * form.object.view_scale * _from.distance_to(form.place.origin), 1e-6)
 	var shade := form.pictures[2]

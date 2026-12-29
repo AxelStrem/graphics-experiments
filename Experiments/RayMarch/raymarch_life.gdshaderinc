@@ -38,6 +38,7 @@ uniform float view_scale = 1.0;
 // How much of it is left to its impostor (raymarch_impostors.gd), from 0 to 1.
 uniform float faded = 0.0;
 
+// As FractalObject.Shadows has it: 3 leaves the shadow to a simple mesh (raymarch_shadow.gd).
 uniform int shadow_mode = 1;
 uniform int shadow_steps = 40;
 uniform float shadow_push = 0.02;
@@ -137,6 +138,11 @@ void vertex() {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	} else {
 		POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	}
+#else
+	if (IN_SHADOW_PASS && shadow_mode == 3) {
+		// All corners in one place cover nothing.
+		VERTEX = vec3(0.0);
 	}
 #endif
 }
