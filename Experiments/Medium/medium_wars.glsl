@@ -30,7 +30,7 @@ void main() {
 	vec4 winner = own;
 	for (int i = 0; i < 8; i++) {
 		ivec2 q = cell + AROUND[(start + i) & 7];
-		if (!inside(q)) {
+		if (!inside(q) || !joined(cell, q)) {
 			continue;
 		}
 		vec4 other = texelFetch(old, q, 0);
@@ -39,7 +39,7 @@ void main() {
 			winner = other;
 		}
 	}
-	if (foes >= THRESHOLD && dice.y >= DISORDER) {
+	if (foes >= THRESHOLD && dice.y >= DISORDER && dice.z < strength_at(cell)) {
 		own = winner;
 	}
 	imageStore(fresh, cell, own);

@@ -175,6 +175,117 @@
 					]
 				},
 				{
+					"title": "Screen medium by depth",
+					"description": "The same layer, led by how far away things are: pixels that move along the depth, and looks that leave near things alone.",
+					"children": [
+						{
+							"title": "Away from you",
+							"description": "Pixels run off the edges of things and up the ground, away from the camera, so everything swells and frays outwards.",
+							"folder": "res://Scenes/Experiments/MediumDepthFarther",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 8, "entry": 0.03, "catch_up": 0.2, "speed": 1.5, "depth_strength": 0.7, "far_boost": 2.0}
+						},
+						{
+							"title": "Towards you",
+							"description": "The other way round: what is behind runs in over the edges of things and wears them thin.",
+							"folder": "res://Scenes/Experiments/MediumDepthNearer",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 8, "entry": 0.03, "catch_up": 0.2, "speed": 1.5, "depth_way": 1, "depth_strength": 0.7, "far_boost": 2.0}
+						},
+						{
+							"title": "Around things",
+							"description": "Pixels circle things along lines of equal distance.",
+							"folder": "res://Scenes/Experiments/MediumDepthAround",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 8, "entry": 0.02, "catch_up": 0.2, "speed": 2.0, "depth_way": 2, "depth_smooth_px": 40.0, "depth_strength": 0.7}
+						},
+						{
+							"title": "Snakes along contours",
+							"description": "Snakes run along lines of equal distance and draw the scene like an engraving.",
+							"folder": "res://Scenes/Experiments/MediumDepthContours",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 5, "entry": 0.0, "speed": 3.0, "pattern": 4, "depth_way": 2, "snake_width": 7.0, "snakes": 8000, "snake_length": 120.0}
+						},
+						{
+							"title": "Waves through the scene",
+							"description": "Every few seconds a wave runs away from you through the scene and stirs up what it passes. In between all is still.",
+							"folder": "res://Scenes/Experiments/MediumDepthWave",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 4, "entry": 0.03, "speed": 6.0, "swirl": 1.5, "depth_wave": 1.0, "wave_length": 4.0}
+						},
+						{
+							"title": "Inside the outlines",
+							"description": "Eddies stir everything, but nothing leaves the thing it belongs to: each keeps its outline and melts within it.",
+							"folder": "res://Scenes/Experiments/MediumOutlines",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 4, "entry": 0.02, "swirl": 1.0, "keep_outlines": 0.1}
+						},
+						{
+							"title": "Far: clusters of colour",
+							"description": "Near you the scene is as it is. The farther away, the more it gathers into drops of its own colours.",
+							"folder": "res://Scenes/Experiments/MediumFarCluster",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"speed": 8.0, "reach": 4, "breath_seconds": 4.0, "cell_px": 2, "entry": 0.01, "catch_up": 0.2, "depth_strength": 1.0, "far_boost": 1.5}
+						},
+						{
+							"title": "Far: diffusion",
+							"description": "What is far away blurs into grains, as if out of focus.",
+							"folder": "res://Scenes/Experiments/MediumFarDiffuse",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"attraction": -1.0, "reach": 4, "entry": 0.06, "depth_strength": 1.0, "far_boost": 3.0}
+						},
+						{
+							"title": "Far: falling, with trails",
+							"description": "The sky and the distance run down in trails and stop at whatever is near.",
+							"folder": "res://Scenes/Experiments/MediumFarFall",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 2, "entry": 0.05, "catch_up": 0.5, "entry_size": 6, "cell_px": 2, "depth_strength": 1.0, "far_boost": 1.5}
+						},
+						{
+							"title": "Far: sliding down",
+							"description": "The distance sinks, column by column, behind near things that stay.",
+							"folder": "res://Scenes/Experiments/MediumFarSlide",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 3, "entry": 0.06, "speed": 1.5, "depth_strength": 1.0, "far_boost": 2.0}
+						},
+						{
+							"title": "Far: chaos",
+							"description": "The distance is carried off like smoke, and near things stand clear before it.",
+							"folder": "res://Scenes/Experiments/MediumFarChaos",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 4, "entry": 0.05, "swirl": 0.5, "depth_strength": 1.0, "far_boost": 1.5}
+						},
+						{
+							"title": "Far: snakes that follow colours",
+							"description": "Snakes draw the distance, and near things stay as they are.",
+							"folder": "res://Scenes/Experiments/MediumFarSnakes",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 5, "entry": 0.003, "depth_strength": 1.0, "far_boost": 1.5, "catch_up": 0.5}
+						},
+						{
+							"title": "Far: snakes that turn corners",
+							"description": "A woven maze behind everything that is near.",
+							"folder": "res://Scenes/Experiments/MediumFarCorners",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 5, "entry": 0.01, "pattern": 0, "snake_width": 7.0, "snake_length": 160.0, "snakes": 1500, "depth_strength": 1.0, "far_boost": 1.5}
+						},
+						{
+							"title": "Far: hue wars",
+							"description": "The hues fight over the distance and leave near things alone.",
+							"folder": "res://Scenes/Experiments/MediumFarHueWars",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 6, "entry": 0.004, "catch_up": 0.5, "speed": 0.5, "depth_strength": 1.0, "far_boost": 1.5}
+						},
+						{
+							"title": "Far: sorting spread over time",
+							"description": "The distance runs like wet paint, and near things stay dry.",
+							"folder": "res://Scenes/Experiments/PixelSortCrawlFar",
+							"effect": "res://Experiments/PixelSort/crawl/pixel_crawl_effect.gd",
+							"set": {"depth_strength": 1.0, "far_boost": 2.0}
+						}
+					]
+				},
+				{
 					"title": "Screen partitions",
 					"description": "The screen cut into a few large regions that flow from frame to frame, each one colour or gradient.",
 					"children": [

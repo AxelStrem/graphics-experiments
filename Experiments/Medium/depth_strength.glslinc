@@ -1,0 +1,23 @@
+// How strongly the pixels of a place move for its distance from the camera, for the effects
+// whose pixels move: the screen medium and the crawling sort. Include it after
+// res://PostFX/postfx_inc.glslinc, whose depth functions it uses.
+
+// The sky, and all that is farther than this many metres, counts as this far.
+const float FARTHEST = 1000.0;
+
+// The logarithm, to base 2, of a pixel's distance in metres. Near and far count alike in it: twice as
+// far is one more, wherever it is.
+float log_distance_at(ivec2 pixel) {
+	pixel = clamp(pixel, ivec2(0), ivec2(pc.raster_size) - 1);
+	float raw = postfx_depth_at(pixel);
+	return log2(postfx_is_sky(raw) ? FARTHEST : clamp(postfx_linear_depth(pixel, raw), 0.01, FARTHEST));
+}
+
+// From 0 to 1: the part of the strongest movement on the screen that a place has. `far` is its log
+// distance, `span` the log distances where movement begins and is full. With `by_depth` 1 there is
+// none before span.x, with -1 none after span.y, with 0 it is the same everywhere. `boost` is how
+// many times as strong it gets far away, so the strongest is that many times the usual.
+float strength_for(float far, vec2 span, float by_depth, float boost) {
+	float s = smoothstep(span.x, max(span.y, span.x + 0.01), far);
+	return mix(1.0, by_depth >= 0.0 ? s : 1.0 - s, abs(by_depth)) * mix(1.0, boost, s) / boost;
+}

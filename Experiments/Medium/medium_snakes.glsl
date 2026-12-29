@@ -30,11 +30,14 @@ layout(set = 0, binding = 3, std430) restrict buffer Snakes {
 #define RIM pc.b.y
 // Cells between two turns, or along a wave.
 #define TURN pc.b.z
+// Whether the strength differs from place to place.
+#define BY_DEPTH (pc.d.w > 0.5)
 
 const int CORNERS = 0;
 const int WAVES = 1;
 const int SPIRALS = 2;
 const int SAME_COLOUR = 3;
+const int ALONG_DEPTH = 4;
 const float QUARTER = 1.57079632679;
 
 vec2 towards(float angle) {
@@ -50,7 +53,7 @@ void paint(vec2 place, vec2 ahead, vec3 colour) {
 			vec2 off = vec2(cell) + 0.5 - place;
 			float far = length(off);
 			// Only what is ahead, or the darker rim would run across the body behind.
-			if (inside(cell) && far <= max(RADIUS, 0.75) && dot(off, ahead) >= -0.75) {
+			if (inside(cell) && !calm(cell) && far <= max(RADIUS, 0.75) && dot(off, ahead) >= -0.75) {
 				float rim = RADIUS > 1.4 && far > RADIUS - 1.0 ? 1.0 - RIM : 1.0;
 				imageStore(fresh, cell, vec4(colour * rim, 0.0));
 			}
@@ -73,10 +76,23 @@ void main() {
 		s.left = LENGTH * (0.5 + q.x);
 		s.own = q.y;
 		s.colour = frame_at(ivec2(s.place));
+		// Fewer start where movement is weak. The others try again in the next frame.
+		if (BY_DEPTH && q.z >= strength_at(ivec2(s.place))) {
+			s.left = 0.0;
+		}
 	}
 	for (int i = 0; i < STEPS && s.left > 0.0; i++) {
 		vec3 dice = random3(ivec2(id, 2 + i), pc.seed);
 		float gone = LENGTH * 1.5 - s.left;
+		if (BY_DEPTH) {
+			if (calm(ivec2(s.place))) {
+				s.left = 0.0;
+				break;
+			}
+			if (dice.z >= strength_at(ivec2(s.place))) {
+				continue;
+			}
+		}
 		if (PATTERN == CORNERS) {
 			if (dice.x < 1.0 / max(TURN, 1.0)) {
 				s.heading += dice.y < 0.5 ? QUARTER : -QUARTER;
@@ -87,6 +103,13 @@ void main() {
 			// Winds outwards: the longer it has gone, the wider the turn, a body's width a round.
 			float wide = RADIUS + sqrt(max(gone, 0.0) * (2.0 * RADIUS + 1.0) / 3.14159265);
 			s.heading += (s.own < 0.5 ? 1.0 : -1.0) / max(wide, 1.0);
+		} else if (PATTERN == ALONG_DEPTH) {
+			// Turns towards the way of the depth's slope, and goes straight on where there is none.
+			vec2 way = depth_at(ivec2(s.place)).xy;
+			if (dot(way, way) > 0.01) {
+				vec2 now = towards(s.heading);
+				s.heading += clamp(atan(now.x * way.y - now.y * way.x, dot(now, way)), -0.5, 0.5);
+			}
 		} else {
 			// Where the frame's colour is nearest its own, of ahead and either side.
 			float look = 2.0 * RADIUS + 3.0;

@@ -7,3 +7,7 @@
 #define MASK_LOW pc.p1.x
 #define MASK_HIGH pc.p1.y
 #define AMOUNT pc.p1.z
+// What depth_strength.glslinc takes.
+#define SPAN pc.p2.xy
+#define BY_DEPTH pc.p2.z
+#define BOOST pc.p2.w

@@ -55,7 +55,8 @@ void main() {
 	vec4 own = old_at(cell);
 	if (inside(a) && inside(b)) {
 		vec3 dice = random3(a, pc.seed);
-		if (dice.x < SHARE) {
+		// The weaker of the two places decides, so that nothing gets in where things hold still.
+		if (dice.x < SHARE * min(strength_at(a), strength_at(b)) && joined(a, b)) {
 			float chance = 1.0;
 			if (ATTRACTION != 0.0) {
 				vec3 colours = old_at(a).rgb - old_at(b).rgb;

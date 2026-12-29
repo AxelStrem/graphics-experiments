@@ -2,7 +2,8 @@
 #version 450
 
 // Moves the whole layer: pc.a.x 0 slides it one way, each column at a speed of its own, 1 stirs
-// it along a flow of slowly turning eddies. A cell takes the colour from where the flow comes
+// it along a flow of slowly turning eddies, 2 moves it along the slope of the scene's depth
+// (medium_depth.glsl). A cell takes the colour from where the flow comes
 // from, the nearest one, unmixed.
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
@@ -18,6 +19,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // Slides: how far the frames have come, in cells at full speed. Eddies: seconds or so.
 #define TIME pc.b.z
 #define EDDY pc.c.x
+// Whether the strength differs from place to place.
+#define BY_DEPTH (pc.d.w > 0.5)
 
 // The height of a hilly field, whose contours the flow runs along.
 float hill(vec2 p, float time) {
@@ -44,21 +47,42 @@ void main() {
 		return;
 	}
 	ivec2 from;
+	vec2 way = vec2(0.0);
+	// One rounding for all cells, another each frame: neighbours keep together, and
+	// a flow slower than a cell a frame moves them now and then.
+	vec2 rounding = random3(ivec2(1), pc.seed).xy;
 	if (pc.a.x < 0.5) {
 		int column = (DOWN.x != 0 ? cell.y : cell.x) / max(BAND, 1);
 		float pace = 1.0 - UNEVEN * random3(ivec2(column, 3), 5u).x;
 		// Whole cells, that add up to the pace over the frames.
 		int moved = int(floor(TIME * pace) - floor((TIME - SPEED) * pace));
 		from = cell - DOWN * moved;
+		if (BY_DEPTH) {
+			// Those sums would jump wherever the depth changes, so here each frame's way is rounded
+			// by itself, for each column at another time.
+			way = vec2(DOWN) * SPEED * pace;
+			rounding = random3(ivec2(column, 4), pc.seed).xx;
+		}
+	} else if (pc.a.x > 1.5) {
+		way = depth_at(cell).xy * SPEED;
 	} else {
 		vec2 p = vec2(cell) / EDDY;
 		const float d = 0.05;
 		float here = hill(p, TIME);
 		vec2 slope = vec2(hill(p + vec2(d, 0.0), TIME) - here, hill(p + vec2(0.0, d), TIME) - here) / d;
-		// One rounding for all cells, another each frame: neighbours keep together, and
-		// a flow slower than a cell a frame moves them now and then.
-		vec2 rounding = random3(ivec2(1), pc.seed).xy;
-		from = cell - ivec2(floor(vec2(slope.y, -slope.x) * 0.5 * SPEED + rounding));
+		way = vec2(slope.y, -slope.x) * 0.5 * SPEED;
+	}
+	if (pc.a.x > 0.5 || BY_DEPTH) {
+		float strength = strength_at(cell);
+		from = cell - ivec2(floor(way * strength + rounding));
+		// Nor is anything taken from where things hold still, or from another surface.
+		float there = inside(from) ? strength_at(from) : strength;
+		if (there < strength) {
+			from = cell - ivec2(floor(way * there + rounding));
+		}
+		if (inside(from) && !joined(from, cell)) {
+			from = cell;
+		}
 	}
 	// What comes in from beyond the edge is the frame there.
 	imageStore(fresh, cell, inside(from) ? old_at(from) : vec4(frame_at(cell), 0.0));

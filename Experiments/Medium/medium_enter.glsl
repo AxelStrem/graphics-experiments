@@ -14,6 +14,10 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 #include "res://Experiments/Tetromino/tetromino_color.glslinc"
 #include "res://Experiments/Medium/medium_inc.glslinc"
 #include "res://Experiments/Medium/medium_hues.glslinc"
+#include "res://Experiments/Medium/depth_entry.glslinc"
+
+// The depth_field of the frame before.
+layout(set = 0, binding = 5) uniform sampler2D depth_before;
 
 #define ENTRY pc.a.x
 #define ENTRY_SIZE int(pc.a.y)
@@ -21,6 +25,10 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // 0 when the layer goes on; 1 starts it with a copy of the frame, 2 black, 3 the frame blurred to nothing.
 #define START int(pc.a.w)
 #define BEHAVIOUR int(pc.b.x)
+// Whether more is let in where movement is weak, so that what holds still looks as it is.
+#define CLEARS (pc.d.z > 0.5)
+// Whether the strength differs from place to place.
+#define BY_DEPTH (pc.d.w > 0.5)
 
 void main() {
 	ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
@@ -42,11 +50,31 @@ void main() {
 	}
 	// Grains on their way, and frozen cells, are not replaced.
 	bool taken = (BEHAVIOUR == FALL || BEHAVIOUR == FROST) && own.a > 0.5;
+	float strength = min(strength_at(cell) * PEAK, 1.0);
+	float entry = CLEARS ? entry_for(ENTRY, strength) : ENTRY;
+	if (CLEARS && START == 0 && (OUTLINE > 0.0 || BY_DEPTH)) {
+		vec4 now = depth_at(cell);
+		vec4 before = texelFetch(depth_before, min(cell, textureSize(depth_before, 0) - 1), 0);
+		// When something else has come to be here, the pixels of what was here do not stay behind.
+		bool other = OUTLINE > 0.0 && abs(now.w - before.w) > OUTLINE * min(now.w, before.w);
+		// Nor do those of something near that held still and has moved out of the way.
+		bool freed = BY_DEPTH && random3(cell, pc.seed + 9u).x < (now.z - before.z) * PEAK * 3.0;
+		if (other || freed) {
+			entry = 1.0;
+			own.a = 0.0;
+			taken = false;
+		}
+	}
+	// But where movement is weak they would stay for good, so there they dissolve.
+	if (CLEARS && taken && random3(cell, pc.seed + 8u).x < pow(1.0 - strength, 4.0)) {
+		taken = false;
+		own.a = 0.0;
+	}
 	if (START != 1 && !taken) {
 		// The more a cell differs from the frame, the likelier it is let in.
-		float share = ENTRY * (1.0 + CATCH_UP * 20.0 * distance(own.rgb, seen));
+		float share = entry * (1.0 + CATCH_UP * 20.0 * distance(own.rgb, seen));
 		// A clump enters or stays out as one unless its cells' chances differ.
-		enters = drawn(cell, ENTRY >= 1.0 ? 1.0 : min(share, 0.99), ENTRY_SIZE, pc.seed);
+		enters = drawn(cell, entry >= 1.0 ? 1.0 : min(share, 0.99), ENTRY_SIZE, pc.seed);
 	}
 	if (enters) {
 		own.rgb = seen;
@@ -58,14 +86,14 @@ void main() {
 	}
 	if (BEHAVIOUR == FALL) {
 		if (own.a < 0.5) {
-			own.a = drawn(cell, pc.b.y, ENTRY_SIZE, pc.seed + 5u) ? 1.0 : 0.0;
+			own.a = drawn(cell, pc.b.y * strength_at(cell) * PEAK, ENTRY_SIZE, pc.seed + 5u) ? 1.0 : 0.0;
 		} else if (own.a > 1.5 && random3(cell, pc.seed + 6u).x < pc.b.z) {
 			own.a = 0.0;
 		}
 	} else if (BEHAVIOUR == FROST) {
 		if (own.a > 0.5) {
 			own.a = own.a >= pc.b.z ? 0.0 : own.a + 1.0;
-		} else if (random3(cell, pc.seed + 6u).x < pc.b.y) {
+		} else if (random3(cell, pc.seed + 6u).x < pc.b.y * strength_at(cell) * PEAK) {
 			own = vec4(seen, 1.0);
 		}
 	}

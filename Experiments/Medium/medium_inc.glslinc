@@ -11,6 +11,10 @@ layout(rgba16f, set = 0, binding = 1) uniform restrict image2D fresh;
 // The frame as the effects before this one left it, linear HDR, at its own size.
 layout(set = 0, binding = 2) uniform sampler2D frame;
 
+// What medium_depth.glsl found of the scene's depth, or a single texel that says the movement is as
+// strong everywhere, when no setting asks for the depth.
+layout(set = 0, binding = 4) uniform sampler2D depth_field;
+
 layout(push_constant, std430) uniform PushConstant {
 	ivec2 size; // of the layer, in cells
 	uint seed; // another one for every pass
@@ -18,7 +22,13 @@ layout(push_constant, std430) uniform PushConstant {
 	vec4 a;
 	vec4 b;
 	vec4 c;
+	vec4 d;
 } pc;
+
+// The jump in depth that pixels do not cross, as a share; 0 lets them.
+#define OUTLINE pc.d.x
+// How many times the usual the strongest movement on the screen is.
+#define PEAK pc.d.y
 
 const int STILL = 0;
 const int CLUSTER = 1;
@@ -28,6 +38,7 @@ const int CHAOS = 4;
 const int SNAKES = 5;
 const int HUE_WARS = 6;
 const int FROST = 7;
+const int DEPTH_FLOW = 8;
 
 bool inside(ivec2 p) {
 	return all(greaterThanEqual(p, ivec2(0))) && all(lessThan(p, pc.size));
@@ -35,6 +46,36 @@ bool inside(ivec2 p) {
 
 vec4 old_at(ivec2 p) {
 	return texelFetch(old, clamp(p, ivec2(0), pc.size - 1), 0);
+}
+
+vec4 depth_at(ivec2 p) {
+	return texelFetch(depth_field, clamp(p, ivec2(0), textureSize(depth_field, 0) - 1), 0);
+}
+
+// How strongly the pixels here move, 1 being the strongest on the screen: the chance to take part in a step.
+float strength_at(ivec2 p) {
+	return depth_at(p).z;
+}
+
+// Where nothing moves.
+bool calm(ivec2 p) {
+	return strength_at(p) * PEAK < 0.01;
+}
+
+// Whether two cells are on one surface, as far as their depth says. On a flat one, 1 / distance
+// changes as much between them as from either to the next cell as far again, however steeply it is seen;
+// only a jump has a change that neither side goes on with.
+bool joined(ivec2 a, ivec2 b) {
+	if (OUTLINE <= 0.0) {
+		return true;
+	}
+	ivec2 away = b - a;
+	float at_a = depth_at(a).w;
+	float at_b = depth_at(b).w;
+	float change = at_b - at_a;
+	float before = inside(a - away) ? at_a - depth_at(a - away).w : 0.0;
+	float after = inside(b + away) ? depth_at(b + away).w - at_b : 0.0;
+	return min(abs(change - before), abs(change - after)) <= OUTLINE * min(at_a, at_b);
 }
 
 // The frame's colour at the middle of a cell.

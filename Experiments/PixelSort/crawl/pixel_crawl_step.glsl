@@ -4,11 +4,31 @@
 // One step on the picture kept from frame to frame. pc.view says which: 0 puts in some of the
 // new frame's pixels, chosen at random; a number n, or its negative, compares the pixels n apart in pairs, and swaps
 // those in the wrong order. The sign says which of a pixel's two neighbours it pairs with.
+//
+// The fourth channel holds how strongly the pixels of a place move, from 0 to 1 (depth_strength.glslinc). It
+// stays with the place when the colours change theirs.
 
 #include "res://PostFX/postfx_inc.glslinc"
 #include "res://Experiments/PixelSort/crawl/pixel_crawl.glslinc"
+#include "res://Experiments/Medium/depth_strength.glslinc"
+#include "res://Experiments/Medium/depth_entry.glslinc"
 
 layout(rgba16f, set = 0, binding = 5) uniform restrict image2D kept;
+
+// The step of this frame, from 1.
+#define STEP pc.p3.x
+
+float random(ivec2 pixel, uint n) {
+	uint h = uint(pixel.y * int(pc.raster_size.x) + pixel.x) * 0x9e3779b9u + n * 0x85ebca6bu;
+	h = (h ^ (h >> 16u)) * 0x7feb352du;
+	h = (h ^ (h >> 15u)) * 0x846ca68bu;
+	return float((h ^ (h >> 16u)) >> 8u) / 16777216.0;
+}
+
+// See depth_strength.glslinc: 1 where movement is strongest.
+float strength_at(ivec2 pixel) {
+	return BY_DEPTH == 0.0 && BOOST <= 1.0 ? 1.0 : strength_for(log_distance_at(pixel), SPAN, BY_DEPTH, BOOST);
+}
 
 float grey(vec3 c) {
 	return pow(max(postfx_luma(c), 0.0), 1.0 / 2.2);
@@ -27,12 +47,15 @@ void main() {
 	int step_length = int(pc.view);
 	if (step_length == 0) {
 		vec4 fresh = texelFetch(color_copy, pixel, 0);
-		uint h = uint(pixel.y * size.x + pixel.x) * 0x9e3779b9u + uint(pc.reserved) * 0x85ebca6bu;
-		h = (h ^ (h >> 16u)) * 0x7feb352du;
-		h = (h ^ (h >> 15u)) * 0x846ca68bu;
-		if (float((h ^ (h >> 16u)) >> 8u) / 16777216.0 < REFRESH) {
-			imageStore(kept, pixel, fresh);
+		float strength = strength_at(pixel);
+		vec4 held = imageLoad(kept, pixel);
+		float chance = entry_for(REFRESH, min(strength * BOOST, 1.0));
+		// What held still near the camera and has moved out of the way does not stay behind.
+		chance = max(chance, (strength - held.a) * BOOST * 3.0);
+		if (random(pixel, uint(pc.reserved)) < chance) {
+			held.rgb = fresh.rgb;
 		}
+		imageStore(kept, pixel, vec4(held.rgb, strength));
 		return;
 	}
 	int reach = abs(step_length);
@@ -47,10 +70,15 @@ void main() {
 	}
 	vec4 a = imageLoad(kept, pixel);
 	vec4 b = imageLoad(kept, other);
+	// The weaker of the two places decides, so that nothing gets in where things hold still.
+	float strength = min(a.a, b.a);
+	if (strength < 1.0 && random(pixel, uint(pc.reserved) * 64u + uint(STEP) + 0x40000000u) >= strength) {
+		return;
+	}
 	float ga = grey(a.rgb);
 	float gb = grey(b.rgb);
 	if (moves(ga) && moves(gb) && (DESCENDING ? ga < gb : ga > gb)) {
-		imageStore(kept, pixel, b);
-		imageStore(kept, other, a);
+		imageStore(kept, pixel, vec4(b.rgb, a.a));
+		imageStore(kept, other, vec4(a.rgb, b.a));
 	}
 }

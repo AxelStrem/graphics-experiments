@@ -324,6 +324,7 @@ the capture runs the new one.
 | Pixel sorting, fitted cells | `Experiments/PixelSort/fitted/pixel_sort_fitted_effect.gd` | `Scenes/Experiments/PixelSortFitted/` | `Screenshots/pixel_sort_fitted/` |
 | Pixel sorting, spread over time | `Experiments/PixelSort/crawl/pixel_crawl_effect.gd` | `Scenes/Experiments/PixelSortCrawl/` | `Screenshots/pixel_sort_crawl/` |
 | Screen medium | `Experiments/Medium/screen_medium_effect.gd` | `Scenes/Experiments/MediumCluster/`, `MediumDiffuse/`, `MediumFall/`, `MediumSlide/`, `MediumChaos/`, `MediumSnakes/`, `MediumCorners/`, `MediumHueWars/`, `MediumFrost/` | `Screenshots/medium_cluster/` and so on, RuinsVista alone; `medium_looks.jpg` |
+| Screen medium by depth | `Experiments/Medium/screen_medium_effect.gd`, `Experiments/PixelSort/crawl/pixel_crawl_effect.gd` | `Scenes/Experiments/MediumDepthFarther/`, `MediumDepthNearer/`, `MediumDepthAround/`, `MediumDepthContours/`, `MediumDepthWave/`, `MediumOutlines/`, `MediumFarCluster/`, `MediumFarDiffuse/`, `MediumFarFall/`, `MediumFarSlide/`, `MediumFarChaos/`, `MediumFarSnakes/`, `MediumFarCorners/`, `MediumFarHueWars/`, `PixelSortCrawlFar/` | `Screenshots/medium_depth_farther/` and so on, a clip of DesertCamp each; `medium_depth_looks.jpg` |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/`, `NeuralImpostorVnet/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/`, `neural_impostor_vnet/` |
 
 ### Tetromino mosaic
@@ -1997,6 +1998,123 @@ from frame to frame as at a walk with 60: the smears are much longer than in the
 
 Sliding and chaos carry their grain along every frame, so they shimmer most. Several change less than the
 scene itself, as the layer lags behind it.
+
+### Screen medium by depth
+
+The scene's depth buffer leads the pixels of the [screen medium](#screen-medium): they can move along
+its slope, and move more or less near the camera than far from it. `Screenshots/medium_depth_looks.jpg` shows
+the looks below, and `Screenshots/<look>/DesertCamp/walk.mp4` each of them at eye height and a slow walk.
+
+No post-process writes the depth, so it is the scene's own wherever the effect stands in a stack.
+Gaussian splats and transparent things write none: they count as what is behind them.
+
+```
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumDepthFarther --set behaviour=8 --set entry=0.03 --set catch_up=0.2 --set speed=1.5 --set depth_strength=0.7 --set far_boost=2.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumDepthNearer --set behaviour=8 --set entry=0.03 --set catch_up=0.2 --set speed=1.5 --set depth_way=1 --set depth_strength=0.7 --set far_boost=2.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumDepthAround --set behaviour=8 --set entry=0.02 --set catch_up=0.2 --set speed=2.0 --set depth_way=2 --set depth_smooth_px=40.0 --set depth_strength=0.7
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumDepthContours --set behaviour=5 --set entry=0.0 --set speed=3.0 --set pattern=4 --set depth_way=2 --set snake_width=7.0 --set snakes=8000 --set snake_length=120.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumDepthWave --set behaviour=4 --set entry=0.03 --set speed=6.0 --set swirl=1.5 --set depth_wave=1.0 --set wave_length=4.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumOutlines --set behaviour=4 --set entry=0.02 --set swirl=1.0 --set keep_outlines=0.1
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarCluster --set speed=8.0 --set reach=4 --set breath_seconds=4.0 --set cell_px=2 --set entry=0.01 --set catch_up=0.2 --set depth_strength=1.0 --set far_boost=1.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarDiffuse --set attraction=-1.0 --set reach=4 --set entry=0.06 --set depth_strength=1.0 --set far_boost=3.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarFall --set behaviour=2 --set entry=0.05 --set catch_up=0.5 --set entry_size=6 --set cell_px=2 --set depth_strength=1.0 --set far_boost=1.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarSlide --set behaviour=3 --set entry=0.06 --set speed=1.5 --set depth_strength=1.0 --set far_boost=2.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarChaos --set behaviour=4 --set entry=0.05 --set swirl=0.5 --set depth_strength=1.0 --set far_boost=1.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarSnakes --set behaviour=5 --set entry=0.003 --set depth_strength=1.0 --set far_boost=1.5 --set catch_up=0.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarCorners --set behaviour=5 --set entry=0.01 --set pattern=0 --set snake_width=7.0 --set snake_length=160.0 --set snakes=1500 --set depth_strength=1.0 --set far_boost=1.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFarHueWars --set behaviour=6 --set entry=0.004 --set catch_up=0.5 --set speed=0.5 --set depth_strength=1.0 --set far_boost=1.5
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/PixelSort/crawl/pixel_crawl_effect.gd res://Scenes/Experiments/PixelSortCrawlFar --set depth_strength=1.0 --set far_boost=2.0
+```
+
+**Along the depth.** The behaviour `DEPTH_FLOW` moves every pixel along the slope of the depth.
+
+- `depth_way`: `FARTHER` sends them off the edges of things and up the ground, so that things swell;
+  `NEARER` brings what is behind in over the edges, and things wear thin; `AROUND` circles things, along lines
+  of equal distance.
+- `speed` is the cells a frame. With `slope_speed` at 1 it goes by the steepness, so that edges are fast and
+  open ground slow.
+- `depth_smooth_px` blurs the depth before the slope is taken. At 0 nothing gets past an edge by more than a pixel or
+  two, and things keep their shapes. At 24, the usual, they get round, soft halos; at 80 hardly a shape is left.
+- What has no slope rests: the sky, and walls seen square on.
+- The snakes have a `pattern` for it, `ALONG_DEPTH`. With `AROUND` they draw the scene like an engraving.
+
+**Strength by depth** goes for every behaviour, and `PixelCrawlEffect` has it too.
+
+- `depth_strength` 1 keeps near things still and as they are, -1 far ones, and 0 is as it was before.
+  `near_m` and `far_m` are where movement begins and where it is full. In between, the distance counts by its logarithm.
+- `far_boost` makes movement far away that many times as strong. It costs as many more steps.
+- Holding still would not be enough, as the old pixels would stay. So where movement is weak more of the scene is let in,
+  and all of it where there is none: nearer than `near_m` the picture is the frame's. Where a near thing has just
+  moved out of the way, the scene gets in anew, or it would leave a trail of itself.
+- Falling grains come to rest on near things, and melt.
+
+**Other uses of the depth.**
+
+- `keep_outlines`: pixels do not cross a jump in depth, so each thing melts inside its own outline. This keeps
+  the scene the clearest of all. The jump is measured against the surface on either side, so ground seen at a low angle does not
+  count as one. A cell where another thing comes to be takes the scene's pixel again, or the outlines would smear when walking.
+  Where a thing stands on the ground the depth does not jump, and there the two run into each other.
+- `depth_wave`: movement comes in waves that run away from the camera, and the scene heals behind them. `wave_length` is in
+  doublings of the distance.
+- `view` shows how strongly pixels move, or which way the depth sends them: useful for choosing `near_m` and `far_m`.
+
+What was found:
+
+- **Frost gains least** from the strength, as its crystals grow mostly in the sky anyway. It has the settings but no scenes of its
+  own here. With a high `far_boost` the crystals run together.
+- **Hue wars between bands of distance** instead of hues were tried and dropped: hardly different from
+  the hues, but with straight lines across the ground where one band ends.
+- **Seen from high above**, as in the benchmark flights, everything is far, and little is left of the difference. The
+  distances suit a walk; raise them for a view from the air.
+- **Snakes along contours** lag behind when walking, as nothing but the snakes brings in new pixels. A higher
+  `speed` follows better and flickers more.
+
+How it works: `medium_depth.glsl` writes a texture with the way, the strength and 1 / distance for each cell, which the other
+passes read. The slope is taken from the logarithm of the distance, on a grid that gets coarser the wider the blur.
+In a swap, the weaker of the two places decides, so still no colour is lost. The depth takes 24 bytes a cell more, about 50 MB at 1080p, and only
+once a setting needs it. After editing `Experiments/Medium/depth_*.glslinc`, delete `.godot/imported/pixel_crawl*` as well.
+
+**What it costs.** GPU times on an RTX 3090 in ms for the RuinsVista flight, the median, the lower of two runs. Take
+them as rough: other programs were using the card, and it kept its clocks low where there was little to do, so 1080p looks nearly as
+dear as 4K. The two looks without depth were timed along with the others, to compare; at 4K the plain sorting took twice
+what it did in the [table of the sorts](#pixel-sorting-streaks-masks-and-other-ways).
+
+| | 1080p | 4K |
+| --- | --- | --- |
+| Chaos, without depth | 0.7 | 0.7 |
+| Away from you | 0.4 | 0.5 |
+| Around things | 0.4 | 0.5 |
+| Snakes along contours | 0.4 | 0.6 |
+| Waves | 0.9 | 1.0 |
+| Inside the outlines | 0.8 | 0.9 |
+| Far: clusters | 0.8 | 0.9 |
+| Far: diffusion | 2.0 | 2.0 |
+| Far: sliding | 0.4 | 0.6 |
+| Far: hue wars | 0.6 | 0.8 |
+| Sorting spread over time, without depth | 1.5 | 12.9 |
+| Far: sorting spread over time | 2.6 | 18.3 |
+
+**In motion**, as measured for the [screen medium](#screen-medium), in a clip that moves about 8 times as fast as in
+the menu:
+
+| RuinsVista, 720p, 5 s | Median change a frame, grey levels | Pixels changing by over 16 levels, median |
+| --- | --- | --- |
+| Untouched | 2.43 | 4.2 % |
+| Away from you | 6.16 | 9.3 % |
+| Towards you | 7.02 | 11.1 % |
+| Around things | 6.28 | 9.5 % |
+| Snakes along contours | 12.11 | 15.6 % |
+| Waves | 6.58 | 9.0 % |
+| Inside the outlines | 7.11 | 11.7 % |
+| Far: clusters | 6.14 | 7.8 % |
+| Far: diffusion | 6.27 | 8.3 % |
+| Far: falling | 1.13 | 1.4 % |
+| Far: sliding | 8.80 | 13.8 % |
+| Far: chaos | 9.39 | 15.1 % |
+| Far: snakes | 5.09 | 6.3 % |
+| Far: snakes with corners | 4.38 | 5.5 % |
+| Far: hue wars | 1.12 | 1.2 % |
+| Far: sorting spread over time | 4.76 | 5.9 % |
 
 ## Neural impostors
 

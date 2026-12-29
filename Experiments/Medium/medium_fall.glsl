@@ -19,9 +19,14 @@ int state(ivec2 p) {
 	return int(old_at(p).a + 0.5);
 }
 
+// Whether a grain can go no lower than p: at the edge, or on what holds still or is another surface.
+bool ground(ivec2 p) {
+	return !inside(p + DOWN) || calm(p + DOWN) || !joined(p, p + DOWN);
+}
+
 bool falls(ivec2 p) {
-	return inside(p) && inside(p + DOWN) && state(p) == 1 && state(p + DOWN) == 0
-			&& random3(p, pc.seed).x >= UNEVEN * 0.95;
+	return inside(p) && !ground(p) && state(p) == 1 && state(p + DOWN) == 0
+			&& random3(p, pc.seed).x >= UNEVEN * 0.95 && random3(p, pc.seed).z < strength_at(p);
 }
 
 vec4 sideways(ivec2 cell, int parity) {
@@ -36,17 +41,17 @@ vec4 sideways(ivec2 cell, int parity) {
 	}
 	int at_a = state(a);
 	int at_b = state(b);
-	if ((at_a == 0) == (at_b == 0)) {
+	if ((at_a == 0) == (at_b == 0) || calm(a) || calm(b) || !joined(a, b)) {
 		return own;
 	}
 	ivec2 grain = at_a != 0 ? a : b;
 	ivec2 free = at_a != 0 ? b : a;
 	float dice = random3(a, pc.seed).y;
 	if (state(grain) == 1) {
-		return dice < SCATTER * 0.5 ? old_at(first ? b : a) : own;
+		return dice < SCATTER * 0.5 * strength_at(grain) ? old_at(first ? b : a) : own;
 	}
 	// A settled grain slides off a slope: its neighbour is free, and so is the place under it.
-	if (inside(free + DOWN) && state(free + DOWN) == 0 && dice < 0.5) {
+	if (!ground(free) && state(free + DOWN) == 0 && dice < 0.5) {
 		vec4 other = old_at(first ? b : a);
 		return vec4(other.rgb, other.a > 0.5 ? 1.0 : 0.0);
 	}
@@ -73,7 +78,7 @@ void main() {
 		bool leaves = random3(cell, pc.seed).y < TRAIL;
 		own = vec4(leaves ? own.rgb : old_at(cell + DOWN).rgb, 0.0);
 	} else {
-		bool held = !inside(cell + DOWN) || state(cell + DOWN) == 2;
+		bool held = ground(cell) || state(cell + DOWN) == 2;
 		if (here == 1 && held) {
 			own.a = 2.0;
 		} else if (here == 2 && !held) {

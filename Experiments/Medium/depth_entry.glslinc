@@ -1,0 +1,6 @@
+// The chance to be let in where movement is weaker than usual: `entry` at strength 1, everything at 0.
+// In between it goes by powers, as entries are small: half as strong lets in 10 % for 1 %.
+float entry_for(float entry, float strength) {
+	float least = max(entry, 0.001);
+	return strength >= 1.0 || least >= 1.0 ? entry : mix(entry, 1.0, (pow(least, strength) - least) / (1.0 - least));
+}

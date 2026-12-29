@@ -28,6 +28,17 @@ enum Along { COLUMNS, ROWS }
 @export_range(0.0, 1.0, 0.005) var high := 1.0
 @export_range(0.0, 1.0, 0.01) var amount := 1.0
 
+@export_group("Strength by depth")
+## Above 0, near things hold still and look as they are, and what is far runs; below 0 the other way
+## round. At 0 the depth makes no difference.
+@export_range(-1.0, 1.0, 0.01) var depth_strength := 0.0
+## Up to this far from the camera, in metres, things are near.
+@export_range(0.1, 200.0, 0.1, "exp") var near_m := 4.0
+## From this far on, in metres, they are far.
+@export_range(0.5, 1000.0, 0.5, "exp") var far_m := 40.0
+## How many times as many swaps pixels may make far away.
+@export_range(1.0, 4.0, 0.05) var far_boost := 1.0
+
 var _sorter := PixelSorter.new()
 var _kept: RID
 var _size := Vector2i.ZERO
@@ -48,6 +59,7 @@ func _get_params() -> PackedFloat32Array:
 	return PackedFloat32Array([
 		along, 1 - along, 1.0 if descending else 0.0, refresh if _size == _raster_size else 1.0,
 		low, high, amount, 0.0,
+		log(near_m) / log(2.0), log(far_m) / log(2.0), depth_strength, far_boost,
 	])
 
 
@@ -85,9 +97,10 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], _frame_number: i
 	var with_kept := uniforms + _get_extra_uniforms(0)
 	var groups := Vector2i((size.x + 7) / 8, (size.y + 7) / 8)
 	var reach := maxi(roundi(reach_px * size.y / 1080.0), 1)
-	for i in steps + 1:
+	for i in roundi(steps * far_boost) + 1:
 		var push := _push.duplicate()
 		push[2] = 0 if i == 0 else reach if i % 2 == 1 else -reach
+		push[16] = i
 		_sorter.dispatch("step", with_kept, push.to_byte_array(), groups)
 	_sorter.stamp("write")
 

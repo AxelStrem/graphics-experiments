@@ -30,13 +30,14 @@ void main() {
 		vec4 from = vec4(0.0);
 		for (int i = 0; i < 6; i++) {
 			ivec2 q = cell + around[i];
-			vec4 other = inside(q) ? texelFetch(old, q, 0) : vec4(0.0);
+			vec4 other = inside(q) && joined(cell, q) ? texelFetch(old, q, 0) : vec4(0.0);
 			if (other.a > 0.5) {
 				frozen++;
 				from = other;
 			}
 		}
-		if (frozen == 1 && from.a <= EDGE_AGE && distance(from.rgb, frame_at(cell)) < TOLERANCE) {
+		if (frozen == 1 && from.a <= EDGE_AGE && distance(from.rgb, frame_at(cell)) < TOLERANCE
+				&& random3(cell, pc.seed).x < strength_at(cell)) {
 			own = vec4(from.rgb, 1.0);
 		}
 	}

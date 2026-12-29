@@ -9,6 +9,9 @@ extends PostFXEffect
 ## All chances and speeds are for a frame, so it goes faster at a higher frame rate. All lengths
 ## are in the layer's own cells, `cell_px` wide.
 ##
+## The scene's depth can take part: pixels can move along its slope, and move more or less, near the
+## camera and far from it (medium_depth.glsl).
+##
 ## Two textures hold the layer, and each pass reads one and writes the other (medium_inc.glslinc).
 ##
 ## It is measured and checked by these variables:
@@ -16,10 +19,11 @@ extends PostFXEffect
 ##   MEDIUM_TIMES=<file>          writes the GPU time of the layer, and of showing it, each frame;
 ##   MEDIUM_CHECK=1               says every 60 frames whether the layer still holds the same
 ##                                colours as 60 frames before, as it must while none are let in
-##                                and pixels only change places.
+##                                and pixels only change places. What the strength by depth lets in
+##                                besides is off then.
 
 const DIR := "res://Experiments/Medium/"
-const PASSES := ["enter", "hues", "swap", "fall", "flow", "snakes", "wars", "frost"]
+const PASSES := ["enter", "hues", "swap", "fall", "flow", "snakes", "wars", "frost", "depth"]
 const MAX_SNAKES := 16384
 const SNAKE_BYTES := 32
 
@@ -32,10 +36,13 @@ enum Behaviour {
 	SNAKES, ## Lines crawl over the layer and paint it in the colour they started from.
 	HUE_WARS, ## Kinds of hue take each other's places in a circle.
 	FROST, ## Snowflakes grow over whatever is of one colour.
+	DEPTH_FLOW, ## Pixels move along the slope of the scene's depth.
 }
 enum Start { SCENE, BLACK, MEAN_COLOUR }
 enum Way { DOWN, UP, LEFT, RIGHT }
-enum Pattern { CORNERS, WAVES, SPIRALS, SAME_COLOUR }
+enum Pattern { CORNERS, WAVES, SPIRALS, SAME_COLOUR, ALONG_DEPTH }
+enum DepthWay { FARTHER, NEARER, AROUND }
+enum View { PICTURE, STRENGTH, DIRECTION }
 
 ## What the pixels do once they are in the layer.
 @export var behaviour := Behaviour.CLUSTER
@@ -55,6 +62,39 @@ enum Pattern { CORNERS, WAVES, SPIRALS, SAME_COLOUR }
 @export var start := Start.SCENE
 ## Changing it, on or off, starts the layer again.
 @export var restart := false
+## What is shown: the layer; how strongly pixels move, white the most; or which way the depth sends
+## them, a colour for each way.
+@export var view := View.PICTURE
+
+@export_group("Strength by depth")
+## Above 0, near things hold still and look as they are, and what is far is on the move; below
+## 0 the other way round. At 0 the depth makes no difference. It goes for every behaviour.
+@export_range(-1.0, 1.0, 0.01) var depth_strength := 0.0
+## Up to this far from the camera, in metres, things are near.
+@export_range(0.1, 200.0, 0.1, "exp") var near_m := 4.0
+## From this far on, in metres, they are far.
+@export_range(0.5, 1000.0, 0.5, "exp") var far_m := 40.0
+## How many times as strongly pixels move far away.
+@export_range(1.0, 8.0, 0.05) var far_boost := 1.0
+## Pixels do not cross from one thing to another behind it, so everything keeps its outline. This is
+## the share by which the depth must jump; 0 lets them cross.
+@export_range(0.0, 1.0, 0.005) var keep_outlines := 0.0
+## Movement comes in waves that run away from the camera, and between them the scene is seen as it is.
+@export_range(0.0, 1.0, 0.01) var depth_wave := 0.0
+## From one wave to the next, in doublings of the distance.
+@export_range(0.25, 10.0, 0.05) var wave_length := 3.0
+## The time between two waves, in seconds at 60 frames a second.
+@export_range(0.2, 30.0, 0.1) var wave_seconds := 4.0
+
+@export_group("Along the depth")
+## Farther sends pixels away from the camera, off the edges of things and up the ground. Nearer sends them
+## the other way. Around circles things, along lines of one distance.
+@export var depth_way := DepthWay.FARTHER
+## Blurs the depth so far before its slope is taken, in pixels of a 1080-high frame, so that the
+## movement bends round edges and reaches out from them. At 0 only the edge itself moves.
+@export_range(0.0, 200.0, 0.5) var depth_smooth_px := 24.0
+## At 0 pixels go equally fast on every slope, at 1 faster the steeper it is.
+@export_range(0.0, 1.0, 0.01) var slope_speed := 0.0
 
 @export_group("Cluster")
 ## Above 0, similar colours gather and different ones part. At 0 they mix. Below 0,
@@ -98,7 +138,8 @@ enum Pattern { CORNERS, WAVES, SPIRALS, SAME_COLOUR }
 
 @export_group("Snakes")
 ## Corners turn at right angles; waves; spirals wind outwards; same colour follows what is of
-## its colour in the scene, and so draws the scene.
+## its colour in the scene, and so draws the scene; along depth goes the way that the scene's depth
+## sends pixels.
 @export var pattern := Pattern.SAME_COLOUR
 @export_range(1, 16384, 1) var snakes := 1600
 @export_range(1.0, 48.0, 0.5) var snake_width := 9.0
@@ -136,6 +177,15 @@ var _layer: Array[RID] = [RID(), RID()]
 ## Which of the two holds the layer now.
 var _now := 0
 var _memory: RID
+## What the scene's depth says for each cell, now and in the frame before, and two grids it is worked
+## out in; only made once a setting asks for the depth.
+var _field: RID
+var _field_before: RID
+var _grids: Array[RID] = [RID(), RID()]
+## A single texel instead: the same strength everywhere.
+var _no_field: RID
+var _by_depth := false
+var _wave := 0.0
 var _size := Vector2i.ZERO
 var _cell := 1
 ## The settings that start the layer again when they change.
@@ -164,13 +214,21 @@ func _get_shader_path() -> String:
 func _get_params() -> PackedFloat32Array:
 	_read_env()
 	_cell = maxi(roundi(cell_px * _raster_size.y / 1080.0), 1)
-	return PackedFloat32Array([_cell, amount, shine if behaviour == Behaviour.FROST else 0.0])
+	# The grid of the depth is no finer than a wide blur needs.
+	var blur := depth_smooth_px * _raster_size.y / 1080.0
+	var square := maxi(_cell, roundi(blur / 4.0))
+	return PackedFloat32Array([
+		_cell, amount, shine if behaviour == Behaviour.FROST else 0.0, view,
+		0.0, square, blur / square, depth_way,
+		log(near_m) / log(2.0), log(far_m) / log(2.0), depth_strength, far_boost,
+		slope_speed, depth_wave, wave_length, _wave,
+	])
 
 
 func _notification(what: int) -> void:
 	# The method calls of the script are gone by now, so everything is freed here inline.
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for rid in [_layer[0], _layer[1], _memory]:
+		for rid in [_layer[0], _layer[1], _memory, _field, _field_before, _grids[0], _grids[1], _no_field]:
 			if rid.is_valid():
 				_rd.free_rid(rid)
 		# Freeing a shader frees the pipeline made from it.
@@ -202,6 +260,10 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 	if fresh:
 		_due = 0.0
 		_rd.buffer_clear(_memory, 0, MAX_SNAKES * SNAKE_BYTES)
+	_wave = fmod(_wave + 1.0 / (wave_seconds * 60.0), 1.0)
+	_by_depth = depth_strength != 0.0 or far_boost > 1.0 or depth_wave > 0.0
+	if _uses_depth():
+		_read_depth(uniforms)
 
 	if behaviour == Behaviour.HUE_WARS:
 		_pass("hues", frame, frame_number, [0.0, hue_turn], _groups(size / 4 + Vector2i.ONE), false)
@@ -216,19 +278,21 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 			own = [seeds * 1.0e-6, melt_seconds * 60.0]
 	_pass("enter", frame, frame_number, [entry, entry_size, catch_up, start + 1.0 if fresh else 0.0, behaviour] + own, _groups(size))
 
-	_due += speed
+	# Where movement is strongest it takes part in every step, and elsewhere in a share of them.
+	var pace := speed * far_boost
+	_due += pace
 	var steps := int(_due)
 	_due -= steps
 	_travelled = fmod(_travelled + speed, 65536.0)
 	_clock = fmod(_clock + restlessness / 60.0, 4096.0)
-	_move(frame, frame_number, size, steps)
+	_move(frame, frame_number, size, steps, pace)
 	if _checking:
 		_check(frame_number)
 	_stamp("show")
 
 
 ## The steps of a frame.
-func _move(frame: RID, number: int, size: Vector2i, steps: int) -> void:
+func _move(frame: RID, number: int, size: Vector2i, steps: int, pace: float) -> void:
 	var groups := _groups(size)
 	var down: Vector2i = [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT][way]
 	match behaviour:
@@ -245,10 +309,10 @@ func _move(frame: RID, number: int, size: Vector2i, steps: int) -> void:
 				# Either side in turn.
 				_pass("fall", frame, number, [1.0 + ((number + i) & 1), trail, uneven, scatter, down.x, down.y], groups)
 		Behaviour.SLIDE:
-			_pass("flow", frame, number, [0.0, speed, uneven, column_width, down.x, down.y, _travelled], groups)
+			_pass("flow", frame, number, [0.0, pace, uneven, column_width, down.x, down.y, _travelled], groups)
 		Behaviour.CHAOS:
 			if swirl > 0.0 and speed > 0.0:
-				_pass("flow", frame, number, [1.0, speed * swirl, 0.0, 0.0, 0.0, 0.0, _clock * TAU, 0.0, eddy_size], groups)
+				_pass("flow", frame, number, [1.0, pace * swirl, 0.0, 0.0, 0.0, 0.0, _clock * TAU, 0.0, eddy_size], groups)
 			if jitter > 0.0:
 				for i in steps:
 					var pair := _pair(number, i, jitter_reach)
@@ -264,7 +328,44 @@ func _move(frame: RID, number: int, size: Vector2i, steps: int) -> void:
 		Behaviour.FROST:
 			for i in steps:
 				# Whoever froze in this frame or the last few lets others freeze.
-				_pass("frost", frame, number, [tolerance, 2.0 + ceilf(1.0 / maxf(speed, 0.05))], groups)
+				_pass("frost", frame, number, [tolerance, 2.0 + ceilf(1.0 / maxf(pace, 0.05))], groups)
+		Behaviour.DEPTH_FLOW:
+			if pace > 0.0:
+				_pass("flow", frame, number, [2.0, pace], groups)
+
+
+func _uses_depth() -> bool:
+	return _by_depth or keep_outlines > 0.0 or view != View.PICTURE or behaviour == Behaviour.DEPTH_FLOW \
+			or (behaviour == Behaviour.SNAKES and pattern == Pattern.ALONG_DEPTH)
+
+
+## Fills `_field` (medium_depth.glsl).
+func _read_depth(uniforms: Array[RDUniform]) -> void:
+	if not _field.is_valid():
+		_field = _make_texture(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
+		_field_before = _make_texture(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
+		for i in 2:
+			_grids[i] = _make_texture(RenderingDevice.DATA_FORMAT_R32_SFLOAT)
+	var before := _field_before
+	_field_before = _field
+	_field = before
+	var push := _push.duplicate()
+	var square: float = push[9]
+	var grid := Vector2i((Vector2(_raster_size) / square).ceil())
+	var source := 1
+	for stage in 4:
+		# Less than a quarter of a square is no blur to speak of.
+		if (stage == 1 or stage == 2) and push[10] < 0.25:
+			continue
+		push[8] = stage
+		var set_of := uniforms.duplicate()
+		set_of.append_array([
+			_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [_sampler, _grids[source]]),
+			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 6, [_grids[1 - source]]),
+			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 7, [_field]),
+		])
+		_run("depth", set_of, push.to_byte_array(), _groups(grid if stage < 3 else _size))
+		source = 1 - source
 
 
 ## The offset between the cells of a pair in one step, and where the bands start (medium_swap.glsl).
@@ -286,12 +387,20 @@ func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Ve
 		_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, [_layer[target]]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [_sampler, frame]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, [_memory]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4, [_sampler, _depth_field()]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [_sampler, _field_before if _field_before.is_valid() else _no_field]),
 	]
 	_step += 1
 	var push := PackedInt32Array([_size.x, _size.y, hash(Vector2i(number, _step)) & 0x7fffffff, _cell]).to_byte_array()
 	var floats := PackedFloat32Array(values)
 	floats.resize(12)
+	floats.append_array([keep_outlines, far_boost, 0.0 if _checking else 1.0, 1.0 if _by_depth else 0.0])
 	push.append_array(floats.to_byte_array())
+	_run(pass_name, set_of, push, groups)
+	_now = target
+
+
+func _run(pass_name: String, set_of: Array[RDUniform], push: PackedByteArray, groups: Vector2i) -> void:
 	var uniform_set := UniformSetCacheRD.get_cache(_shaders[pass_name], 0, set_of)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _pipelines[pass_name])
@@ -299,7 +408,10 @@ func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Ve
 	_rd.compute_list_set_push_constant(list, push, push.size())
 	_rd.compute_list_dispatch(list, groups.x, groups.y, 1)
 	_rd.compute_list_end()
-	_now = target
+
+
+func _depth_field() -> RID:
+	return _field if _uses_depth() and _field.is_valid() else _no_field
 
 
 func _groups(size: Vector2i) -> Vector2i:
@@ -314,29 +426,46 @@ func _load_passes() -> bool:
 		_shaders[pass_name] = shader
 		_pipelines[pass_name] = _rd.compute_pipeline_create(shader)
 	_memory = _zeroed_storage_buffer(MAX_SNAKES * SNAKE_BYTES)
+	var format := RDTextureFormat.new()
+	format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	_no_field = _rd.texture_create(format, RDTextureView.new(), [PackedFloat32Array([0.0, 0.0, 1.0, 0.0]).to_byte_array()])
 	return true
 
 
-## 16 bytes a cell.
+## 16 bytes a cell. What holds the depth takes 24 more, and is made when it is needed.
 func _make_layer(size: Vector2i) -> void:
 	_size = size
+	for rid in [_layer[0], _layer[1], _field, _field_before, _grids[0], _grids[1]]:
+		if rid.is_valid():
+			_rd.free_rid(rid)
+	_field = RID()
+	_field_before = RID()
+	for i in 2:
+		_grids[i] = RID()
+		_layer[i] = _make_texture(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
+
+
+## The size of the layer, and cleared.
+func _make_texture(data_format: RenderingDevice.DataFormat) -> RID:
 	var format := RDTextureFormat.new()
-	format.width = size.x
-	format.height = size.y
-	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	format.width = _size.x
+	format.height = _size.y
+	format.format = data_format
 	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT \
 			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
-	for i in 2:
-		if _layer[i].is_valid():
-			_rd.free_rid(_layer[i])
-		_layer[i] = _rd.texture_create(format, RDTextureView.new())
-		_rd.texture_clear(_layer[i], Color(0.0, 0.0, 0.0, 0.0), 0, 1, 0, 1)
+	var rid := _rd.texture_create(format, RDTextureView.new())
+	_rd.texture_clear(rid, Color(0.0, 0.0, 0.0, 0.0), 0, 1, 0, 1)
+	return rid
 
 
 func _get_extra_uniforms(_view: int) -> Array[RDUniform]:
 	if not _layer[_now].is_valid():
 		return []
-	return [_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [_sampler, _layer[_now]])]
+	return [
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [_sampler, _layer[_now]]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 6, [_sampler, _depth_field()]),
+	]
 
 
 func _read_env() -> void:
