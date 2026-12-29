@@ -463,6 +463,12 @@
 							"description": "A pine cone, a flower ball, a sunflower, a broccoli, a cauliflower, a romanesco, ember buds and two walls, each drawn twice in the same place, with a line between: marched on the left, and on the right with one small picture of a part standing for all of them. The keys 2 to 9 and 0 go to each, G changes what is shown, Q and E move the line, B times both.",
 							"folder": "res://Scenes/Experiments/RayMarchGranules",
 							"settings": ["carved", "sets", "life"]
+						},
+						{
+							"title": "Finer skin up close",
+							"description": "A lotus, a succulent and an anemone, each drawn twice in the same place, with a line between: as they are on the left, and on the right with a small relief that repeats on their skin at ever smaller scales, for almost no time. The keys 2 to 4 go to each from 40 cm and 5 to 7 from 10 cm, G changes what is shown, Q and E move the line, B times both.",
+							"folder": "res://Scenes/Experiments/RayMarchReliefs",
+							"settings": ["life"]
 						}
 					]
 				}

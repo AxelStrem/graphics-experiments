@@ -1145,9 +1145,47 @@ func _check_first_pass() -> void:
 	vp.free()
 
 
+## And of a relief on the skin: a petal's, a creature's, and none on fur.
+func _check_relief() -> void:
+	var stage := _plain(Vector2i(960, 540))
+	var vp: SubViewport = stage[0]
+	# Places on their skin.
+	var skins := {"life_lotus": Vector3(-0.008, 0.665, 0.344), "life_anemone": Vector3(-0.189, 0.582, 0.24)}
+	for title: String in skins:
+		var pictures: Array[Image] = []
+		var h := _preset(title, true).hull_size
+		for way: String in ["without", "with", "scaled", "without, far", "with, far"]:
+			var p := _preset(title, true)
+			# Where it is in its sway and its pulses of light goes by its place, and that by its size.
+			p.life_sway = 0.0
+			p.body_pulse = 0.0
+			p.body_bob = 0.0
+			p.glow_energy = 0.0
+			p.relief = RayMarchLifePreset.Relief.NONE if "without" in way else RayMarchLifePreset.Relief.BUDS
+			var by := 2.0 if way == "scaled" else 1.0
+			var o := _put(vp, p)
+			_open(o, 1.0)
+			o.scale = Vector3.ONE * by
+			o.position = Vector3(0, h.y * 0.5 * by, 0)
+			var to: Vector3 = skins[title]
+			_look(stage[1], (to + Vector3(0.35, 0.45, 0.85).normalized() * (3.0 if "far" in way else 0.2)) * by, to * by, 60.0)
+			pictures.append(await _picture(vp, 8))
+			o.free()
+		var changed := _off(pictures[0], pictures[1])
+		_holds("%s has a relief up close (%.2f)" % [title, changed], changed > 0.3)
+		_holds("  which grows with it (%.2f)" % _off(pictures[1], pictures[2]), _off(pictures[1], pictures[2]) < 0.6 * changed)
+		_holds("  and is gone far away (%.3f)" % _off(pictures[3], pictures[4]), _off(pictures[3], pictures[4]) < 0.05 * changed)
+	var furry := _preset("life_furball", true)
+	furry.relief = RayMarchLifePreset.Relief.BUDS
+	var ball := _put(vp, furry)
+	_holds("fur has no relief", ball.get_carved_material() != null and ball.get_carved_material().get_shader_parameter("relief_levels") == null)
+	vp.free()
+
+
 func _check() -> void:
 	await _check_varyings()
 	await _check_first_pass()
+	await _check_relief()
 	var vp := _viewport(Vector2i(480, 480))
 	var cam := Camera3D.new()
 	cam.near = 0.05

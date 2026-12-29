@@ -5,11 +5,12 @@ extends Node
 ##
 ## G goes through divided, all marched and all granules; Q and E move the line; B times both, undivided, from where the
 ## camera is. One that is no living form has the tiles of the trial instead, from the file in its metadata `patch`.
+##
+## It compares any two like that: another scene has a form without a relief on its skin and with one, and says so in `ways`.
 
 const Walls := preload("res://Experiments/RayMarch/granule_walls.gd")
 const GROUP := &"granule_station"
 enum Mode { DIVIDED, MARCHED, GRANULES }
-const TITLES: PackedStringArray = ["divided", "all marched", "all granules"]
 ## Of a timing: how often both take turns, and how many frames each time, after those whose times are still the other's.
 const ROUNDS := 5
 const COUNTED := 9
@@ -20,6 +21,8 @@ const PASSED_OVER := 8
 		mode = value
 		if is_node_ready():
 			_show()
+## What the left and the right are called.
+@export var ways: PackedStringArray = ["marched", "granules"]
 ## Where the line is, as a part of the screen's width.
 @export_range(0.0, 1.0) var line := 0.5:
 	set(value):
@@ -57,7 +60,7 @@ func _ready() -> void:
 		for right: bool in [false, true]:
 			var object := station.get_node("Granules" if right else "Marched") as FractalObject
 			(_granules if right else _marched).append(object)
-			if not right and object.preset is RayMarchLifePreset:
+			if not right and object.preset is RayMarchLifePreset and (station.get_node("Granules") as FractalObject).granules:
 				# Plain marching is what granules are compared with, as in README.md.
 				object.preset = object.preset.duplicate()
 				(object.preset as RayMarchLifePreset).first_pass = false
@@ -125,7 +128,7 @@ func _process(delta: float) -> void:
 			line += 0.4 * way * delta
 	_rule.position = Vector2(roundf(line * on.x) - 1.0, 0.0)
 	_rule.size = Vector2(2.0, on.y)
-	var text := "%s%s   G: next   Q, E: move the line   B: time both" % [TITLES[mode], ": marched | granules" if mode == Mode.DIVIDED else ""]
+	var text := "%s   G: next   Q, E: move the line   B: time both" % ["divided: %s | %s" % [ways[0], ways[1]] if mode == Mode.DIVIDED else "all " + ways[mode - 1]]
 	if _granules.any(func(o: FractalObject) -> bool: return o.has_meta("patch") and _is_near(o)):
 		text += "\nThis wall's tiles are made for a distance of 0.4 m; nearer they are blurred, farther they look too even."
 	var camera := get_viewport().get_camera_3d()
@@ -156,7 +159,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		time_both()
 
 
-## GPU ms of each way alone, in turns: [marched, granules], or the time from frame to frame where the GPU's cannot be read.
+## GPU ms of each way alone, in turns: [left, right], or the time from frame to frame where the GPU's cannot be read.
 func time_both() -> PackedFloat64Array:
 	_timing = true
 	var before := mode
@@ -166,9 +169,11 @@ func time_both() -> PackedFloat64Array:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	var views: Array[Viewport] = [get_viewport()]
-	for object in _granules:
-		if object.get_granule() != null:
-			views.append(object.get_granule())
+	for object: FractalObject in _marched + _granules:
+		# What is drawn for it before the picture: its granule, its first pass, its wrap.
+		for child in object.get_children(true):
+			if child is SubViewport:
+				views.append(child)
 	for view in views:
 		RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), true)
 	var gpu: Array[Array] = [[], []]
@@ -195,7 +200,7 @@ func time_both() -> PackedFloat64Array:
 	_timed_at = camera.global_position if camera != null else Vector3.ZERO
 	var read := _median(gpu[0]) > 0.0
 	var ms := PackedFloat64Array([_median(gpu[0] if read else frames[0]), _median(gpu[1] if read else frames[1])])
-	_result = "%s: marched %.2f ms, granules %.2f ms, %d%% of it" % ["GPU" if read else "a frame", ms[0], ms[1], roundi(100.0 * ms[1] / maxf(ms[0], 1e-3))]
+	_result = "%s: %s %.2f ms, %s %.2f ms, %d%% of it" % ["GPU" if read else "a frame", ways[0], ms[0], ways[1], ms[1], roundi(100.0 * ms[1] / maxf(ms[0], 1e-3))]
 	print("granule_compare: ", _result)
 	return ms
 
@@ -204,7 +209,7 @@ func _gpu_ms(views: Array[Viewport]) -> float:
 	var sum := 0.0
 	for view in views:
 		# One that is not drawn now has its last time still.
-		if view is RayMarchGranule and view.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		if view is SubViewport and view != get_viewport() and view.render_target_update_mode == SubViewport.UPDATE_DISABLED:
 			continue
 		sum += RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid())
 	return sum

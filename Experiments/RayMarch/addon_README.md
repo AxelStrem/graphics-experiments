@@ -81,6 +81,8 @@ Bark opens into cracks within cracks; the preset's group "Bark" has their size, 
 Creatures grow suckers, warts, small arms, canals or scales: `arm_detail` and `body_detail` choose which.
 Scales overlap, and the preset's group "Scales" has their number, shape and colours; up close they can cost four times the plain skin.
 A creature with a `fur_length` has fur instead, by the group "Fur"; `fur_shape` makes it a ball with eyes, a caterpillar or a cushion of moss. TAA or FSR 2 makes its outline soft.
+For petals and bare skin, which stay smooth, the preset's group "Relief" has a small pattern of pores, buds or cracks (`relief`). It is off by default, costs little,
+and shows from about 1 m on inwards.
 `detail_levels` in the preset is how many levels of them there are; 0 turns them off, which is up to
 1.8 times cheaper from 5 cm. Give the camera a `near` of about 0.02 to come that close.
 

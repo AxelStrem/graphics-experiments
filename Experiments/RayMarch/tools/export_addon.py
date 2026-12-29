@@ -31,7 +31,7 @@ FILES = [
     "raymarch_life_preset.gd", "raymarch_life.gdshaderinc", "sdf_life.gdshaderinc",
     "life_pose.gdshaderinc", "life_wrap.gdshaderinc", "raymarch_wrap.gd", "raymarch_first.gd",
     "raymarch_granule.gd", "granule_buds.gdshaderinc", "granule_buds_draw.gdshader", "granule_head.gdshaderinc", "granule_head_draw.gdshader", "granule_first.gdshaderinc", "life_first.gdshaderinc",
-    "life_surface.gdshaderinc", "impostor_view.gdshaderinc", "life_capture.gdshaderinc", "life_impostor.gdshaderinc", "life_impostor.gdshader", "life_impostor_fur.gdshader", "raymarch_impostors.gd", "auto_resolution.gd",
+    "life_surface.gdshaderinc", "life_relief.gdshaderinc", "impostor_view.gdshaderinc", "life_capture.gdshaderinc", "life_impostor.gdshaderinc", "life_impostor.gdshader", "life_impostor_fur.gdshader", "raymarch_impostors.gd", "auto_resolution.gd",
     "raymarch_fur.gdshaderinc", "fur_gather.gdshaderinc", "fur_light.gdshaderinc", "sdf_fur.gdshaderinc", "sdf_chain.gdshaderinc", "sdf_head.gdshaderinc",
     "tools/bake_fields.gd", "tools/bake_field.glsl",
     "tools/bake_trees.gd", "tools/bake_tree.gdshaderinc", "tools/bake_tree_broad.gdshader", "tools/bake_tree_fir.gdshader",
@@ -68,6 +68,7 @@ def main():
     # and name no paths.
     files += sorted((SOURCE / "fields").glob("path_*.tres"))
     textures = sorted(f for kind in ("path", "tree") for f in (SOURCE / "fields").glob(kind + "_*.res"))
+    textures += sorted((SOURCE / "reliefs").glob("*.res"))
     files += sorted(f for f in (SOURCE / "example").iterdir() if f.suffix in (".gd", ".tscn"))
     # A script's or shader's uid goes with it.
     files += [u for u in (f.with_name(f.name + ".uid") for f in files) if u.is_file()]

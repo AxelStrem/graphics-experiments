@@ -1,0 +1,382 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://Materials/EA_Skybox_Desert.tres" id="1_rlthj"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/fractal_object.gd" id="2_y0ins"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/raymarch_life_preset.gd" id="3_0ho4k"]
+[ext_resource type="Script" path="res://Experiments/RayMarch/granule_compare.gd" id="4_cvqq4"]
+
+[sub_resource type="Sky" id="Sky_ju66r"]
+sky_material = ExtResource("1_rlthj")
+
+[sub_resource type="Environment" id="Environment_i30hn"]
+background_mode = 2
+sky = SubResource("Sky_ju66r")
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.62, 0.66, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 3
+tonemap_exposure = 0.85
+tonemap_white = 3.29
+ssao_enabled = true
+ssao_radius = 2.0
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.8
+glow_bloom = 0.05
+glow_hdr_threshold = 1.3
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yfbyn"]
+albedo_color = Color(0.42, 0.42, 0.4, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_5vccg"]
+material = SubResource("StandardMaterial3D_yfbyn")
+size = Vector2(400, 400)
+
+[sub_resource type="BoxMesh" id="BoxMesh_k2d6c"]
+size = Vector3(1.45, 1.35, 1.45)
+
+[sub_resource type="Resource" id="Resource_fkppr"]
+script = ExtResource("3_0ho4k")
+kind = 4
+hull_size = Vector3(1.45, 1.35, 1.45)
+life_sway = 0.09
+first_pass = true
+petal_rings = 6.0
+petal_length = 0.8
+petal_inner = 0.55
+petal_width = 0.23
+petal_thick = 0.012
+petal_open = Vector2(0.35, 1.2)
+petal_bend = Vector2(-0.9, -0.7)
+petal_full = 0.58
+stalk_height = 0.5
+middle_size = 0.1
+spine_open = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_shut = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_radius = PackedFloat32Array(0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05)
+leaf_color = Color(0.95, 0.75, 0.85, 1)
+leaf_tip_color = Color(0.75, 0.15, 0.55, 1)
+leaf_other_color = Color(1, 0.9, 0.6, 1)
+body_color = Color(0.8, 0.5, 0.1, 1)
+body_tip_color = Color(1, 0.8, 0.3, 1)
+through_color = Color(1, 0.45, 0.7, 1)
+through_energy = 1.4
+glow_color = Color(1, 0.5, 0.8, 1)
+glow_energy = 1.2
+max_steps = 64
+free_standing = true
+
+[sub_resource type="Resource" id="Resource_730qs"]
+script = ExtResource("3_0ho4k")
+kind = 4
+hull_size = Vector3(1.45, 1.35, 1.45)
+life_sway = 0.09
+first_pass = true
+relief = 2
+relief_steep = 0.35
+relief_dark = 0.3
+petal_rings = 6.0
+petal_length = 0.8
+petal_inner = 0.55
+petal_width = 0.23
+petal_thick = 0.012
+petal_open = Vector2(0.35, 1.2)
+petal_bend = Vector2(-0.9, -0.7)
+petal_full = 0.58
+stalk_height = 0.5
+middle_size = 0.1
+spine_open = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_shut = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_radius = PackedFloat32Array(0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05)
+leaf_color = Color(0.95, 0.75, 0.85, 1)
+leaf_tip_color = Color(0.75, 0.15, 0.55, 1)
+leaf_other_color = Color(1, 0.9, 0.6, 1)
+body_color = Color(0.8, 0.5, 0.1, 1)
+body_tip_color = Color(1, 0.8, 0.3, 1)
+through_color = Color(1, 0.45, 0.7, 1)
+through_energy = 1.4
+glow_color = Color(1, 0.5, 0.8, 1)
+glow_energy = 1.2
+max_steps = 64
+free_standing = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_of63t"]
+size = Vector3(1.25, 0.8, 1.25)
+
+[sub_resource type="Resource" id="Resource_x8rap"]
+script = ExtResource("3_0ho4k")
+kind = 4
+hull_size = Vector3(1.25, 0.8, 1.25)
+life_sway = 0.04
+first_pass = true
+open_least = 0.25
+petal_rings = 8.0
+petal_length = 0.62
+petal_width = 0.2
+petal_thick = 0.075
+petal_full = 0.72
+stalk_height = 0.08
+stalk_radius = 0.06
+spine_open = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_shut = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_radius = PackedFloat32Array(0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05)
+leaf_color = Color(0.3, 0.5, 0.4, 1)
+leaf_tip_color = Color(0.85, 0.4, 0.45, 1)
+leaf_other_color = Color(0.55, 0.72, 0.5, 1)
+leaf_other = 0.4
+through_color = Color(0.6, 0.7, 0.4, 1)
+through_energy = 0.5
+life_roughness = 0.6
+max_steps = 64
+free_standing = true
+
+[sub_resource type="Resource" id="Resource_d45b0"]
+script = ExtResource("3_0ho4k")
+kind = 4
+hull_size = Vector3(1.25, 0.8, 1.25)
+life_sway = 0.04
+first_pass = true
+relief = 3
+relief_steep = 0.5
+relief_dark = 0.4
+open_least = 0.25
+petal_rings = 8.0
+petal_length = 0.62
+petal_width = 0.2
+petal_thick = 0.075
+petal_full = 0.72
+stalk_height = 0.08
+stalk_radius = 0.06
+spine_open = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_shut = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_radius = PackedFloat32Array(0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05)
+leaf_color = Color(0.3, 0.5, 0.4, 1)
+leaf_tip_color = Color(0.85, 0.4, 0.45, 1)
+leaf_other_color = Color(0.55, 0.72, 0.5, 1)
+leaf_other = 0.4
+through_color = Color(0.6, 0.7, 0.4, 1)
+through_energy = 0.5
+life_roughness = 0.6
+max_steps = 64
+free_standing = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_4fo8g"]
+size = Vector3(2.8, 1.65, 2.8)
+
+[sub_resource type="Resource" id="Resource_jvysy"]
+script = ExtResource("3_0ho4k")
+kind = 5
+hull_size = Vector3(2.8, 1.65, 2.8)
+life_variety = 0.7
+life_sway = 0.45
+solid_part = Vector2(0.4, 0.7)
+wrap_texels = 64
+open_least = 0.05
+arm_count = 13.0
+arm_rings = 3.0
+arm_inner = 0.82
+arm_radius = Vector2(0.045, 0.016)
+arm_from = Vector2(0.32, 0.68)
+arm_lean = 0.95
+arm_upright = 0.35
+arm_bend = 0.5
+arm_curl = 1.3
+arm_curl_from = 0.2
+arm_curl_open = 0.3
+body_half = Vector2(0.36, 0.38)
+body_height = 0.36
+body_ribs = 22.0
+body_blend = 0.09
+arm_detail = 1
+body_detail = 2
+spine_open = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_shut = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_radius = PackedFloat32Array(0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05)
+leaf_color = Color(0.75, 0.25, 0.3, 1)
+leaf_tip_color = Color(0.95, 0.75, 0.5, 1)
+leaf_other_color = Color(0.6, 0.2, 0.5, 1)
+body_color = Color(0.45, 0.12, 0.2, 1)
+body_tip_color = Color(0.8, 0.35, 0.3, 1)
+through_color = Color(1, 0.45, 0.35, 1)
+through_energy = 0.9
+life_roughness = 0.35
+glow_color = Color(0.4, 1, 0.7, 1)
+glow_energy = 1.2
+max_steps = 64
+free_standing = true
+
+[sub_resource type="Resource" id="Resource_fgcl6"]
+script = ExtResource("3_0ho4k")
+kind = 5
+hull_size = Vector3(2.8, 1.65, 2.8)
+life_variety = 0.7
+life_sway = 0.45
+solid_part = Vector2(0.4, 0.7)
+wrap_texels = 64
+relief = 2
+open_least = 0.05
+arm_count = 13.0
+arm_rings = 3.0
+arm_inner = 0.82
+arm_radius = Vector2(0.045, 0.016)
+arm_from = Vector2(0.32, 0.68)
+arm_lean = 0.95
+arm_upright = 0.35
+arm_bend = 0.5
+arm_curl = 1.3
+arm_curl_from = 0.2
+arm_curl_open = 0.3
+body_half = Vector2(0.36, 0.38)
+body_height = 0.36
+body_ribs = 22.0
+body_blend = 0.09
+arm_detail = 1
+body_detail = 2
+spine_open = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_shut = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+spine_radius = PackedFloat32Array(0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05)
+leaf_color = Color(0.75, 0.25, 0.3, 1)
+leaf_tip_color = Color(0.95, 0.75, 0.5, 1)
+leaf_other_color = Color(0.6, 0.2, 0.5, 1)
+body_color = Color(0.45, 0.12, 0.2, 1)
+body_tip_color = Color(0.8, 0.35, 0.3, 1)
+through_color = Color(1, 0.45, 0.35, 1)
+through_energy = 0.9
+life_roughness = 0.35
+glow_color = Color(0.4, 1, 0.7, 1)
+glow_energy = 1.2
+max_steps = 64
+free_standing = true
+
+[sub_resource type="Curve3D" id="Curve3D_ooxlp"]
+_data = {
+"points": PackedVector3Array(-0.8, 0, 0, 0.8, 0, 0, -2.3686192, 0.97277516, 0.92535305, -0.8, 0, 0, 0.8, 0, 0, 0.23438066, 0.70177513, 0.88235307, -0.8, 0, 0, 0.8, 0, 0, 3.0503807, 0.88977516, 0.8213531),
+"tilts": PackedFloat32Array(0, 0, 0)
+}
+point_count = 3
+
+[node name="Comparison" type="Node3D" unique_id=1427736159]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1243272217]
+environment = SubResource("Environment_i30hn")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1213361862]
+transform = Transform3D(0.9135454, -0.2504121, 0.32051286, 0, 0.7880108, 0.6156615, -0.40673664, -0.56243473, 0.7198836, 0, 0, 0)
+light_color = Color(1, 0.945, 0.855, 1)
+light_energy = 1.25
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 2.5
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 40.0
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1603194369]
+mesh = SubResource("PlaneMesh_5vccg")
+
+[node name="Shot_A_All" type="Camera3D" parent="." unique_id=1563658902]
+transform = Transform3D(1, 0, 0, 0, 0.97014254, 0.24253564, 0, -0.24253564, 0.97014254, 0.2, 1.7, 4.4)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Lotus" type="Node3D" parent="." unique_id=1043167475 groups=["granule_station"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 0, 0)
+
+[node name="Marched" type="MeshInstance3D" parent="Lotus" unique_id=19165928]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.675, 0)
+mesh = SubResource("BoxMesh_k2d6c")
+script = ExtResource("2_y0ins")
+preset = SubResource("Resource_fkppr")
+collider = true
+
+[node name="Granules" type="MeshInstance3D" parent="Lotus" unique_id=2112167086]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.675, 0)
+mesh = SubResource("BoxMesh_k2d6c")
+script = ExtResource("2_y0ins")
+preset = SubResource("Resource_730qs")
+
+[node name="Shot_B_Lotus_40cm" type="Camera3D" parent="." unique_id=747407588]
+transform = Transform3D(0.9246782, -0.1674075, 0.34197217, 0, 0.89815515, 0.4396788, -0.38074955, -0.4065614, 0.8305045, -2.471211, 0.8408715, 0.67620176)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Shot_E_Lotus_10cm" type="Camera3D" parent="." unique_id=1841264689]
+transform = Transform3D(0.9246777, -0.16740803, 0.3419732, 0, 0.8981551, 0.43967885, -0.38075072, -0.40656123, 0.830504, -2.5738025, 0.7089679, 0.42705044)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Succulent" type="Node3D" parent="." unique_id=1129907118 groups=["granule_station"]]
+
+[node name="Marched" type="MeshInstance3D" parent="Succulent" unique_id=2058347834]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+mesh = SubResource("BoxMesh_of63t")
+script = ExtResource("2_y0ins")
+preset = SubResource("Resource_x8rap")
+collider = true
+
+[node name="Granules" type="MeshInstance3D" parent="Succulent" unique_id=1825444869]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+mesh = SubResource("BoxMesh_of63t")
+script = ExtResource("2_y0ins")
+preset = SubResource("Resource_d45b0")
+
+[node name="Shot_C_Succulent_40cm" type="Camera3D" parent="." unique_id=1703828331]
+transform = Transform3D(0.9246781, -0.1674076, 0.34197238, 0, 0.8981551, 0.43967876, -0.38074982, -0.40656132, 0.83050436, 0.13178895, 0.5698715, 0.6332017)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Shot_F_Succulent_10cm" type="Camera3D" parent="." unique_id=1303336316]
+transform = Transform3D(0.9246781, -0.1674076, 0.34197238, 0, 0.8981551, 0.43967876, -0.38074982, -0.40656132, 0.83050436, 0.029197238, 0.43796787, 0.38405043)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Anemone" type="Node3D" parent="." unique_id=2005750283 groups=["granule_station"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0)
+
+[node name="Marched" type="MeshInstance3D" parent="Anemone" unique_id=1852944350]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+mesh = SubResource("BoxMesh_4fo8g")
+script = ExtResource("2_y0ins")
+preset = SubResource("Resource_jvysy")
+collider = true
+
+[node name="Granules" type="MeshInstance3D" parent="Anemone" unique_id=141086882]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.825, 0)
+mesh = SubResource("BoxMesh_4fo8g")
+script = ExtResource("2_y0ins")
+preset = SubResource("Resource_fgcl6")
+
+[node name="Shot_D_Anemone_40cm" type="Camera3D" parent="." unique_id=2114702750]
+transform = Transform3D(0.9246782, -0.16740751, 0.34197217, 0, 0.8981551, 0.4396788, -0.38074958, -0.4065614, 0.8305044, 2.947789, 0.7578715, 0.5722017)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Shot_G_Anemone_10cm" type="Camera3D" parent="." unique_id=1797412348]
+transform = Transform3D(0.9246777, -0.16740797, 0.34197313, 0, 0.89815503, 0.4396788, -0.38075063, -0.4065612, 0.830504, 2.8451974, 0.6259679, 0.32305044)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="BenchPath" type="Path3D" parent="." unique_id=1022597146]
+curve = SubResource("Curve3D_ooxlp")
+metadata/bench_seconds = 14.0
+
+[node name="Follow" type="PathFollow3D" parent="BenchPath" unique_id=1705071536]
+rotation_mode = 0
+loop = false
+
+[node name="BenchCamera" type="Camera3D" parent="BenchPath/Follow" unique_id=81680031]
+transform = Transform3D(0.9246781, -0.1674076, 0.34197235, 0, 0.8981551, 0.43967876, -0.3807498, -0.40656132, 0.83050436, 0, 0, 0)
+fov = 60.0
+near = 0.02
+far = 1000.0
+
+[node name="Compare" type="Node" parent="." unique_id=1218307824]
+script = ExtResource("4_cvqq4")
+ways = PackedStringArray("as it is", "with a relief")

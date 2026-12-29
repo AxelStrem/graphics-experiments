@@ -10,7 +10,8 @@
 //   - with WRAP it crosses what is empty of the box on a grid made each frame (life_wrap.gdshaderinc);
 //   - with FIRST_PASS rays start from where a pass of fewer rays found that nothing is nearer (life_first.gdshaderinc);
 //   - with GRANULE it reads one picture of a bud in place of a cone's finer buds (granule_buds.gdshaderinc), or of a
-//     head's finer parts (granule_head.gdshaderinc). That has FIRST_PASS too.
+//     head's finer parts (granule_head.gdshaderinc). That has FIRST_PASS too;
+//   - a flower's or a creature's skin can have a small relief laid on it up close (life_relief.gdshaderinc).
 #include "res://Experiments/RayMarch/sdf_life.gdshaderinc"
 #include "res://Experiments/RayMarch/life_pose.gdshaderinc"
 #ifdef GRANULE
@@ -23,6 +24,10 @@
 #endif
 #include "res://Experiments/RayMarch/life_surface.gdshaderinc"
 #include "res://Experiments/RayMarch/impostor_view.gdshaderinc"
+#if defined(LIFE_ROSETTE) || defined(LIFE_CREATURE)
+#define RELIEF
+#include "res://Experiments/RayMarch/life_relief.gdshaderinc"
+#endif
 
 uniform int max_steps = 64;
 uniform float relaxation : hint_range(0.1, 1.0) = 0.85;
@@ -332,7 +337,26 @@ void fragment() {
 		float dark;
 		vec3 n = granule_look(hit, eps, detail, near, occ, dark);
 #else
-		vec3 n = life_normal(hit, max(eps, detail_levels > 0.0 ? least * s : 3e-4 * s), detail, near);
+		float aside = max(eps, detail_levels > 0.0 ? least * s : 3e-4 * s);
+#ifdef RELIEF
+		vec3 n;
+		vec2 place;
+		vec3 along_it;
+		vec3 round_it;
+		if (relief_levels > 0) {
+			place = relief_place(trap, at);
+			n = relief_normal(hit, aside, detail, near, s, place, along_it, round_it);
+#ifdef LIFE_CREATURE
+			if (at.x <= 0.0 || at.x >= 1.0) {
+				relief_end(hit / s, n, place, along_it, round_it);
+			}
+#endif
+		} else {
+			n = life_normal(hit, aside, detail, near);
+		}
+#else
+		vec3 n = life_normal(hit, aside, detail, near);
+#endif
 		float occ = life_occlusion(hit, n, s, eps, detail);
 #endif
 		vec3 color;
@@ -340,6 +364,18 @@ void fragment() {
 		float glow;
 		float rough;
 		life_paint(trap, at, near, n, rd, color, thin, glow, rough);
+#ifdef RELIEF
+		float hollow = 0.0;
+		if (relief_levels > 0) {
+#ifdef LIFE_CREATURE
+			float plain = 1.0 - 0.7 * clamp(trap.x == BODY ? at.w : at.z, 0.0, 1.0);
+#else
+			float plain = 1.0;
+#endif
+			hollow = relief_on(rd, place, along_it, round_it, near, plain, n, rough);
+			color *= 1.0 - hollow;
+		}
+#endif
 		ALBEDO = color;
 		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
 		ROUGHNESS = rough;
@@ -347,6 +383,9 @@ void fragment() {
 		BACKLIGHT = through_color * through_energy * thin;
 		EMISSION = glow_color * glow_energy * glow;
 		AO = 1.0 - ao_strength * occ;
+#ifdef RELIEF
+		AO *= 1.0 - hollow;
+#endif
 		AO_LIGHT_AFFECT = ao_direct;
 #ifdef GRANULE
 		ALBEDO *= 1.0 - dark;

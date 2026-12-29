@@ -16,6 +16,8 @@ enum Body { DOME, DISC, BALL }
 enum Part { ROUND, FLOWER, SCALE }
 ## What wears fur: a round body, a long one along an arm, a low cushion.
 enum Fur { BALL, ARM, CUSHION }
+## What a skin can have on it up close: the files in reliefs/, by these names.
+enum Relief { NONE, PORES, BUDS, CRACKS }
 
 ## Exported here as they are in the shader, by these names: material_for() hands them over.
 const SAME: PackedStringArray = ["life_seed", "life_variety", "life_sway", "open_near", "open_far", "open_least", "open_most",
@@ -74,6 +76,18 @@ const CHAIN_SAME: PackedStringArray = ["spine_open", "spine_shut", "spine_radius
 ## of the GPU time there, beside a wrap too, and fewer pieces go missing; `cost` and `holes` in tools/life_test.gd tell if it pays. Not for fur, nor
 ## for a CREATURE with a `skin`; those go without.
 @export var first_pass := false
+
+## Of a ROSETTE or a CREATURE: a small relief that repeats, and again on itself at smaller scales,
+## for skin that would be smooth to the last pixel up close. Fur has none, and it is not meant for
+## scales. It fades where its parts would be a few pixels wide, from about 1 m on in a picture 1080
+## pixels high, and does not change the outline.
+@export_group("Relief")
+@export var relief := Relief.NONE
+## How wide its picture is on the thing, in metres; about eight of its parts go side by side.
+@export_range(0.005, 0.2, 0.001) var relief_wide := 0.04
+@export_range(0.0, 2.0) var relief_steep := 1.0
+## How dark its hollows are.
+@export_range(0.0, 1.0) var relief_dark := 0.6
 
 @export_group("Opening")
 ## It is as open as open_most with the camera open_near metres away, and as open_least from
@@ -534,6 +548,11 @@ func _tell(mat: ShaderMaterial, mesh: BoxMesh) -> void:
 		mat.set_shader_parameter("skin_offset", skin.fold_offset)
 		mat.set_shader_parameter("skin_rotation", Basis.from_euler(skin.fold_rotation * (PI / 180.0)))
 		mat.set_shader_parameter("skin_min_radius2", skin.min_radius * skin.min_radius)
+	if relief != Relief.NONE and (kind == Kind.ROSETTE or kind == Kind.CREATURE and not has_fur()):
+		mat.set_shader_parameter("relief_map", load("res://Experiments/RayMarch/reliefs/%s.res" % (Relief.keys()[relief] as String).to_lower()))
+		mat.set_shader_parameter("relief_levels", 3)
+		for key: String in ["relief_wide", "relief_steep", "relief_dark"]:
+			mat.set_shader_parameter(key, get(key))
 	mat.set_shader_parameter("hull_half", mesh.size * 0.5)
 	mat.set_shader_parameter("life_scale", mesh.size.y / hull_size.y)
 	mat.set_shader_parameter("life_speed", life_rate)

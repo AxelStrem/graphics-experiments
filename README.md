@@ -4634,6 +4634,85 @@ godot --path . -s res://Experiments/RayMarch/tools/granule_test.gd -- check|stil
 `check` holds `granules` to what is said here. `bulb_wall` is seen with `--at 0,1`. `tools/build_granules.gd` builds the scene; its head says how the walls' patches beside it were made. **Not tried**: a Mac, where the
 scene times whole frames if the GPU's time cannot be read, and the thing's shadow in particular.
 
+### A small relief on smooth skin
+
+Petals and bare skin turn smooth when the camera is within half a metre. `relief` in a `RayMarchLifePreset` lays a small pattern on them: a picture that repeats, and
+again on itself at a quarter of the size, twice. It is for the kinds `ROSETTE` and `CREATURE`, the latter without fur; it is not meant for scales, and was not tried on them. It is off in every preset.
+
+| In the group "Relief" | |
+|---|---|
+| `relief` | `NONE`, `PORES`, `BUDS`, `CRACKS`: the pictures in `reliefs/` |
+| `relief_wide` | how wide one repeat of the picture is |
+| `relief_steep` | how steep it is; 0.3 to 0.5 suits petals, which have veins of their own |
+| `relief_dark` | how dark its hollows are |
+
+**The scene to compare**: `Scenes/Experiments/RayMarchReliefs/Comparison`, in the menu under Ray marching > Plants and creatures as "Finer skin up close". A lotus, a succulent and an anemone,
+plain on the left of the line and with a relief on its right (`Screenshots/raymarch_micro/scene.jpg`). Keys 2 to 4 are from 40 cm, 5 to 7 from 10 cm; G, Q, E and B as in the granules' scene.
+
+- **How it works** (`life_relief.gdshaderinc`): the ray finds the form as before. Then the picture is read where it hit, by the form's own coordinates, so it goes with the form as it sways.
+  Each picture has the height, the slope and how open the place is. Eight short steps along the look shift the near levels, so that bumps hide what is behind them.
+- **The cost** is 0 to 2 points of the marched time, in the table below: at most about 3% of what the form takes with its first pass.
+- **The look** (`relief.jpg`: without and with, from 0.4 m and from 0.1 m) is invented: the formula has no such detail. The outline stays smooth. The cells are stretched towards the rims of petals.
+  It fades with distance and is gone from about 1 m on at 1080p. Pores looked unpleasant on the succulent.
+- **In motion**, a slow move from 0.4 m, each against its own larger picture: the lotus flickers 0.73 with it and 0.64 without, the succulent 1.43 and 1.03, the anemone 2.08 and 0.84. So on the anemone it flickers clearly more, at the steepness used in the scene.
+- **A table of 64 directions**, with the shift worked out beforehand for each, was tried in place of the eight steps. It works, but it was no faster (the anemone from 0.1 m: 82% of marching,
+  80% with the steps), it is blurrier, and it takes about 20 MB for each picture instead of 0.6.
+
+```
+godot --headless --path . -s res://Experiments/RayMarch/tools/bake_reliefs.gd [-- --preview <dir>]
+```
+
+draws the pictures again, in about 7 s. `life_test.gd -- check` holds the relief to being there up close and to staying off fur. `tools/build_granules.gd` builds the scene.
+
+### One ray for a block of pixels
+
+**A trial: nothing uses it.** Up close, the pixels beside each other see nearly the same surface. So a small pass sends one ray for a block of 8 x 8 pixels, and keeps how far it went, the normal and
+the occlusion. Each pixel then guesses its place from the four blocks around it and asks the formula there once. If the surface is within 3 pixels' width of the guess, it is taken; otherwise the pixel is marched.
+
+How many of a form's pixels have a guess within 4 pixels' width, in percent, for blocks 4, 8 and 16 pixels wide:
+
+| | from 0.4 m | from 1 m |
+|---|---|---|
+| `life_lotus` | 97, 94, 87 | 90, 80, 61 |
+| `life_succulent` | 95, 89, 77 | 89, 77, 52 |
+| `life_anemone` | 97, 94, 85 | 91, 81, 63 |
+| `life_dragon_tail` | 90, 79, 63 | |
+| `life_romanesco` | 87, 75, 55 | |
+| `bulb_wall` | 95, 89, 78 | |
+| `kaleido` | 89, 80, 70 | |
+
+The place alone is not enough where the surface is rough: with blocks of 8 the normal is right too for only 37% of the dragon's tail and 28% of the romanesco.
+
+GPU time in percent of marching at full size, 1080p, RTX 3090, ground and shadow included. In the fill each pixel works out its own normal, and has its occlusion from the blocks:
+
+| | first pass | first pass, relief | fill | FSR 1 at 0.67 | first pass, FSR 1 | fill, FSR 1 |
+|---|---|---|---|---|---|---|
+| `life_lotus`, from 0.1 m | 69 | 70 | 52 | 50 | 38 | 31 |
+| `life_lotus`, from 0.4 m | 73 | 75 | 58 | 55 | 48 | 42 |
+| `life_lotus`, from 1 m | 83 | 85 | 76 | 57 | 56 | 54 |
+| `life_succulent`, from 0.1 m | 72 | 74 | 57 | 47 | 40 | 34 |
+| `life_succulent`, from 0.4 m | 71 | 73 | 60 | 51 | 43 | 37 |
+| `life_succulent`, from 1 m | 104 | 106 | 86 | 60 | 64 | 61 |
+| `life_anemone`, from 0.1 m | 72 | 72 | 56 | 49 | 42 | 38 |
+| `life_anemone`, from 0.4 m | 86 | 86 | 83 | 53 | 54 | 53 |
+| `life_anemone`, from 1 m | 100 | 100 | 104 | 55 | 62 | 64 |
+
+The anemone is timed without its wrap, which the fill was not combined with.
+
+- **It is slower than FSR 1 at 0.67 everywhere**, so by the rule set for this trial it failed.
+- **But it is as good as marched** (`fill.jpg`: marched, filled, where it was filled in green, FSR 1 at 0.67): 0.2 to 0.9% of the thing's pixels are off by more than 12%, and 0.5 to 1.5% with FSR 1.
+  Up to 0.4 m it takes 15 to 25% less than the first pass on the lotus and the succulent, and adds to what FSR 1 saves. On the anemone it is 22% from 0.1 m, but 3% from 0.4 m.
+- **What it still costs** is along the edges, where the blocks do not agree and every pixel is marched.
+- **In motion** it flickers more than marching: the lotus 0.96 against 0.64, the succulent 2.09 against 1.03, the anemone 1.24 against 0.84.
+- **On walls**, from 0.4 m, `bulb_wall` gains nothing (99 to 101%) and `kaleido` takes 85%, where FSR 1 at 0.67 takes 55 to 58%.
+- **Tried, no better**: blocks of 16, which are slower, and of 3 to 6; a second, finer pass for the edges alone; the normal from the blocks too, which takes 3 to 6 points less but blurs the fine relief.
+
+```
+godot --path . -s res://Experiments/RayMarch/tools/micro_test.gd -- stills|cost|motion|count_blocks [--out <dir>] [--preset <a,b>] [--away <m,m>] [--rounds <n>] [--sides <n,n>] [--only <a,b>] [--param <name>=<value>,...]
+```
+
+`micro_count.py` makes the first table from what `count_blocks` writes. **Not tried**, for the relief and the fill: a Mac.
+
 ### Ever finer detail up close
 
 `Screenshots/raymarch_detail/close.jpg`: trees and plants go on growing detail as the camera nears, down

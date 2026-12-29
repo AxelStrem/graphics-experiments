@@ -1,6 +1,7 @@
 extends SceneTree
 ## Builds the comparison of granules with marching, Scenes/Experiments/RayMarchGranules/Comparison/: each form twice in the same
-## place, for granule_compare.gd to divide. It overwrites changes made to the scene in the editor.
+## place, for granule_compare.gd to divide. And in the same way Scenes/Experiments/RayMarchReliefs/Comparison/, forms without a relief
+## on their skin and with one (life_relief.gdshaderinc). It overwrites changes made to the scenes in the editor.
 ##
 ##   godot --headless --path . -s res://Experiments/RayMarch/tools/build_granules.gd
 ##
@@ -10,6 +11,7 @@ extends SceneTree
 ##   godot --path . -s res://Experiments/RayMarch/tools/granule_test.gd -- bake --preset kaleido --away 0.4
 
 const OUT := "res://Scenes/Experiments/RayMarchGranules/Comparison"
+const OUT_RELIEFS := "res://Scenes/Experiments/RayMarchReliefs/Comparison"
 const PRESETS := "res://Experiments/RayMarch/presets"
 const BLOCKOUT := "res://Scenes/Baseline/Blockout/Blockout.tscn"
 const WALL := Vector3(4, 3, 4)
@@ -25,13 +27,28 @@ const STATIONS := [
 	["bulb_wall", 1.5, Vector3(-0.85, 0.85, 1.75), Vector3(0.1, 0.15, 0.9), [0.4, 1.4]],
 	["kaleido", 8.0, Vector3(-0.75, 0.95, 2.0), Vector3(0.1, 0.25, 0.9), [0.4, 1.4]],
 ]
+## The same, and what relief it has, how steep and how dark. Petals have veins of their own, which are to stay.
+const RELIEFS := [
+	["life_lotus", -2.6, Vector3(-0.008, 0.665, 0.344), Vector3(0.35, 0.45, 0.85), [0.4, 0.1], RayMarchLifePreset.Relief.BUDS, 0.35, 0.3],
+	["life_succulent", 0.0, Vector3(-0.005, 0.394, 0.301), Vector3(0.35, 0.45, 0.85), [0.4, 0.1], RayMarchLifePreset.Relief.CRACKS, 0.5, 0.4],
+	["life_anemone", 3.0, Vector3(-0.189, 0.582, 0.24), Vector3(0.35, 0.45, 0.85), [0.4, 0.1], RayMarchLifePreset.Relief.BUDS, 1.0, 0.6],
+]
 
 var _root: Node3D
 
 
 func _init() -> void:
+	var ways: PackedStringArray = ["marched", "granules"]
+	var err := _build(OUT, STATIONS, ways, Vector3(-7.4, 4.6, 20.5), Vector3(-7.4, 0.8, 0.0), 36.0)
+	if err == OK:
+		ways = ["as it is", "with a relief"]
+		err = _build(OUT_RELIEFS, RELIEFS, ways, Vector3(0.2, 1.7, 4.4), Vector3(0.2, 0.6, 0.0), 14.0)
+	quit(0 if err == OK else 1)
+
+
+func _build(out: String, stations: Array, ways: PackedStringArray, from: Vector3, to_all: Vector3, seconds: float) -> Error:
 	_root = Node3D.new()
-	_root.name = OUT.get_file()
+	_root.name = out.get_file()
 	var blockout := (load(BLOCKOUT) as PackedScene).instantiate()
 	for title in ["WorldEnvironment", "Sun"]:
 		_add(_root, blockout.get_node(title).duplicate())
@@ -52,34 +69,36 @@ func _init() -> void:
 	ground.mesh = plane
 	_add(_root, ground)
 
-	_shot("Shot_A_All", Vector3(-7.4, 4.6, 20.5), Vector3(-7.4, 0.8, 0.0))
+	_shot("Shot_A_All", from, to_all)
 	# All from afar first: the keys 1 to 9 and 0 go to the first ten shots, so to each form.
 	var letter := "B".unicode_at(0)
 	var walk: Array[Vector3] = []
-	for station: Array in STATIONS:
+	for station: Array in stations:
 		_station(station)
 		var short := (station[0] as String).trim_prefix("life_").to_pascal_case()
 		var to := Vector3(station[1], 0, 0) + (station[2] as Vector3)
 		var way := (station[3] as Vector3).normalized()
 		for i in 2:
 			var away: float = station[4][i]
-			_shot("Shot_%s_%s_%dcm" % [char(letter + i * STATIONS.size()), short, roundi(away * 100)], to + way * away, to)
+			_shot("Shot_%s_%s_%dcm" % [char(letter + i * stations.size()), short, roundi(away * 100)], to + way * away, to)
 		letter += 1
 		walk.append(to + way * 0.7)
-	_bench(walk, 36.0)
+	_bench(walk, seconds)
 
 	var compare := Node.new()
 	compare.name = "Compare"
 	compare.set_script(load("res://Experiments/RayMarch/granule_compare.gd"))
+	compare.set("ways", ways)
 	_add(_root, compare)
 
 	var packed := PackedScene.new()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var err := packed.pack(_root)
 	if err == OK:
-		err = ResourceSaver.save(packed, OUT.path_join(OUT.get_file() + ".tscn"))
+		err = ResourceSaver.save(packed, out.path_join(out.get_file() + ".tscn"))
 	_root.free()
-	print("build_granules: ", "wrote %s" % OUT if err == OK else "error %d" % err)
-	quit(0 if err == OK else 1)
+	print("build_granules: ", "wrote %s" % out if err == OK else "error %d" % err)
+	return err
 
 
 func _station(station: Array) -> void:
@@ -92,6 +111,16 @@ func _station(station: Array) -> void:
 	var box := BoxMesh.new()
 	var living := preset is RayMarchLifePreset
 	box.size = (preset as RayMarchLifePreset).hull_size if living else WALL
+	var relieved: RayMarchLifePreset = null
+	if station.size() > 5:
+		# Wide open however near one is: the anemone is shy.
+		preset = preset.duplicate()
+		preset.open_near = 0.0
+		preset.open_far = 0.0
+		relieved = preset.duplicate()
+		relieved.relief = station[5]
+		relieved.relief_steep = station[6]
+		relieved.relief_dark = station[7]
 	for title: String in ["Marched", "Granules"]:
 		var o := FractalObject.new()
 		o.name = title
@@ -101,7 +130,9 @@ func _station(station: Array) -> void:
 		# One body is enough for both.
 		o.collider = title == "Marched"
 		if title == "Granules":
-			if living:
+			if relieved != null:
+				o.preset = relieved
+			elif living:
 				o.granules = true
 			else:
 				o.set_meta("patch", load("%s/%s_patch.res" % [OUT, station[0]]))
