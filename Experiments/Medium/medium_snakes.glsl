@@ -11,6 +11,9 @@ layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 #include "res://Experiments/Medium/camera_turn.glslinc"
 #include "res://Experiments/Medium/medium_inc.glslinc"
 
+// The depth_field of the frame before.
+layout(set = 0, binding = 5) uniform sampler2D depth_before;
+
 struct Snake {
 	vec2 place;
 	float heading; // radians
@@ -68,10 +71,11 @@ void main() {
 		return;
 	}
 	Snake s = snakes[id];
-	if (turned(pc.turn) && s.left > 0.0) {
+	if (turned() && s.left > 0.0) {
 		// Goes along with the layer.
-		vec2 ahead = turn_place(s.place + towards(s.heading), pc.turn);
-		s.place = turn_place(s.place, pc.turn);
+		float near = moved() ? texelFetch(depth_before, ivec2(floor(s.place)), 0).w : 0.0;
+		vec2 ahead = turn_place(turn_through(camera.forth, s.place + towards(s.heading), near));
+		s.place = turn_place(turn_through(camera.forth, s.place, near));
 		ahead -= s.place;
 		if (!inside(ivec2(floor(s.place)))) {
 			s.left = 0.0;

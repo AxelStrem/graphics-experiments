@@ -1,6 +1,7 @@
 extends SceneTree
-## Turns a camera on the spot and measures how far the effects that follow its turns are from the
-## scene they are laid over, with `follow_turns` off, on scroll and on bend, all in the same frames.
+## Turns or moves a camera and measures how far the effects that follow it are from the scene they are
+## laid over, with `follow_turns` off, on scroll and on bend, or with `follow_moves` off and on, all in the
+## same frames.
 ##
 ##   godot --path . --fixed-fps 60 -s res://Experiments/Medium/tools/turn_test.gd -- [options]
 ##
@@ -11,7 +12,11 @@ extends SceneTree
 ##   --axis <yaw|pitch> (default yaw); pitch goes up 20 degrees and down again
 ##   --frames <n>       frames turned (default 60); the last half is measured, every sixth frame
 ##   --back             turns half the frames one way and half back
-##   --walk <m>         walks so many metres a second as well
+##   --walk <m>         walks so many metres a second as well, backwards below 0
+##   --strafe <m>       goes sideways, to the right above 0
+##   --rise <m>         goes up
+##   --moves            compares nothing followed, bend alone, and bend with `follow_moves`. Then
+##                      --rate is 0 unless it is given
 ##   --set <n=v,...>    settings for the effects
 ##   --upscale <kind> --scale <x>   as for the capture tool
 ##   --still            does not turn, and measures the last half just the same
@@ -23,13 +28,16 @@ extends SceneTree
 const Registry := preload("res://Menu/menu_registry.gd")
 const ViewScaling := preload("res://Tools/view_scaling.gd")
 const SIZE := Vector2i(960, 540)
-const MODES := ["off", "scroll", "bend"]
+const TURNS: Array[Dictionary] = [{name = "off", turns = 0}, {name = "scroll", turns = 1}, {name = "bend", turns = 2}]
+const MOVES: Array[Dictionary] = [{name = "off", turns = 0, moves = false}, {name = "bend", turns = 2, moves = false},
+		{name = "moves", turns = 2, moves = true}]
 const SETTLE := 90
 
 var _views: Array[SubViewport] = []
 var _cameras: Array[Camera3D] = []
 var _start: Transform3D
 var _args: PackedStringArray
+var _modes := TURNS
 
 
 func _initialize() -> void:
@@ -43,11 +51,13 @@ func _option(name: String, default: String) -> String:
 
 func _run() -> void:
 	_args = OS.get_cmdline_user_args()
+	if "--moves" in _args:
+		_modes = MOVES
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var scene_name := _option("scene", "RuinsVista")
 	var world: World3D
-	for i in MODES.size() + 1:
+	for i in _modes.size() + 1:
 		var view := SubViewport.new()
 		view.size = SIZE
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -84,23 +94,25 @@ func _run() -> void:
 		number += 1
 		if number % int(part[1]) != int(part[0]):
 			continue
-		for rate in _option("rate", "90").split(","):
+		for rate in _option("rate", "0" if "--moves" in _args else "90").split(","):
 			await _measure(id, float(rate))
 	quit()
 
 
 func _measure(id: String, rate: float) -> void:
-	for i in MODES.size():
+	for i in _modes.size():
 		var effect := Registry.make_effect(id, PackedStringArray())
 		for pair in _option("set", "").split(",", false):
 			effect.set(pair.get_slice("=", 0), str_to_var(pair.get_slice("=", 1)))
-		effect.set("follow_turns", i)
+		effect.set("follow_turns", _modes[i].turns)
+		if _modes[i].has("moves"):
+			effect.set("follow_moves", _modes[i].moves)
 		var compositor := Compositor.new()
 		compositor.compositor_effects = [effect]
 		_cameras[i + 1].compositor = compositor
 	var frames := int(_option("frames", "60"))
 	var sums := PackedFloat64Array()
-	sums.resize(MODES.size() * 2)
+	sums.resize(_modes.size() * 2)
 	var counted := 0
 	var shots := _option("shots", "")
 	var clip := "--clip" in _args
@@ -118,13 +130,13 @@ func _measure(id: String, rate: float) -> void:
 			images.append(image)
 		if step > frames / 2 and step % 6 == 0:
 			counted += 1
-			for i in MODES.size():
+			for i in _modes.size():
 				var differs := _difference(images[0], images[i + 1])
 				sums[i * 2] += differs.x
 				sums[i * 2 + 1] += differs.y
 		if shots != "" and (clip or step == frames):
 			for i in images.size():
-				var folder := shots.path_join("%s_%d_%s" % [id, int(rate), (["plain"] + MODES)[i]])
+				var folder := shots.path_join("%s_%d_%s" % [id, int(rate), "plain" if i == 0 else _modes[i - 1].name])
 				if clip:
 					DirAccess.make_dir_recursive_absolute(folder)
 					images[i].save_png(folder.path_join("%04d.png" % step))
@@ -132,8 +144,8 @@ func _measure(id: String, rate: float) -> void:
 					DirAccess.make_dir_recursive_absolute(shots)
 					images[i].save_png(folder + ".png")
 	var line := "turn_test: %s %d deg/s, middle/edges:" % [id, int(rate)]
-	for i in MODES.size():
-		line += "  %s %.1f/%.1f" % [MODES[i], sums[i * 2] / counted, sums[i * 2 + 1] / counted]
+	for i in _modes.size():
+		line += "  %s %.1f/%.1f" % [_modes[i].name, sums[i * 2] / counted, sums[i * 2 + 1] / counted]
 	print(line)
 
 
@@ -149,7 +161,8 @@ func _place(step: int, frames: int, rate: float) -> void:
 		place.basis = _start.basis * Basis(Vector3.RIGHT, pingpong(angle, deg_to_rad(20.0)))
 	else:
 		place.basis = Basis(Vector3.UP, -angle) * _start.basis
-	place.origin -= _start.basis.z * float(_option("walk", "0")) * step / 60.0
+	place.origin += (_start.basis.x * float(_option("strafe", "0")) + _start.basis.y * float(_option("rise", "0"))
+			- _start.basis.z * float(_option("walk", "0"))) * gone / 60.0
 	for camera in _cameras:
 		camera.global_transform = place
 

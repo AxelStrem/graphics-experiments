@@ -1,21 +1,33 @@
-// Where a cell was a frame before, as far as the camera's turning goes: camera_turn.gd fills the three
-// vectors. A row of a 3 x 3 matrix in the first three numbers of each; then whether there is a turn
-// at all, and the offset that all cells are rounded with.
+// Where a cell was a frame before, as far as the camera has turned and moved: camera_turn.gd fills the
+// buffer, and the pass binds it at 6. The fourth number of a row is what a movement adds, for 1 / distance.
 
-bool turned(vec4 turn[3]) {
-	return turn[0].w > 0.5;
+layout(set = 0, binding = 6, std140) uniform CameraTurn {
+	vec4 back[3];
+	vec4 forth[3];
+	vec4 how; // whether there is anything to follow; whether a movement too; the offset all cells are rounded with
+} camera;
+
+bool turned() {
+	return camera.how.x > 0.5;
 }
 
-// A place in cells through the matrix. Behind the camera it comes out far off the screen.
-vec2 turn_place(vec2 place, vec4 turn[3]) {
-	vec3 p = vec3(place, 1.0);
-	vec3 q = vec3(dot(turn[0].xyz, p), dot(turn[1].xyz, p), dot(turn[2].xyz, p));
+// Whether the distances count.
+bool moved() {
+	return camera.how.y > 0.5;
+}
+
+// A place in cells through the rows; `near` is 1 / its distance. The third number is the distance there,
+// as a share of the one here.
+vec3 turn_through(vec4 rows[3], vec2 place, float near) {
+	vec4 p = vec4(place, 1.0, near);
+	return vec3(dot(rows[0], p), dot(rows[1], p), dot(rows[2], p));
+}
+
+// Behind the camera it comes out far off the screen.
+vec2 turn_place(vec3 q) {
 	return q.z > 0.01 ? clamp(q.xy / q.z, vec2(-1.0e6), vec2(1.0e6)) : vec2(-1.0e6);
 }
 
-ivec2 turn_cell(ivec2 cell, vec4 turn[3]) {
-	if (!turned(turn)) {
-		return cell;
-	}
-	return ivec2(floor(turn_place(vec2(cell) + 0.5, turn) - 0.5 + vec2(turn[1].w, turn[2].w)));
+ivec2 turn_cell(vec3 q) {
+	return ivec2(floor(turn_place(q) - 0.5 + camera.how.zw));
 }

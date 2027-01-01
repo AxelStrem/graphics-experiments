@@ -30,8 +30,11 @@ enum Along { COLUMNS, ROWS }
 @export_range(0.0, 1.0, 0.01) var amount := 1.0
 ## Moves the picture along when the camera turns, so that it stays over what it came from. Scroll moves it
 ## as one, which fits the middle of the screen and is too slow at the edges. Bend moves every
-## pixel as the scene moves there. Walking is not made up for.
+## pixel as the scene moves there.
 @export var follow_turns := CameraTurn.Follow.OFF
+## Moves the picture along when the camera moves forward, back, sideways or up, each pixel by how far away
+## the scene is there. What moves by itself is not followed. Works with any way to follow turns.
+@export var follow_moves := false
 
 @export_group("Strength by depth")
 ## Above 0, near things hold still and look as they are, and what is far runs; below 0 the other way
@@ -46,7 +49,7 @@ enum Along { COLUMNS, ROWS }
 
 var _sorter := PixelSorter.new()
 var _kept: RID
-## What a turn is written to, which then is the kept one; only there while turns are followed.
+## What a turn or movement is written to, which then is the kept one; only there while they are followed.
 var _spare: RID
 var _turn := CameraTurn.new()
 var _size := Vector2i.ZERO
@@ -93,27 +96,27 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame_number: in
 		_failed = not _ready
 	if _failed:
 		return
-	_turn.update(follow_turns, size, 1, frame_number)
+	_turn.update(follow_turns, follow_moves, size, 1, frame_number)
+	_turn.tell(_rd)
 	var resized := size != _size
 	if resized:
 		_size = size
 		if _kept.is_valid():
 			_rd.free_rid(_kept)
 		_kept = _make_picture()
-	if _spare.is_valid() and (resized or follow_turns == CameraTurn.Follow.OFF):
+	if _spare.is_valid() and (resized or (follow_turns == CameraTurn.Follow.OFF and not follow_moves)):
 		_rd.free_rid(_spare)
 		_spare = RID()
 	_sorter.log_times("%d" % steps, size)
 	_sorter.stamp("steps")
-	if _turn.turns and not resized:
+	if (_turn.turns or _turn.moves) and not resized:
 		if not _spare.is_valid():
 			_spare = _make_picture()
-		var turn := _turn.push()
-		turn.append_array([size.x, size.y, 0.0, 0.0])
-		_sorter.dispatch("turn", [
-			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, [_kept]),
-			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, [_spare]),
-		] as Array[RDUniform], turn.to_byte_array(), Vector2i((size.x + 7) / 8, (size.y + 7) / 8))
+		_sorter.dispatch("turn", uniforms + ([
+			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 5, [_kept]),
+			_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 6, [_turn.buffer]),
+			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 7, [_spare]),
+		] as Array[RDUniform]), _push.to_byte_array(), Vector2i((size.x + 7) / 8, (size.y + 7) / 8))
 		var moved := _spare
 		_spare = _kept
 		_kept = moved

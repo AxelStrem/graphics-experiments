@@ -23,7 +23,6 @@ layout(push_constant, std430) uniform PushConstant {
 	vec4 b;
 	vec4 c;
 	vec4 d;
-	vec4 turn[3]; // how the camera has turned (camera_turn.glslinc)
 } pc;
 
 // The jump in depth that pixels do not cross, as a share; 0 lets them.

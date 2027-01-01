@@ -61,9 +61,13 @@ enum View { PICTURE, STRENGTH, DIRECTION }
 @export_range(0.0, 1.0, 0.01) var amount := 1.0
 ## Moves the layer along when the camera turns, so that it stays over what it came from. Scroll moves it
 ## as one, which fits the middle of the screen and is too slow at the edges. Bend moves every
-## cell as the scene moves there. Walking is not made up for.
+## cell as the scene moves there.
 @export var follow_turns := CameraTurn.Follow.OFF
-## What the layer holds at first.
+## Moves the layer along when the camera moves forward, back, sideways or up, each cell by how far away the
+## scene is there. What moves by itself is not followed. Works with any way to follow turns.
+@export var follow_moves := false
+## What the layer holds at first, and what comes into view later holds when turns or moves are
+## followed: the scene, black, or the scene's mean colour.
 @export var start := Start.SCENE
 ## Changing it, on or off, starts the layer again.
 @export var restart := false
@@ -189,6 +193,8 @@ var _field_before: RID
 var _grids: Array[RID] = [RID(), RID()]
 ## A single texel instead: the same strength everywhere.
 var _no_field: RID
+## Whether `_field` is of the frame before, when a frame begins.
+var _field_known := false
 var _by_depth := false
 var _wave := 0.0
 var _size := Vector2i.ZERO
@@ -262,7 +268,9 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 	var fresh := begins != _began
 	_began = begins
 	_step = 0
-	_turn.update(follow_turns, raster, _cell, frame_number)
+	# A movement is followed from the second frame on that the depth is read in.
+	_turn.update(follow_turns, follow_moves and _field_known, raster, _cell, frame_number)
+	_turn.tell(_rd)
 	# The frame is the fifth of the uniforms: PostFXEffect's copy of it.
 	var frame: RID = uniforms[4].get_ids()[1]
 	if fresh:
@@ -272,6 +280,7 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 	_by_depth = depth_strength != 0.0 or far_boost > 1.0 or depth_wave > 0.0
 	if _uses_depth():
 		_read_depth(uniforms)
+	_field_known = _uses_depth()
 
 	if behaviour == Behaviour.HUE_WARS:
 		_pass("hues", frame, frame_number, [0.0, hue_turn], _groups(size / 4 + Vector2i.ONE), false)
@@ -284,7 +293,7 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 			own = [kinds, hue_turn, 1.0 if equal_shares else 0.0]
 		Behaviour.FROST:
 			own = [seeds * 1.0e-6, melt_seconds * 60.0]
-	_pass("enter", frame, frame_number, [entry, entry_size, catch_up, start + 1.0 if fresh else 0.0, behaviour] + own, _groups(size), true, _turn.push())
+	_pass("enter", frame, frame_number, [entry, entry_size, catch_up, (start + 1.0) * (1.0 if fresh else -1.0), behaviour] + own, _groups(size))
 
 	# Where movement is strongest it takes part in every step, and elsewhere in a share of them.
 	var pace := speed * far_boost
@@ -326,11 +335,11 @@ func _move(frame: RID, number: int, size: Vector2i, steps: int, pace: float) -> 
 					var pair := _pair(number, i, jitter_reach)
 					_pass("swap", frame, number, [0.0, 0.0, jitter, 0.0, pair.x, pair.y, pair.z], groups)
 		Behaviour.SNAKES:
-			# Those on their way go along with a turn in every frame.
-			if steps > 0 or _turn.turns:
+			# Those on their way go along with the camera in every frame.
+			if steps > 0 or _turn.turns or _turn.moves:
 				var count := mini(snakes, MAX_SNAKES)
 				_pass("snakes", frame, number, [count, pattern, snake_width, snake_length, steps, rim, turn_length],
-						Vector2i((count + 63) / 64, 1), false, _turn.push(true))
+						Vector2i((count + 63) / 64, 1), false)
 		Behaviour.HUE_WARS:
 			for i in steps:
 				_pass("wars", frame, number, [kinds, threshold, disorder], groups)
@@ -344,7 +353,11 @@ func _move(frame: RID, number: int, size: Vector2i, steps: int, pace: float) -> 
 
 
 func _uses_depth() -> bool:
-	return _by_depth or keep_outlines > 0.0 or view != View.PICTURE or behaviour == Behaviour.DEPTH_FLOW \
+	return _by_depth or follow_moves or keep_outlines > 0.0 or view != View.PICTURE or _uses_slope()
+
+
+func _uses_slope() -> bool:
+	return view == View.DIRECTION or behaviour == Behaviour.DEPTH_FLOW \
 			or (behaviour == Behaviour.SNAKES and pattern == Pattern.ALONG_DEPTH)
 
 
@@ -363,8 +376,8 @@ func _read_depth(uniforms: Array[RDUniform]) -> void:
 	var grid := Vector2i((Vector2(_raster_size) / square).ceil())
 	var source := 1
 	for stage in 4:
-		# Less than a quarter of a square is no blur to speak of.
-		if (stage == 1 or stage == 2) and push[10] < 0.25:
+		# Less than a quarter of a square is no blur to speak of, and only the slope is taken from it.
+		if (stage == 1 or stage == 2) and (push[10] < 0.25 or not _uses_slope()):
 			continue
 		push[8] = stage
 		var set_of := uniforms.duplicate()
@@ -388,9 +401,8 @@ func _pair(number: int, i: int, far: int) -> Vector3i:
 
 
 ## Runs a pass over the layer. One that `turns` writes the other texture, which is the layer from then on;
-## the others write where they like in the present one, or only to the memory. `turn` is for one that
-## follows the camera's turns.
-func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Vector2i, turns := true, turn := PackedFloat32Array()) -> void:
+## the others write where they like in the present one, or only to the memory.
+func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Vector2i, turns := true) -> void:
 	var target := 1 - _now if turns else _now
 	var set_of: Array[RDUniform] = [
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, [_sampler, _layer[1 - target]]),
@@ -399,14 +411,13 @@ func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Ve
 		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 3, [_memory]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4, [_sampler, _depth_field()]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [_sampler, _field_before if _field_before.is_valid() else _no_field]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 6, [_turn.buffer]),
 	]
 	_step += 1
 	var push := PackedInt32Array([_size.x, _size.y, hash(Vector2i(number, _step)) & 0x7fffffff, _cell]).to_byte_array()
 	var floats := PackedFloat32Array(values)
 	floats.resize(12)
 	floats.append_array([keep_outlines, far_boost, 0.0 if _checking else 1.0, 1.0 if _by_depth else 0.0])
-	turn.resize(CameraTurn.PUSH_FLOATS)
-	floats.append_array(turn)
 	push.append_array(floats.to_byte_array())
 	_run(pass_name, set_of, push, groups)
 	_now = target
@@ -453,6 +464,7 @@ func _make_layer(size: Vector2i) -> void:
 			_rd.free_rid(rid)
 	_field = RID()
 	_field_before = RID()
+	_field_known = false
 	for i in 2:
 		_grids[i] = RID()
 		_layer[i] = _make_texture(RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)

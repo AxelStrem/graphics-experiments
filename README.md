@@ -1937,7 +1937,7 @@ Common to all:
   smears as you walk. With it the scene stays readable at a low `entry`.
 - `speed` is steps a frame, and `cell_px` the size of the layer's pixels; lengths are in those.
 - `start` begins with a copy of the scene, black, or its mean colour. Changing `restart`, either
-  way, begins again.
+  way, begins again. What comes into view later gets the same, once the [camera is followed](#following-the-camera).
 - Chances and speeds are for a frame, so everything goes faster at a higher frame rate.
 
 What was found:
@@ -2116,12 +2116,12 @@ the menu:
 | Far: hue wars | 1.12 | 1.2 % |
 | Far: sorting spread over time | 4.76 | 5.9 % |
 
-### Following the turns of the camera
+### Following the camera
 
 When the camera turns, the picture that the [screen medium](#screen-medium) keeps stays on the screen while the scene
-runs away under it, and the two lose each other at once. `follow_turns` moves the medium along.
-`ScreenMediumEffect` has it, for every look with and without depth, and so does `PixelCrawlEffect`. It is
-off in all scenes. In the menu it is in the settings (Tab).
+runs away under it, and the two lose each other at once. `follow_turns` moves the medium along, and `follow_moves` does
+so when the camera moves through space. `ScreenMediumEffect` has both, for every look with and without depth, and so does
+`PixelCrawlEffect`. They are off in all scenes. In the menu they are in the settings (Tab).
 
 | `follow_turns` | |
 | --- | --- |
@@ -2129,8 +2129,20 @@ off in all scenes. In the menu it is in the settings (Tab).
 | `SCROLL` | the medium moves as one, by whole cells. It fits near the middle of the screen; towards the sides the scene moves faster than that (about 2.8 times, with a field of view of 75 degrees), and it lags |
 | `BEND` | every cell moves as the scene does at its place. It fits all over; some cells are doubled or dropped, which cannot be seen in the grain |
 
-`BEND` is the better one in nearly all looks. Only turning is followed, left and right as well as up and down. What moves by walking depends
-on the distance and still smears. With an orthographic camera nothing is followed.
+`BEND` is the better one in nearly all looks. It follows left and right as well as up and down. With an orthographic camera
+nothing is followed.
+
+`follow_moves` is on or off and goes with any `follow_turns`. Each cell moves by how far away the scene is there, so walking forward, back
+and sideways, and rising, are all followed.
+
+- A place that comes out from behind something is told by the depth of the frame before, and is filled anew. Otherwise things would leave a trail
+  on what is behind them.
+- Walking forward enlarges the picture, so cells get doubled, and the grain is coarser on near things until new pixels have come in.
+- What moves by itself is not followed, nor is glass, which is not in the depth buffer.
+- The layer moves by whole cells, all rounded alike in a frame, so in a slow walk with large cells it goes in small steps.
+
+**What comes into view** at the edges, and from behind things with `follow_moves`, gets what `start` says: the scene, or black or its mean
+colour, where the scene then comes in at the pace of `entry`. The crawl always takes the scene.
 
 **How far the medium is from the scene**, in grey levels of 255, in a steady turn of 90 degrees a second in RuinsVista. The middle third
 of the width / the outer two. The last column is the same look with the camera at rest, before the turn: what the look itself changes. A
@@ -2160,14 +2172,39 @@ turn can come out below it, as what it has just brought into view is the plain s
 - The waves by depth gain nothing in numbers. Without following, places whose distance changed take the scene anew, which hides the medium
   in a turn. With it the waves go on.
 
-How it works: where a place was a frame before depends on the camera's rotation alone and not on the distance, so `camera_turn.gd` has it exactly
+**Walking**, `follow_moves` off and on, in DesertCamp, where things are near: forward at 5 m/s, and sideways at 2 m/s. At rest is the same
+start with the camera still; the view is another after walking, so it can be above the others.
+
+| | Forward, off | On | Sideways, off | On | At rest |
+| --- | --- | --- | --- | --- | --- |
+| Clusters | 47.3 / 39.7 | 38.0 / 34.0 | 33.9 / 26.6 | 28.0 / 24.7 | 30.4 / 19.9 |
+| Diffusion | 38.5 / 33.7 | 29.2 / 25.4 | 27.8 / 22.6 | 24.2 / 21.2 | 27.8 / 17.3 |
+| Falling | 22.7 / 21.9 | 9.7 / 6.4 | 15.6 / 12.6 | 5.6 / 5.4 | 6.2 / 3.8 |
+| Sliding | 36.1 / 32.8 | 25.5 / 21.9 | 28.9 / 22.8 | 21.7 / 21.4 | 25.4 / 18.5 |
+| Chaos | 38.5 / 34.2 | 28.5 / 23.9 | 28.8 / 22.6 | 23.4 / 20.2 | 28.2 / 17.0 |
+| Snakes | 48.5 / 43.2 | 27.4 / 27.9 | 37.4 / 33.2 | 26.6 / 27.3 | 28.9 / 27.3 |
+| Snakes with corners | 55.5 / 48.4 | 40.8 / 39.3 | 46.5 / 41.4 | 39.7 / 37.5 | 45.2 / 36.5 |
+| Hue wars | 45.7 / 42.6 | 29.4 / 29.6 | 35.1 / 31.0 | 23.5 / 23.2 | 24.7 / 22.2 |
+| Frost | 20.2 / 23.8 | 7.5 / 7.3 | 13.5 / 14.5 | 8.1 / 8.1 | 5.3 / 7.1 |
+| Snakes along contours | 56.3 / 48.1 | 40.3 / 38.3 | 50.1 / 42.7 | 44.9 / 40.1 | 46.1 / 37.8 |
+| Away from you | 15.0 / 14.2 | 16.0 / 14.2 | 14.5 / 17.6 | 16.7 / 18.2 | 20.7 / 16.9 |
+| Inside the outlines | 25.0 / 24.5 | 26.2 / 25.6 | 22.3 / 22.3 | 22.1 / 22.6 | 28.3 / 19.4 |
+| Sorting spread over time | 37.3 / 33.1 | 36.7 / 31.1 | 29.5 / 30.2 | 29.2 / 30.2 | 36.7 / 24.7 |
+
+- The looks with strength by depth gain little or nothing: what is near, and would move most, holds still in them and is the plain scene anyway.
+- In RuinsVista the first view is far from everything, and there walking makes no difference either way.
+- With nothing but the following at work (`STILL`, `entry` 0), a second of walking at 5 m/s leaves 9.2 / 7.9 instead of 50.9 / 41.0 in DesertCamp.
+
+How it works: where a turn takes a place depends on the camera's rotation alone and not on the distance, so `camera_turn.gd` has it exactly
 as a 3 x 3 matrix, and `medium_enter.glsl`, which reads the old layer and writes the new one anyway, reads it there. So it costs nothing that
-could be measured (0.1 ms at 1080p for the pass either way). The crawl needs a pass of its own, under 0.1 ms at 1080p and 0.1 to 0.4 at 4K, and
-8 bytes a pixel. A scroll carries what is left of a cell over to the next frame. `BEND` rounds all cells alike, with an
-offset that changes evenly from frame to frame, so that a slow turn does not drift. Snakes and eddies go along.
+could be measured (0.1 ms at 1080p for the pass either way). A movement adds a vector times 1 / distance, which the medium takes from
+`medium_depth.glsl`, for this frame and the one before. That costs about 0.1 to 0.25 ms at 1080p, and 24 bytes a cell where a look does not use
+the depth already. The crawl needs a pass of its own, under 0.1 ms at 1080p and 0.1 to 0.4 at 4K for a turn, and
+8 bytes a pixel. With `follow_moves` the whole effect took 0.6 to 0.7 ms more at 1080p, on a card that other programs were using too. A scroll carries what is left of a cell over to the next frame. `BEND` rounds all cells alike, with an
+offset that changes evenly from frame to frame, so that a slow turn does not drift. Snakes and eddies go along, the eddies with turns only.
 
 ```
-godot --path . --fixed-fps 60 -s res://Experiments/Medium/tools/turn_test.gd -- [--scene <name>] [--only <A,B>] [--part <i>/<n>] [--rate 30,90] [--axis pitch] [--shots <dir>]
+godot --path . --fixed-fps 60 -s res://Experiments/Medium/tools/turn_test.gd -- [--scene <name>] [--only <A,B>] [--part <i>/<n>] [--rate 30,90] [--axis pitch] [--moves] [--walk <m/s>] [--strafe <m/s>] [--rise <m/s>] [--shots <dir>]
 ```
 
 After editing `Experiments/Medium/camera_turn.glslinc`, delete `.godot/imported/medium_*` and `pixel_crawl*`.
