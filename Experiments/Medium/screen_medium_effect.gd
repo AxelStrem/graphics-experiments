@@ -22,6 +22,7 @@ extends PostFXEffect
 ##                                and pixels only change places. What the strength by depth lets in
 ##                                besides is off then.
 
+const CameraTurn := preload("res://Experiments/Medium/camera_turn.gd")
 const DIR := "res://Experiments/Medium/"
 const PASSES := ["enter", "hues", "swap", "fall", "flow", "snakes", "wars", "frost", "depth"]
 const MAX_SNAKES := 16384
@@ -58,6 +59,10 @@ enum View { PICTURE, STRENGTH, DIRECTION }
 ## Size of the layer's pixels, in pixels of a 1080-high frame.
 @export_range(1, 16, 1) var cell_px := 1
 @export_range(0.0, 1.0, 0.01) var amount := 1.0
+## Moves the layer along when the camera turns, so that it stays over what it came from. Scroll moves it
+## as one, which fits the middle of the screen and is too slow at the edges. Bend moves every
+## cell as the scene moves there. Walking is not made up for.
+@export var follow_turns := CameraTurn.Follow.OFF
 ## What the layer holds at first.
 @export var start := Start.SCENE
 ## Changing it, on or off, starts the layer again.
@@ -190,6 +195,7 @@ var _size := Vector2i.ZERO
 var _cell := 1
 ## The settings that start the layer again when they change.
 var _began := []
+var _turn := CameraTurn.new()
 ## Steps not yet taken, below 1, when `speed` is no whole number.
 var _due := 0.0
 ## How far a slide has come, and the eddies' clock.
@@ -238,6 +244,7 @@ func _notification(what: int) -> void:
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	_stamp("layer")
+	_turn.look(render_data)
 	super(callback_type, render_data)
 	_stamp("end")
 
@@ -255,6 +262,7 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 	var fresh := begins != _began
 	_began = begins
 	_step = 0
+	_turn.update(follow_turns, raster, _cell, frame_number)
 	# The frame is the fifth of the uniforms: PostFXEffect's copy of it.
 	var frame: RID = uniforms[4].get_ids()[1]
 	if fresh:
@@ -276,7 +284,7 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 			own = [kinds, hue_turn, 1.0 if equal_shares else 0.0]
 		Behaviour.FROST:
 			own = [seeds * 1.0e-6, melt_seconds * 60.0]
-	_pass("enter", frame, frame_number, [entry, entry_size, catch_up, start + 1.0 if fresh else 0.0, behaviour] + own, _groups(size))
+	_pass("enter", frame, frame_number, [entry, entry_size, catch_up, start + 1.0 if fresh else 0.0, behaviour] + own, _groups(size), true, _turn.push())
 
 	# Where movement is strongest it takes part in every step, and elsewhere in a share of them.
 	var pace := speed * far_boost
@@ -312,16 +320,17 @@ func _move(frame: RID, number: int, size: Vector2i, steps: int, pace: float) -> 
 			_pass("flow", frame, number, [0.0, pace, uneven, column_width, down.x, down.y, _travelled], groups)
 		Behaviour.CHAOS:
 			if swirl > 0.0 and speed > 0.0:
-				_pass("flow", frame, number, [1.0, pace * swirl, 0.0, 0.0, 0.0, 0.0, _clock * TAU, 0.0, eddy_size], groups)
+				_pass("flow", frame, number, [1.0, pace * swirl, 0.0, 0.0, 0.0, 0.0, _clock * TAU, 0.0, eddy_size, _turn.drift.x, _turn.drift.y], groups)
 			if jitter > 0.0:
 				for i in steps:
 					var pair := _pair(number, i, jitter_reach)
 					_pass("swap", frame, number, [0.0, 0.0, jitter, 0.0, pair.x, pair.y, pair.z], groups)
 		Behaviour.SNAKES:
-			if steps > 0:
+			# Those on their way go along with a turn in every frame.
+			if steps > 0 or _turn.turns:
 				var count := mini(snakes, MAX_SNAKES)
 				_pass("snakes", frame, number, [count, pattern, snake_width, snake_length, steps, rim, turn_length],
-						Vector2i((count + 63) / 64, 1), false)
+						Vector2i((count + 63) / 64, 1), false, _turn.push(true))
 		Behaviour.HUE_WARS:
 			for i in steps:
 				_pass("wars", frame, number, [kinds, threshold, disorder], groups)
@@ -379,8 +388,9 @@ func _pair(number: int, i: int, far: int) -> Vector3i:
 
 
 ## Runs a pass over the layer. One that `turns` writes the other texture, which is the layer from then on;
-## the others write where they like in the present one, or only to the memory.
-func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Vector2i, turns := true) -> void:
+## the others write where they like in the present one, or only to the memory. `turn` is for one that
+## follows the camera's turns.
+func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Vector2i, turns := true, turn := PackedFloat32Array()) -> void:
 	var target := 1 - _now if turns else _now
 	var set_of: Array[RDUniform] = [
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, [_sampler, _layer[1 - target]]),
@@ -395,6 +405,8 @@ func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Ve
 	var floats := PackedFloat32Array(values)
 	floats.resize(12)
 	floats.append_array([keep_outlines, far_boost, 0.0 if _checking else 1.0, 1.0 if _by_depth else 0.0])
+	turn.resize(CameraTurn.PUSH_FLOATS)
+	floats.append_array(turn)
 	push.append_array(floats.to_byte_array())
 	_run(pass_name, set_of, push, groups)
 	_now = target

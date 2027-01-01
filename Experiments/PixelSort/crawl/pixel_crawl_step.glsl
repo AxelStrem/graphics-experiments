@@ -46,9 +46,12 @@ void main() {
 	}
 	int step_length = int(pc.view);
 	if (step_length == 0) {
-		vec4 fresh = texelFetch(color_copy, pixel, 0);
 		float strength = strength_at(pixel);
 		vec4 held = imageLoad(kept, pixel);
+		// A turn has just brought this into view (pixel_crawl_turn.glsl). The edge takes the colours beside it, as
+		// the renderer's ambient occlusion darkens the last column of the frame.
+		ivec2 from = held.a < 0.0 ? clamp(pixel, ivec2(1), size - 2) : pixel;
+		vec4 fresh = texelFetch(color_copy, from, 0);
 		float chance = entry_for(REFRESH, min(strength * BOOST, 1.0));
 		// What held still near the camera and has moved out of the way does not stay behind.
 		chance = max(chance, (strength - held.a) * BOOST * 3.0);

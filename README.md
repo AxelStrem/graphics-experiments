@@ -2116,6 +2116,62 @@ the menu:
 | Far: hue wars | 1.12 | 1.2 % |
 | Far: sorting spread over time | 4.76 | 5.9 % |
 
+### Following the turns of the camera
+
+When the camera turns, the picture that the [screen medium](#screen-medium) keeps stays on the screen while the scene
+runs away under it, and the two lose each other at once. `follow_turns` moves the medium along.
+`ScreenMediumEffect` has it, for every look with and without depth, and so does `PixelCrawlEffect`. It is
+off in all scenes. In the menu it is in the settings (Tab).
+
+| `follow_turns` | |
+| --- | --- |
+| `OFF` | as before |
+| `SCROLL` | the medium moves as one, by whole cells. It fits near the middle of the screen; towards the sides the scene moves faster than that (about 2.8 times, with a field of view of 75 degrees), and it lags |
+| `BEND` | every cell moves as the scene does at its place. It fits all over; some cells are doubled or dropped, which cannot be seen in the grain |
+
+`BEND` is the better one in nearly all looks. Only turning is followed, left and right as well as up and down. What moves by walking depends
+on the distance and still smears. With an orthographic camera nothing is followed.
+
+**How far the medium is from the scene**, in grey levels of 255, in a steady turn of 90 degrees a second in RuinsVista. The middle third
+of the width / the outer two. The last column is the same look with the camera at rest, before the turn: what the look itself changes. A
+turn can come out below it, as what it has just brought into view is the plain scene, and the view is another by then.
+
+| | `OFF` | `SCROLL` | `BEND` | At rest |
+| --- | --- | --- | --- | --- |
+| Clusters | 28.8 / 26.2 | 18.8 / 15.3 | 17.0 / 14.4 | 11.2 / 9.3 |
+| Diffusion | 25.7 / 21.9 | 13.7 / 11.6 | 12.2 / 10.4 | 9.1 / 6.9 |
+| Falling | 17.3 / 14.5 | 5.5 / 5.2 | 1.0 / 1.3 | 3.2 / 2.0 |
+| Sliding | 25.8 / 22.4 | 13.4 / 10.5 | 10.7 / 9.4 | 10.3 / 8.1 |
+| Chaos | 26.1 / 22.7 | 15.0 / 11.6 | 13.5 / 10.2 | 9.5 / 7.2 |
+| Snakes | 37.2 / 35.2 | 21.5 / 17.2 | 17.4 / 13.4 | 22.4 / 21.2 |
+| Snakes with corners | 42.1 / 39.6 | 27.1 / 22.6 | 25.0 / 20.3 | 29.2 / 26.6 |
+| Hue wars | 36.5 / 31.4 | 13.7 / 11.7 | 4.8 / 5.9 | 12.8 / 10.9 |
+| Frost | 15.7 / 14.9 | 5.5 / 5.3 | 1.8 / 2.3 | 2.1 / 4.6 |
+| Away from you | 23.1 / 19.7 | 16.2 / 15.0 | 15.3 / 13.3 | 12.2 / 8.8 |
+| Towards you | 21.6 / 20.5 | 16.5 / 13.9 | 15.2 / 13.0 | 13.0 / 8.9 |
+| Around things | 24.1 / 20.6 | 10.4 / 9.7 | 8.2 / 6.7 | 8.2 / 5.5 |
+| Snakes along contours | 45.7 / 41.9 | 31.9 / 26.9 | 32.4 / 24.7 | 31.9 / 30.5 |
+| Waves | 7.1 / 4.8 | 7.6 / 6.7 | 7.6 / 6.7 | 11.2 / 6.4 |
+| Inside the outlines | 20.0 / 14.7 | 16.8 / 12.6 | 16.1 / 12.4 | 11.9 / 10.0 |
+| Sorting spread over time | 20.7 / 19.2 | 19.2 / 18.1 | 19.1 / 17.8 | 13.3 / 10.7 |
+
+- At 30 degrees a second the middle gains less, as the entry keeps up by itself there.
+- The crawl gains little: it takes in 40 % of the frame anew each frame, so it hardly lags, and most of its difference is the sorting.
+- The waves by depth gain nothing in numbers. Without following, places whose distance changed take the scene anew, which hides the medium
+  in a turn. With it the waves go on.
+
+How it works: where a place was a frame before depends on the camera's rotation alone and not on the distance, so `camera_turn.gd` has it exactly
+as a 3 x 3 matrix, and `medium_enter.glsl`, which reads the old layer and writes the new one anyway, reads it there. So it costs nothing that
+could be measured (0.1 ms at 1080p for the pass either way). The crawl needs a pass of its own, under 0.1 ms at 1080p and 0.1 to 0.4 at 4K, and
+8 bytes a pixel. A scroll carries what is left of a cell over to the next frame. `BEND` rounds all cells alike, with an
+offset that changes evenly from frame to frame, so that a slow turn does not drift. Snakes and eddies go along.
+
+```
+godot --path . --fixed-fps 60 -s res://Experiments/Medium/tools/turn_test.gd -- [--scene <name>] [--only <A,B>] [--part <i>/<n>] [--rate 30,90] [--axis pitch] [--shots <dir>]
+```
+
+After editing `Experiments/Medium/camera_turn.glslinc`, delete `.godot/imported/medium_*` and `pixel_crawl*`.
+
 ## Neural impostors
 
 Each mesh drawn as one camera-facing quad whose shader evaluates a small network trained

@@ -8,6 +8,7 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "res://Experiments/Tetromino/tetromino_color.glslinc"
+#include "res://Experiments/Medium/camera_turn.glslinc"
 #include "res://Experiments/Medium/medium_inc.glslinc"
 
 #define KINDS int(pc.a.x)

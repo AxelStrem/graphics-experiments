@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bl4smrr3lc8jh"
+path="res://.godot/imported/pixel_crawl_turn.glsl-d8496dc25b878f71f9c5dc0df8bd2bfa.res"
+
+[deps]
+
+source_file="res://Experiments/PixelSort/crawl/pixel_crawl_turn.glsl"
+dest_files=["res://.godot/imported/pixel_crawl_turn.glsl-d8496dc25b878f71f9c5dc0df8bd2bfa.res"]
+
+[params]
+

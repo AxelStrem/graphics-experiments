@@ -8,6 +8,7 @@
 layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
 
 #include "res://Experiments/Tetromino/tetromino_color.glslinc"
+#include "res://Experiments/Medium/camera_turn.glslinc"
 #include "res://Experiments/Medium/medium_inc.glslinc"
 
 struct Snake {
@@ -67,6 +68,17 @@ void main() {
 		return;
 	}
 	Snake s = snakes[id];
+	if (turned(pc.turn) && s.left > 0.0) {
+		// Goes along with the layer.
+		vec2 ahead = turn_place(s.place + towards(s.heading), pc.turn);
+		s.place = turn_place(s.place, pc.turn);
+		ahead -= s.place;
+		if (!inside(ivec2(floor(s.place)))) {
+			s.left = 0.0;
+		} else if (dot(ahead, ahead) > 1.0e-6) {
+			s.heading = atan(ahead.y, ahead.x);
+		}
+	}
 	if (s.left <= 0.0) {
 		vec3 r = random3(ivec2(id, 0), pc.seed);
 		vec3 q = random3(ivec2(id, 1), pc.seed);

@@ -2,7 +2,7 @@
 #version 450
 
 // The first pass of a frame: lets some of the frame's pixels into the layer, each into its own
-// place, and starts the layer. Then what passes with time, by behaviour. The fourth channel of
+// place, and starts the layer. What is in it moves along when the camera turns. Then what passes with time, by behaviour. The fourth channel of
 // a cell is, for
 //   FALL       0 at rest, 1 falling, 2 settled
 //   HUE_WARS   its kind
@@ -12,6 +12,7 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "res://Experiments/Tetromino/tetromino_color.glslinc"
+#include "res://Experiments/Medium/camera_turn.glslinc"
 #include "res://Experiments/Medium/medium_inc.glslinc"
 #include "res://Experiments/Medium/medium_hues.glslinc"
 #include "res://Experiments/Medium/depth_entry.glslinc"
@@ -35,8 +36,12 @@ void main() {
 	if (!inside(cell)) {
 		return;
 	}
-	vec3 seen = frame_at(cell);
-	vec4 own = START == 0 ? old_at(cell) : vec4(0.0);
+	// The renderer's ambient occlusion darkens the last column of the frame. In a turn such columns would
+	// move in and stay as lines, so then the edge takes the colours beside it.
+	vec3 seen = frame_at(turned(pc.turn) ? clamp(cell, ivec2(1), pc.size - 2) : cell);
+	// Where what is here now was a frame before.
+	ivec2 from = turn_cell(cell, pc.turn);
+	vec4 own = START == 0 ? old_at(from) : vec4(0.0);
 	bool enters = START == 1;
 	if (START == 2) {
 		// Cells of no kind yet, so that the wars have sides from the start.
@@ -54,7 +59,7 @@ void main() {
 	float entry = CLEARS ? entry_for(ENTRY, strength) : ENTRY;
 	if (CLEARS && START == 0 && (OUTLINE > 0.0 || BY_DEPTH)) {
 		vec4 now = depth_at(cell);
-		vec4 before = texelFetch(depth_before, min(cell, textureSize(depth_before, 0) - 1), 0);
+		vec4 before = texelFetch(depth_before, clamp(from, ivec2(0), textureSize(depth_before, 0) - 1), 0);
 		// When something else has come to be here, the pixels of what was here do not stay behind.
 		bool other = OUTLINE > 0.0 && abs(now.w - before.w) > OUTLINE * min(now.w, before.w);
 		// Nor do those of something near that held still and has moved out of the way.
@@ -69,6 +74,12 @@ void main() {
 	if (CLEARS && taken && random3(cell, pc.seed + 8u).x < pow(1.0 - strength, 4.0)) {
 		taken = false;
 		own.a = 0.0;
+	}
+	// What a turn has just brought into view is not in the layer yet.
+	if (START == 0 && !inside(from)) {
+		entry = 1.0;
+		own.a = 0.0;
+		taken = false;
 	}
 	if (START != 1 && !taken) {
 		// The more a cell differs from the frame, the likelier it is let in.

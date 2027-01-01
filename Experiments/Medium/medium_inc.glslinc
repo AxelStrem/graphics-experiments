@@ -1,6 +1,6 @@
 // What the passes of the screen medium share: the bindings and push constant that
 // ScreenMediumEffect._pass fills, random numbers, and the kinds of the hue wars. Include it
-// after res://Experiments/Tetromino/tetromino_color.glslinc: Godot takes no include inside another.
+// after res://Experiments/Tetromino/tetromino_color.glslinc and camera_turn.glslinc: Godot takes no include inside another.
 //
 // The layer holds Oklab colours, which every behaviour compares, and in its fourth channel
 // what the behaviour keeps for a cell: see medium_enter.glsl. A pass reads `old` and writes
@@ -23,6 +23,7 @@ layout(push_constant, std430) uniform PushConstant {
 	vec4 b;
 	vec4 c;
 	vec4 d;
+	vec4 turn[3]; // how the camera has turned (camera_turn.glslinc)
 } pc;
 
 // The jump in depth that pixels do not cross, as a share; 0 lets them.

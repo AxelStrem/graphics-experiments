@@ -8,6 +8,7 @@ extends PostFXEffect
 ## The PIXELSORT_ variables of pixel_sorter.gd work here too, but there is no sort to check.
 
 const PixelSorter := preload("res://Experiments/PixelSort/pixel_sorter.gd")
+const CameraTurn := preload("res://Experiments/Medium/camera_turn.gd")
 const DIR := "res://Experiments/PixelSort/crawl/"
 const PASSES := ["copy", "steps", "write", "end"]
 
@@ -27,6 +28,10 @@ enum Along { COLUMNS, ROWS }
 @export_range(0.0, 1.0, 0.005) var low := 0.0
 @export_range(0.0, 1.0, 0.005) var high := 1.0
 @export_range(0.0, 1.0, 0.01) var amount := 1.0
+## Moves the picture along when the camera turns, so that it stays over what it came from. Scroll moves it
+## as one, which fits the middle of the screen and is too slow at the edges. Bend moves every
+## pixel as the scene moves there. Walking is not made up for.
+@export var follow_turns := CameraTurn.Follow.OFF
 
 @export_group("Strength by depth")
 ## Above 0, near things hold still and look as they are, and what is far runs; below 0 the other way
@@ -41,6 +46,9 @@ enum Along { COLUMNS, ROWS }
 
 var _sorter := PixelSorter.new()
 var _kept: RID
+## What a turn is written to, which then is the kept one; only there while turns are followed.
+var _spare: RID
+var _turn := CameraTurn.new()
 var _size := Vector2i.ZERO
 var _ready := false
 
@@ -65,35 +73,50 @@ func _get_params() -> PackedFloat32Array:
 
 func _notification(what: int) -> void:
 	# The method calls of the script are gone by now. The sorter frees its own.
-	if what == NOTIFICATION_PREDELETE and _rd and _kept.is_valid():
-		_rd.free_rid(_kept)
+	if what == NOTIFICATION_PREDELETE and _rd:
+		for rid in [_kept, _spare]:
+			if rid.is_valid():
+				_rd.free_rid(rid)
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	_sorter.stamp("copy")
+	_turn.look(render_data)
 	super(callback_type, render_data)
 	_sorter.stamp("end")
 
 
-func _before_render(size: Vector2i, uniforms: Array[RDUniform], _frame_number: int) -> void:
+func _before_render(size: Vector2i, uniforms: Array[RDUniform], frame_number: int) -> void:
 	if not _ready:
-		_ready = _sorter.setup(_rd, _load_shader, {"step": DIR + "pixel_crawl_step.glsl"})
+		_ready = _sorter.setup(_rd, _load_shader, {
+			"step": DIR + "pixel_crawl_step.glsl", "turn": DIR + "pixel_crawl_turn.glsl"})
 		_failed = not _ready
 	if _failed:
 		return
-	if size != _size:
+	_turn.update(follow_turns, size, 1, frame_number)
+	var resized := size != _size
+	if resized:
 		_size = size
 		if _kept.is_valid():
 			_rd.free_rid(_kept)
-		var format := RDTextureFormat.new()
-		format.width = size.x
-		format.height = size.y
-		format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
-		format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
-		_kept = _rd.texture_create(format, RDTextureView.new())
-		_rd.texture_clear(_kept, Color.BLACK, 0, 1, 0, 1)
+		_kept = _make_picture()
+	if _spare.is_valid() and (resized or follow_turns == CameraTurn.Follow.OFF):
+		_rd.free_rid(_spare)
+		_spare = RID()
 	_sorter.log_times("%d" % steps, size)
 	_sorter.stamp("steps")
+	if _turn.turns and not resized:
+		if not _spare.is_valid():
+			_spare = _make_picture()
+		var turn := _turn.push()
+		turn.append_array([size.x, size.y, 0.0, 0.0])
+		_sorter.dispatch("turn", [
+			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, [_kept]),
+			_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, [_spare]),
+		] as Array[RDUniform], turn.to_byte_array(), Vector2i((size.x + 7) / 8, (size.y + 7) / 8))
+		var moved := _spare
+		_spare = _kept
+		_kept = moved
 	var with_kept := uniforms + _get_extra_uniforms(0)
 	var groups := Vector2i((size.x + 7) / 8, (size.y + 7) / 8)
 	var reach := maxi(roundi(reach_px * size.y / 1080.0), 1)
@@ -103,6 +126,18 @@ func _before_render(size: Vector2i, uniforms: Array[RDUniform], _frame_number: i
 		push[16] = i
 		_sorter.dispatch("step", with_kept, push.to_byte_array(), groups)
 	_sorter.stamp("write")
+
+
+## As large as the frame, and black.
+func _make_picture() -> RID:
+	var format := RDTextureFormat.new()
+	format.width = _size.x
+	format.height = _size.y
+	format.format = RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+	var rid := _rd.texture_create(format, RDTextureView.new())
+	_rd.texture_clear(rid, Color.BLACK, 0, 1, 0, 1)
+	return rid
 
 
 func _get_extra_uniforms(_view: int) -> Array[RDUniform]:

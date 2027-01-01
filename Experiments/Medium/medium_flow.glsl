@@ -9,6 +9,7 @@
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "res://Experiments/Tetromino/tetromino_color.glslinc"
+#include "res://Experiments/Medium/camera_turn.glslinc"
 #include "res://Experiments/Medium/medium_inc.glslinc"
 
 // Cells a frame.
@@ -19,6 +20,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // Slides: how far the frames have come, in cells at full speed. Eddies: seconds or so.
 #define TIME pc.b.z
 #define EDDY pc.c.x
+// How far the camera's turns have moved the scene, in cells: the eddies go along.
+#define DRIFT pc.c.yz
 // Whether the strength differs from place to place.
 #define BY_DEPTH (pc.d.w > 0.5)
 
@@ -66,7 +69,7 @@ void main() {
 	} else if (pc.a.x > 1.5) {
 		way = depth_at(cell).xy * SPEED;
 	} else {
-		vec2 p = vec2(cell) / EDDY;
+		vec2 p = (vec2(cell) - DRIFT) / EDDY;
 		const float d = 0.05;
 		float here = hill(p, TIME);
 		vec2 slope = vec2(hill(p + vec2(d, 0.0), TIME) - here, hill(p + vec2(0.0, d), TIME) - here) / d;
