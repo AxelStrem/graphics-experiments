@@ -278,7 +278,7 @@ func _put(title: String) -> void:
 	p.first_pass = true
 	_thing._first = RayMarchFirst.new(_thing, mat, p.first_material(box))
 	_thing.add_child(_thing._first)
-	RenderingServer.viewport_set_measure_render_time(_thing._first.get_viewport_rid(), true)
+	RenderingServer.viewport_set_measure_render_time(_thing._first.get_atlas().get_viewport_rid(), true)
 
 
 func _show(what: String) -> void:
@@ -352,7 +352,7 @@ func _cost(title: String, away: float) -> void:
 			_show(case[0])
 			ViewScaling.apply(_vp, "off" if case[1] == 1.0 else "fsr1", case[1])
 			var key: String = case[0] + ("" if case[1] == 1.0 else ", FSR 1 at %.2f" % case[1])
-			var its: Array = [_first] if "fill" in case[0] else [_thing._first] if "first pass" in case[0] else []
+			var its: Array = [_first] if "fill" in case[0] else [_thing._first.get_atlas()] if "first pass" in case[0] else []
 			var ms := await _time([_vp] + its)
 			if round > 0:
 				results.get_or_add(key, []).append(ms)

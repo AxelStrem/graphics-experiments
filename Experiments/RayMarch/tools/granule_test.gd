@@ -380,7 +380,7 @@ func _put(title: String) -> void:
 		longest = maxi(longest, Time.get_ticks_usec() - before)
 	print("granule_test: %s, the granule is there %d ms after it was asked for, the longest frame took %d ms" % [title, (Time.get_ticks_usec() - asked) / 1000, longest / 1000])
 	_save_granule(_thing.get_granule()._picture.shape.get_image(), _thing.get_granule()._picture.most, title)
-	RenderingServer.viewport_set_measure_render_time(_thing.get_granule().get_viewport_rid(), true)
+	RenderingServer.viewport_set_measure_render_time(_thing.get_granule().get_atlas().get_viewport_rid(), true)
 	# The first pass, with the formula and with the granule.
 	var formula := Shader.new()
 	formula.code = "shader_type canvas_item;\nrender_mode unshaded, blend_disabled;\n#define LIFE_%s\n#include \"res://Experiments/RayMarch/life_first.gdshaderinc\"\n" % kind
@@ -677,6 +677,62 @@ func _check() -> int:
 	one.get_granule().first_pass = true
 	beside.free()
 
+	# Many at once share one picture. The camera is in the box of the third, above its slope, and others are partly beside the view or behind it.
+	var crowd: Array[FractalObject] = []
+	_cam.global_transform = Transform3D(Basis(), Vector3(0.45, 0.72, 1.9)).looking_at(Vector3(0, 0.25, -0.6))
+	for i in 14:
+		var title: String = ["life_cauliflower", "life_sunflower", "life_romanesco", "life_pine_cone"][i % 4]
+		var o := _grown(title, 0.0)
+		o.position += Vector3((i % 5 - 2) * 1.2, 0.0, 1.3 - 1.2 * (i / 5))
+		o.rotation.y = 0.0 if i == 2 else float(i)
+		crowd.append(o)
+	for o in crowd:
+		await _until_ready(o)
+	one.visible = false
+	var atlas := crowd[0].get_granule().get_atlas()
+	hold.call("there is one picture for all of a view", crowd.all(func(o: FractalObject) -> bool: return o.get_granule().get_atlas() == atlas)
+			and _vp.get_children(true).filter(func(n: Node) -> bool: return n is RayMarchFirstAtlas).size() == 1)
+	var passes := func(on: bool) -> void:
+		for o in crowd:
+			o.get_granule().first_pass = on
+	passes.call(false)
+	var bare_crowd := await _picture(8)
+	for o in crowd:
+		o.visible = false
+	var no_crowd := await _picture(8)
+	for o in crowd:
+		o.visible = true
+	hold.call("a crowd is in sight, one of it all round the camera", crowd[2].get_aabb().has_point(crowd[2].to_local(_cam.global_position))
+			and _blocks_changed(bare_crowd, no_crowd) > FULL.x * FULL.y / 16 / 4, "%d blocks" % _blocks_changed(bare_crowd, no_crowd))
+	passes.call(true)
+	for views: int in [RayMarchFirstAtlas.VIEWS, 1]:
+		atlas.views = views
+		var crowded := await _picture(12)
+		var overlaps := 0
+		var drawn := crowd.filter(func(o: FractalObject) -> bool: return o.get_granule().is_drawn())
+		for i in drawn.size():
+			for k in i:
+				var pair: Array = [drawn[i], drawn[k]].map(func(o: FractalObject) -> Rect2i: return Rect2i(o.get_granule().corner, o.get_granule().rect.size))
+				overlaps += int((pair[0] as Rect2i).intersects(pair[1]))
+		var gone_blocks := _blocks_changed(bare_crowd, crowded)
+		var all_in := atlas.left_out == 0 if views > 1 else atlas.left_out > 0
+		hold.call("a crowd's first passes miss nothing" + ("" if views > 1 else ", nor with too little room for all"), drawn.size() > 1 and overlaps == 0 and all_in and gone_blocks < 20,
+				"%d drawn, %d left out, %d overlap, %.1f%% of the pixels changed, %d whole blocks" % [drawn.size(), atlas.left_out, overlaps, _changed(bare_crowd, crowded, no_crowd), gone_blocks])
+	atlas.views = RayMarchFirstAtlas.VIEWS
+	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	await _frames(2)
+	hold.call("an orthogonal camera has none", atlas.drawn_forms == 0 and not crowd.any(func(o: FractalObject) -> bool: return o.get_granule().is_drawn()))
+	_cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_vp.size = FULL / 2
+	await _frames(4)
+	hold.call("it goes by the view's size", atlas.size == FULL / 6 * RayMarchFirstAtlas.VIEWS and atlas.drawn_forms > 1, "%s" % atlas.size)
+	_vp.size = FULL
+	for o in crowd:
+		o.free()
+	await _frames(2)
+	hold.call("with none left nothing is drawn", atlas.drawn_forms == 0 and atlas.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	one.visible = true
+
 	one.set_carved_parameter(0, "bud_size", 0.24)
 	# It asks at the end of a frame, for all that has changed in it.
 	await _frames(2)
@@ -782,7 +838,7 @@ func _cost(title: String, away: float) -> void:
 			_show(case[0])
 			ViewScaling.apply(_vp, "off" if case[1] == 1.0 else "fsr1", case[1])
 			var key: String = case[0] + ("" if case[1] == 1.0 else ", FSR 1 at %.2f" % case[1])
-			var pass_of: SubViewport = _thing.get_granule() if _title.begins_with("life_") else _first
+			var pass_of: SubViewport = _thing.get_granule().get_atlas() if _title.begins_with("life_") else _first
 			var ms := await _time([_vp, pass_of] if "first pass" in case[0] else [_vp])
 			var alone := _ms([pass_of]) if "first pass" in case[0] else 0.0
 			if round > 0:

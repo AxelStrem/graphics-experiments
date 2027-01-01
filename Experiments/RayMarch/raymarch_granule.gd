@@ -9,9 +9,9 @@ extends RayMarchFirst
 
 ## The picture's side in texels.
 const TEXELS := 512
-## Its first pass pays from a smaller size on. But each costs about 0.2 ms whatever its size, so a scene full of small things
-## is dearer with one for each.
-const LEAST_WITH_PICTURE := 0.6
+## Its first pass pays from a smaller size on, in a scene full of them. One thing alone loses up to 0.1 ms by it below the view's
+## height. At 0.2 a scene gained no more, and the CPU had a third more to lay out.
+const LEAST_WITH_PICTURE := 0.3
 
 ## The thing has been given the shaders that read the picture, or another picture.
 signal shown

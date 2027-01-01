@@ -4548,7 +4548,7 @@ The medians of rounds that take all in turn, on a shared and hot GPU: compare th
 
 From close by, rays spend much of their time on the way to the thing. With `first_pass` in a `RayMarchLifePreset`, a picture a third of
 the size each way first finds how far all the rays near each other may go at once (`raymarch_first.gd`, `life_first.gdshaderinc`,
-`granule_first.gdshaderinc`), and the full rays start there. It works beside a wrap too. It is on for `life_lotus`, `life_succulent`, `life_vine`,
+`granule_first.gdshaderinc`), and the full rays start there. The passes of all things in a view are drawn in one picture (`raymarch_first_atlas.gd`). It works beside a wrap too. It is on for `life_lotus`, `life_succulent`, `life_vine`,
 `life_seahorse`, `life_sea_dragon`, `life_ammonite`, `life_tendril`, `life_dragon_tail`, `life_romanesco`, `life_fern`, `life_fern_night`, `life_basilisk`, `life_cauliflower`,
 `life_broccoli`, `life_sunflower`, `life_allium` and `life_pine_cone`; the default is off. Fur, and a `CREATURE` with a `skin`, cannot have it.
 
@@ -4575,6 +4575,8 @@ The GPU was hot and shared with other work: compare within a row. Two timings of
 - **Fewer pieces go missing**, as rays no longer use up their steps on the way.
 - **Only from close by.** It is drawn from where the thing is 1.6 times as large as the view is high (`LEAST`). Where a form only just fills the
   view, the pass cost as much as it saved, or up to 40% more, beside a wrap most of all.
+- **In one picture** each thing has a rectangle, as large as its box is on the screen at a third of the size, laid out anew in each frame. It has room for nine times the whole view (16 MB at 1080p);
+  what finds none is marched without a pass. That changed what a hundred cost, not one: timed again, the limit stays.
 - **It goes by `trap.z` as the march does**: the distance is that of the nearest arms alone, and that says how far the others are at least.
 - **Without it, for a reason:** `life_buds_ember` saves 5%, `life_pangolin` 6%, the furs 2 to 6%, `life_glowchain` 12% from 0.4 m but loses 17% in its box, `life_hydra` and
   `life_jelly` gain nothing sure from 0.4 m. `life_anemone` and `life_colony` lose more pieces with it (9 places for 5, 48 for 20); `life_crawler` too (2 for 1).
@@ -4748,7 +4750,7 @@ The two walls there show the tiles of the trial, which do not pay (below).
 - **It is drawn when the game runs** (`raymarch_granule.gd`), once for all things of the same shape, and again if the shape changes. Until it is there the thing is marched as without.
   The frame that reads it back takes about 0.05 to 0.1 s, a head's up to 0.2 s. The very first time on a machine, compiling the shader for a head's picture takes about 3 s more.
 - **The first pass** (`life_first.gdshaderinc`, `granule_first.gdshaderinc`), at a third of the size each way, follows a ray for all the pixels it covers, as far as nothing is near. The full rays
-  start there. It is drawn only while the thing is at least 0.6 times as large as the view is high. Forms without granules can have one of their own (above).
+  start there. It is drawn only while the thing is at least 0.3 times as large as the view is high: that is for scenes full of them, and one alone loses up to 0.1 ms by it until it fills the view. Forms without granules can have one of their own (above).
 - **The seams** between buds are about a pixel wide when marched, however near one is. So they are drawn into each mipmap, as wide as its texels (`granule_seam`).
 - **No wrap** (`wrap_texels`) goes with it, and in the editor all is marched.
 
@@ -4826,7 +4828,18 @@ GPU ms at 1080p on an RTX 3090, the middle of three places on the path, all ways
 
 - **Shadows cost more than the picture**: each form is marched once more for the sun, and FSR 1 saves nothing there. With `shadows` at `SIMPLE` a few balls, an egg, a disc or a cone cast it
   (`raymarch_shadow.gd`), for forms of the kinds `HEAD` and `BUDS`. The small shadows of the bumps on each other are gone; a flat romanesco's is plainly a cone's.
-- **A first pass costs about 0.2 ms, however small.** With one for each of a hundred forms in sight they took 17 to 20 ms, and saved about as much. So they begin at 0.6 of the view's height, not at 0.2.
+- **First passes share one picture** (`raymarch_first_atlas.gd`). With a viewport for each, one cost 0.1 to 0.2 ms however small, and those of all near forms as much as they saved. Now they begin at
+  0.3 of the view's height, not at 0.6, and whole frames are 7 to 9% shorter. Laying out about 60 of them takes 2 to 2.5 ms of the CPU's time, on a busy machine.
+
+  | ms, three places on the path, 1080p | the picture | passes | whole frame |
+  |---|---|---|---|
+  | no first passes | 28.6, 22.1, 20.6 | 0 | 29.8, 24.2, 22.1 |
+  | a viewport for each, from 0.2 (80 to 97 forms) | 19.1, 16.7, 16.5 | 14.4, 8.2, 8.7 | 37.3, 29.6, 26.3 |
+  | a viewport for each, from 0.6 (about 20) | 26.8, 20.5, 19.6 | 1.9, 1.8, 1.9 | 30.2, 24.4, 22.9 |
+  | one picture, from 0.2 (75 to 91) | 22.9, 18.6, 18.1 | 2.8, 2.0, 1.8 | 27.2, 21.9, 21.3 |
+  | **one picture, from 0.3 (56 to 63)** | 23.3, 18.9, 19.2 | 2.4, 1.9, 1.7 | 27.5, 22.2, 21.5 |
+
+  Go by the whole frame: the rays take equally many steps with either way at the same limit, yet with a viewport for each the picture's own time reads lower.
 - **All copies of a form share one picture**, whatever their size, colours and seed.
 
 ### A small relief on smooth skin

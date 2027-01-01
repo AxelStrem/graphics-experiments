@@ -7,14 +7,16 @@ uniform int first_steps = 48;
 uniform vec3 seen_eye;
 uniform mat3 seen_axes;
 uniform vec2 seen_wide;
+// Which part of the view is drawn here: its corner, and its size.
+uniform vec4 seen_part = vec4(0.0, 0.0, 1.0, 1.0);
 // A pixel's width at a distance of 1: the full picture's.
 uniform float seen_pixel;
 
 void fragment() {
-	vec3 way = seen_axes * vec3((UV * 2.0 - 1.0) * seen_wide, 1.0);
+	vec3 way = seen_axes * vec3(((seen_part.xy + UV * seen_part.zw) * 2.0 - 1.0) * seen_wide, 1.0);
 	vec3 rd = normalize(way);
 	// To the farthest corner of what the ray stands for, and a little more.
-	float wide = 0.75 * length(2.0 * seen_wide * vec2(dFdx(UV.x), dFdy(UV.y)));
+	float wide = 0.75 * length(2.0 * seen_wide * seen_part.zw * vec2(dFdx(UV.x), dFdy(UV.y)));
 	vec3 safe = mix(rd, vec3(1e-6), lessThan(abs(rd), vec3(1e-6)));
 	vec3 to_front = (-sign(safe) * FIRST_HULL - seen_eye) / safe;
 	vec3 to_back = (sign(safe) * FIRST_HULL - seen_eye) / safe;

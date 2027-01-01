@@ -845,19 +845,28 @@ func _cost() -> void:
 
 
 func _measure_wraps(all: Array) -> void:
+	for of in _passes_of(all):
+		RenderingServer.viewport_set_measure_render_time(of.get_viewport_rid(), true)
+
+
+## The viewports that draw the wraps and the first passes of these: all first passes in a view share one.
+func _passes_of(all: Array) -> Array[SubViewport]:
+	var found: Array[SubViewport] = []
 	for o: Node in all:
-		for of: SubViewport in [o._wrap, o._first] if o is FractalObject else []:
-			if of != null:
-				RenderingServer.viewport_set_measure_render_time(of.get_viewport_rid(), true)
+		if not o is FractalObject:
+			continue
+		for of: SubViewport in [o._wrap, o._first.get_atlas() if o._first != null else null]:
+			if of != null and not of in found:
+				found.append(of)
+	return found
 
 
 ## What the wraps and the first passes that were drawn took, in GPU ms.
 func _wraps_ms(all: Array) -> float:
 	var ms := 0.0
-	for o: Node in all:
-		for of: SubViewport in [o._wrap, o._first] if o is FractalObject else []:
-			if of != null and of.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
-				ms += RenderingServer.viewport_get_measured_render_time_gpu(of.get_viewport_rid())
+	for of in _passes_of(all):
+		if of.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			ms += RenderingServer.viewport_get_measured_render_time_gpu(of.get_viewport_rid())
 	return ms
 
 
@@ -1104,7 +1113,7 @@ func _check_first_pass() -> void:
 		var h := p.hull_size
 		_look(stage[1], Vector3(0.6, 1.2, 0.8) * h, Vector3(0, 0.42, 0) * h, 75.0)
 		await _picture(vp)
-		_holds("%s has a first pass, which is not drawn for one that is not close" % title, o._first != null and o._first.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+		_holds("%s has a first pass, which is not drawn for one that is not close" % title, o._first != null and not o._first.is_drawn())
 		for way: String in ["", " with FSR 1", " turned and scaled", " from within its box"]:
 			ViewScaling.apply(vp, "fsr1" if "FSR" in way else "off", 0.5 if "FSR" in way else 1.0)
 			o.transform = Transform3D(Basis(), Vector3(0, h.y * 0.5, 0))

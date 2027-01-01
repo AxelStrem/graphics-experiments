@@ -82,22 +82,30 @@ float wrap_room(vec3 p) {
 #endif
 
 #ifdef FIRST_PASS
-// What that pass found, and from where: the camera in the box's own units, its axes (right, down, ahead), and half of
-// the view's width at a distance of 1. RayMarchFirst tells them.
+// What that pass found, in a picture that it shares with those of other things, and from where. RayMarchFirst.show_from() tells it.
 uniform sampler2D first_pass : filter_nearest, repeat_disable;
 uniform bool first_drawn = false;
-uniform vec3 first_eye;
-uniform mat3 first_axes;
-uniform vec2 first_wide = vec2(1.0);
+uniform vec4 first_told[6];
+// The camera in the box's own units, its axes (right, down, ahead), and half of the view's width at a distance of 1.
+#define first_eye first_told[0].xyz
+#define first_axes mat3(first_told[1].xyz, first_told[2].xyz, first_told[3].xyz)
+#define first_wide vec2(first_told[1].w, first_told[2].w)
+// Which texels of a pass of the whole view there are, how many that would have, and where they are in the picture.
+#define first_from first_told[4].xy
+#define first_whole first_told[4].zw
+#define first_size first_told[5].xy
+#define first_corner first_told[5].zw
 
 // How far a ray from `eye` may go at once. It is looked up by its direction, so that a second camera takes nothing wrong from it.
 float first_room(vec3 eye, vec3 rd) {
 	vec3 q = rd * first_axes;
 	vec2 uv = q.xy / (max(q.z, 1e-4) * first_wide) * 0.5 + 0.5;
-	if (!first_drawn || q.z <= 0.0 || any(notEqual(uv, clamp(uv, 0.0, 1.0))) || distance(eye, first_eye) > 1e-4 * (1.0 + length(eye))) {
+	vec2 texel = floor(uv * first_whole) - first_from;
+	// Beside its own texels are another thing's.
+	if (!first_drawn || q.z <= 0.0 || any(lessThan(texel, vec2(0.0))) || any(greaterThanEqual(texel, first_size)) || distance(eye, first_eye) > 1e-4 * (1.0 + length(eye))) {
 		return 0.0;
 	}
-	return textureLod(first_pass, uv, 0.0).r;
+	return texelFetch(first_pass, ivec2(first_corner + texel), 0).r;
 }
 #endif
 
