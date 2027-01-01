@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://w6p3me5gypgf"
+path="res://.godot/imported/medium_cells.glsl-ca4b80fb6d8c0b8bc30d93d52c317d01.res"
+
+[deps]
+
+source_file="res://Experiments/Medium/medium_cells.glsl"
+dest_files=["res://.godot/imported/medium_cells.glsl-ca4b80fb6d8c0b8bc30d93d52c317d01.res"]
+
+[params]
+

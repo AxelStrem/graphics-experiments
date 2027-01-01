@@ -323,7 +323,7 @@ the capture runs the new one.
 | Pixel sorting, masked grains | `Experiments/PixelSort/pixel_sort_effect.gd` | `Scenes/Experiments/PixelSortMasked/` | `Screenshots/pixel_sort_masked/` |
 | Pixel sorting, fitted cells | `Experiments/PixelSort/fitted/pixel_sort_fitted_effect.gd` | `Scenes/Experiments/PixelSortFitted/` | `Screenshots/pixel_sort_fitted/` |
 | Pixel sorting, spread over time | `Experiments/PixelSort/crawl/pixel_crawl_effect.gd` | `Scenes/Experiments/PixelSortCrawl/` | `Screenshots/pixel_sort_crawl/` |
-| Screen medium | `Experiments/Medium/screen_medium_effect.gd` | `Scenes/Experiments/MediumCluster/`, `MediumDiffuse/`, `MediumFall/`, `MediumSlide/`, `MediumChaos/`, `MediumSnakes/`, `MediumCorners/`, `MediumHueWars/`, `MediumFrost/` | `Screenshots/medium_cluster/` and so on, RuinsVista alone; `medium_looks.jpg` |
+| Screen medium | `Experiments/Medium/screen_medium_effect.gd` | `Scenes/Experiments/MediumCluster/`, `MediumDiffuse/`, `MediumFall/`, `MediumSlide/`, `MediumChaos/`, `MediumSnakes/`, `MediumCorners/`, `MediumHueWars/`, `MediumFrost/`, `MediumCells/`, `MediumCellsGradient/` | `Screenshots/medium_cluster/` and so on, RuinsVista alone; `medium_looks.jpg`, `medium_cells_looks.jpg` |
 | Screen medium by depth | `Experiments/Medium/screen_medium_effect.gd`, `Experiments/PixelSort/crawl/pixel_crawl_effect.gd` | `Scenes/Experiments/MediumDepthFarther/`, `MediumDepthNearer/`, `MediumDepthAround/`, `MediumDepthContours/`, `MediumDepthWave/`, `MediumOutlines/`, `MediumFarCluster/`, `MediumFarDiffuse/`, `MediumFarFall/`, `MediumFarSlide/`, `MediumFarChaos/`, `MediumFarSnakes/`, `MediumFarCorners/`, `MediumFarHueWars/`, `PixelSortCrawlFar/` | `Screenshots/medium_depth_farther/` and so on, a clip of DesertCamp each; `medium_depth_looks.jpg` |
 | Neural impostors | `Experiments/NeuralImpostor/` (see below) | `Scenes/Experiments/NeuralImpostor/`, `NeuralImpostorW32/`, `NeuralImpostorVnet/` (PropShowcase) | `Screenshots/neural_impostor/`, `neural_impostor_w32/`, `neural_impostor_convdepth/`, `neural_impostor_variants/`, `neural_impostor_vnet/` |
 
@@ -1904,7 +1904,7 @@ pixel out of order. After editing a `.glslinc` here, delete `.godot/imported/pix
 A layer between the viewer and the scene (`ScreenMediumEffect`). It keeps a picture of its own
 from frame to frame and shows that instead of the scene. Each frame a random share of the scene's pixels, as
 the effects before it left them, gets into the layer, each into its own place. From then on
-they live by the layer's rules. `Screenshots/medium_looks.jpg` shows all the looks.
+they live by the layer's rules. `Screenshots/medium_looks.jpg` shows the looks, and `medium_cells_looks.jpg` the two with cells.
 
 ```
 godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumCluster --set speed=8.0 --set reach=4 --set breath_seconds=4.0 --set cell_px=2 --set entry=0.01 --set catch_up=0.2
@@ -1916,6 +1916,8 @@ godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Me
 godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumCorners --set behaviour=5 --set entry=0.01 --set pattern=0 --set snake_width=7.0 --set snake_length=160.0 --set snakes=1500
 godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumHueWars --set behaviour=6 --set entry=0.004 --set catch_up=0.5 --set speed=0.5
 godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumFrost --set behaviour=7 --set entry=0.05 --set catch_up=0.5 --set cell_px=3 --set speed=0.4
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumCells --set behaviour=9 --set speed=1.0
+godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Medium/screen_medium_effect.gd res://Scenes/Experiments/MediumCellsGradient --set behaviour=9 --set speed=1.0 --set fill=1 --set curve=0.6
 ```
 
 | `behaviour` | What the pixels do | Its settings |
@@ -1928,6 +1930,7 @@ godot --headless --path . -s res://Tools/apply_postfx.gd -- res://Experiments/Me
 | `SNAKES` | lines crawl over the layer and paint it in the colour of the place they started from | `pattern`: right-angled corners, waves, spirals, or `SAME_COLOUR`, which keeps to what is of the snake's colour and so draws the scene; `snakes`, `snake_width`, `snake_length`, `rim` |
 | `HUE_WARS` | each kind of hue beats the next in a circle: a pixel with enough neighbours of the kind that beats it takes their colour | `kinds`, `threshold`, `disorder`, `equal_shares`, `hue_turn` |
 | `FROST` | snowflakes grow over whatever is of one colour in the scene, and melt | `seeds`, `tolerance`, `melt_seconds`, `shine` |
+| `CELLS` | Voronoi cells round points that wander over the screen, each in a colour of its own: see "Wandering cells" below | `points`, `move_distance`, `travel_seconds`, `rest_seconds`, `curve`, `colour_speed`, `refresh`, `fill`, `gap`, `gap_look`, `evenness` |
 
 Common to all:
 
@@ -1998,6 +2001,27 @@ from frame to frame as at a walk with 60: the smears are much longer than in the
 
 Sliding and chaos carry their grain along every frame, so they shimmer most. Several change less than the
 scene itself, as the layer lags behind it.
+
+**Wandering cells** (`CELLS`). The [Voronoi partition](#voronoi-partition) moves its cells onto the picture's edges; these wander by
+themselves. A point rests, picks a place within `move_distance` and goes there, straight or in a bend (`curve`). On
+the way its colour changes evenly from the one it left with to the one of where it is going, and takes no notice of what it passes.
+
+- The colour is the mean of 32 places of the scene around the point, as far as a cell of the usual size reaches, or the plane that fits
+  them best (`fill`). `colour_speed` 1 has it ready just as the point arrives. At rest it follows the scene by `refresh`.
+- A new place is the one of eight tries with the most room, as far as `evenness` counts. Without that points crowd, and cells differ
+  much more in size. Only when all of them leave at once (`rest_seconds` 0 with trips of a frame or two) do they crowd all the same, as they all
+  run for the same room.
+- `gap` is equally wide everywhere, as it is measured to the nearest border and not to that of the second nearest point. It is in the layer's
+  cells like all lengths, so in a small window gaps look wider.
+- `entry`, `entry_size` and `catch_up` do nothing here. `speed` is how fast time passes for the points: 1 in the scenes.
+- With the [camera followed](#following-the-camera) points go along with the scene, and those that leave the screen appear where there is
+  room, growing from nothing. Behind something near that moves aside, cells are crowded for a while.
+- Under FSR 2 the gaps of moving cells are torn, as it is not told that they move.
+
+The points are sorted into buckets by the Voronoi partition's `voronoi_grid.glsl` and found with its `voronoi_search.glslinc`. After
+editing that or `medium_cells.glslinc`, delete `.godot/imported/medium_cells*`. GPU time as above, on a card with no other load, the lower of two runs: 1.3 ms at 1080p and
+1.5 at 4K for either look, and 3.9 at both with 4096 points, most of it for choosing new places (1.2 with `evenness` 0, 1080p). In the clip of RuinsVista the median change is
+5.6 grey levels a frame with means and 5.9 with gradients, and 5.5 and 5.6 % of the pixels change by over 16: the black gaps that move.
 
 ### Screen medium by depth
 

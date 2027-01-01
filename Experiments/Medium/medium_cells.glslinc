@@ -1,0 +1,34 @@
+// The points of the medium's moving cells, as medium_cells.glsl keeps them and medium_cells_fill.glsl reads
+// them. Include it after medium_inc.glslinc and res://Experiments/Partition/voronoi/voronoi_sites.glslinc.
+
+// ScreenMediumEffect.POINT_BYTES long. Places are in cells of the layer.
+struct Point {
+	vec2 from; // where it set out
+	vec2 by; // what its way bends towards: the middle point of a quadratic Bezier curve
+	vec2 to; // where it is going, or rests
+	vec2 place; // where it is
+	float gone; // the part of its way behind it: 1 at rest
+	float rest; // seconds until it sets out again
+	float grown; // from 0, when its cell is still nothing, to 1
+	float alive;
+	float turning; // the part of its change of colour behind it
+	// An ink is a colour and how much it changes for a cell to the right and a cell down.
+	float ink_from[9]; // when it set out
+	float ink[9]; // now
+	float ink_to[9]; // what the scene has where it is going
+};
+
+layout(set = 0, binding = 3, std430) restrict buffer Points {
+	Point points[];
+};
+
+// The same points as the Voronoi partition's bucket search takes them. It does not use `m`, which here is where
+// the point is going.
+layout(set = 0, binding = 7, std430) restrict buffer Sites {
+	Site sites[];
+};
+
+// About the distance from a point to the next when they are spread evenly.
+float spacing_of(int count) {
+	return sqrt(float(pc.size.x) * float(pc.size.y) / float(max(count, 1)));
+}

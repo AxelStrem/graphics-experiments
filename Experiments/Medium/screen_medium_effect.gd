@@ -4,7 +4,8 @@ extends PostFXEffect
 ## A layer between the viewer and the scene: a picture kept from frame to frame and shown
 ## instead of the scene. A random share of the frame's pixels gets into it each frame, each
 ## into its own place, and from then on they live by the layer's rules: they gather by colour, fall,
-## drift, are painted over by snakes, or fight wars between hues.
+## drift, are painted over by snakes, or fight wars between hues. Or the layer is nothing but cells round
+## points that wander over the screen, each in a colour it has brought along.
 ##
 ## All chances and speeds are for a frame, so it goes faster at a higher frame rate. All lengths
 ## are in the layer's own cells, `cell_px` wide.
@@ -24,9 +25,16 @@ extends PostFXEffect
 
 const CameraTurn := preload("res://Experiments/Medium/camera_turn.gd")
 const DIR := "res://Experiments/Medium/"
-const PASSES := ["enter", "hues", "swap", "fall", "flow", "snakes", "wars", "frost", "depth"]
+const PASSES := ["enter", "hues", "swap", "fall", "flow", "snakes", "wars", "frost", "depth", "cells", "cells_fill", "bucket_sort"]
 const MAX_SNAKES := 16384
 const SNAKE_BYTES := 32
+## The points of the moving cells, which have the same memory as the snakes.
+const MAX_POINTS := 4096
+const POINT_BYTES := 160
+const MEMORY_BYTES := MAX_POINTS * POINT_BYTES
+## The Voronoi partition's sort of points into buckets, and how many buckets there may be.
+const BUCKET_SORT := "res://Experiments/Partition/voronoi/voronoi_grid.glsl"
+const MAX_BUCKETS := 8192
 
 enum Behaviour {
 	STILL, ## Nothing moves: the scene only seeps through.
@@ -38,11 +46,14 @@ enum Behaviour {
 	HUE_WARS, ## Kinds of hue take each other's places in a circle.
 	FROST, ## Snowflakes grow over whatever is of one colour.
 	DEPTH_FLOW, ## Pixels move along the slope of the scene's depth.
+	CELLS, ## Voronoi cells round points that wander over the screen and carry their colour along.
 }
 enum Start { SCENE, BLACK, MEAN_COLOUR }
 enum Way { DOWN, UP, LEFT, RIGHT }
 enum Pattern { CORNERS, WAVES, SPIRALS, SAME_COLOUR, ALONG_DEPTH }
 enum DepthWay { FARTHER, NEARER, AROUND }
+enum Fill { AVERAGE, GRADIENT }
+enum GapLook { BLACK, SCENE, SHADE }
 enum View { PICTURE, STRENGTH, DIRECTION }
 
 ## What the pixels do once they are in the layer.
@@ -180,12 +191,41 @@ enum View { PICTURE, STRENGTH, DIRECTION }
 ## How much lighter ice is than what it covers.
 @export_range(0.0, 1.0, 0.01) var shine := 0.5
 
+@export_group("Cells")
+## How many points there are, each with a cell round it.
+@export_range(16, 4096, 1) var points := 600
+## How far from its place a point's next one may be.
+@export_range(1.0, 2000.0, 1.0) var move_distance := 300.0
+## How long a point takes to get there, in seconds at 60 frames a second and a speed of 1.
+@export_range(0.1, 60.0, 0.1) var travel_seconds := 3.0
+## How long it rests before it sets out again, on average.
+@export_range(0.0, 60.0, 0.1) var rest_seconds := 4.0
+## At 0 points go straight, above it in a bend to either side.
+@export_range(0.0, 2.0, 0.01) var curve := 0.0
+## How fast a point takes on the colour of where it is going. At 1 it has it just as it gets there, at 2 halfway, below
+## 1 only after it has come to rest.
+@export_range(0.05, 10.0, 0.05) var colour_speed := 1.0
+## How much of the scene's colour a resting point takes on in a frame. At 0 it keeps its colour until it
+## moves again.
+@export_range(0.0, 1.0, 0.005) var refresh := 0.05
+## Cells of one colour, the mean of the scene round the point, or with a gradient.
+@export var fill := Fill.AVERAGE
+## Width of the gaps between cells.
+@export_range(0.0, 64.0, 0.5) var gap := 4.0
+## What is seen in the gaps: black, the scene, or the cell's own colour, darker.
+@export var gap_look := GapLook.BLACK
+## At 1 points go where there is room, so that cells stay about equally large. At 0 they go anywhere.
+@export_range(0.0, 1.0, 0.01) var evenness := 0.7
+
 var _shaders := {}
 var _pipelines := {}
 var _layer: Array[RID] = [RID(), RID()]
 ## Which of the two holds the layer now.
 var _now := 0
 var _memory: RID
+## The points of the cells as the bucket search wants them, and the buckets.
+var _sites: RID
+var _buckets: RID
 ## What the scene's depth says for each cell, now and in the frame before, and two grids it is worked
 ## out in; only made once a setting asks for the depth.
 var _field: RID
@@ -240,7 +280,7 @@ func _get_params() -> PackedFloat32Array:
 func _notification(what: int) -> void:
 	# The method calls of the script are gone by now, so everything is freed here inline.
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for rid in [_layer[0], _layer[1], _memory, _field, _field_before, _grids[0], _grids[1], _no_field]:
+		for rid in [_layer[0], _layer[1], _memory, _sites, _buckets, _field, _field_before, _grids[0], _grids[1], _no_field]:
 			if rid.is_valid():
 				_rd.free_rid(rid)
 		# Freeing a shader frees the pipeline made from it.
@@ -275,7 +315,7 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 	var frame: RID = uniforms[4].get_ids()[1]
 	if fresh:
 		_due = 0.0
-		_rd.buffer_clear(_memory, 0, MAX_SNAKES * SNAKE_BYTES)
+		_rd.buffer_clear(_memory, 0, maxi(MAX_SNAKES * SNAKE_BYTES, MEMORY_BYTES))
 	_wave = fmod(_wave + 1.0 / (wave_seconds * 60.0), 1.0)
 	_by_depth = depth_strength != 0.0 or far_boost > 1.0 or depth_wave > 0.0
 	if _uses_depth():
@@ -293,7 +333,9 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 			own = [kinds, hue_turn, 1.0 if equal_shares else 0.0]
 		Behaviour.FROST:
 			own = [seeds * 1.0e-6, melt_seconds * 60.0]
-	_pass("enter", frame, frame_number, [entry, entry_size, catch_up, (start + 1.0) * (1.0 if fresh else -1.0), behaviour] + own, _groups(size))
+	# The cells cover the whole layer anew in each frame.
+	if behaviour != Behaviour.CELLS:
+		_pass("enter", frame, frame_number, [entry, entry_size, catch_up, (start + 1.0) * (1.0 if fresh else -1.0), behaviour] + own, _groups(size))
 
 	# Where movement is strongest it takes part in every step, and elsewhere in a share of them.
 	var pace := speed * far_boost
@@ -303,6 +345,8 @@ func _before_render(raster: Vector2i, uniforms: Array[RDUniform], frame_number: 
 	_travelled = fmod(_travelled + speed, 65536.0)
 	_clock = fmod(_clock + restlessness / 60.0, 4096.0)
 	_move(frame, frame_number, size, steps, pace)
+	if behaviour == Behaviour.CELLS:
+		_draw_cells(frame, frame_number, size, fresh)
 	if _checking:
 		_check(frame_number)
 	_stamp("show")
@@ -350,6 +394,38 @@ func _move(frame: RID, number: int, size: Vector2i, steps: int, pace: float) -> 
 		Behaviour.DEPTH_FLOW:
 			if pace > 0.0:
 				_pass("flow", frame, number, [2.0, pace], groups)
+
+
+## Moves the points, sorts them into buckets about as large as a cell, and paints the cells.
+func _draw_cells(frame: RID, number: int, size: Vector2i, fresh: bool) -> void:
+	var count := clampi(points, 2, MAX_POINTS)
+	var extra: Array[RDUniform] = [
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 7, [_sites]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 8, [_buckets]),
+	]
+	_pass("cells", frame, number, [count, move_distance, travel_seconds, rest_seconds,
+			curve, colour_speed, refresh, fill,
+			evenness, speed / 60.0, (start + 1.0) * (1.0 if fresh else -1.0)], Vector2i(MAX_POINTS / 64, 1), false, extra)
+	var side := sqrt(float(size.x) * size.y / count)
+	var grid := Vector2i((Vector2(size) / side).ceil())
+	while grid.x * grid.y > MAX_BUCKETS:
+		side *= 1.5
+		grid = Vector2i((Vector2(size) / side).ceil())
+	_rd.buffer_clear(_buckets, 0, _bucket_bytes())
+	var sorted: Array[RDUniform] = [
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 0, [_sites]),
+		_uniform(RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER, 1, [_buckets]),
+	]
+	for mode in 3:
+		var push := PackedFloat32Array([count, grid.x, grid.y, side, mode])
+		push.resize(16)
+		_run("bucket_sort", sorted, push.to_byte_array(), Vector2i.ONE if mode == 1 else Vector2i((count + 255) / 256, 1))
+	_pass("cells_fill", frame, number, [count, grid.x, grid.y, side, gap, gap_look, fill], _groups(size), true, extra)
+
+
+## For each bucket a count and a start, and then the points.
+func _bucket_bytes() -> int:
+	return (2 * MAX_BUCKETS + 1 + MAX_POINTS) * 4
 
 
 func _uses_depth() -> bool:
@@ -402,7 +478,8 @@ func _pair(number: int, i: int, far: int) -> Vector3i:
 
 ## Runs a pass over the layer. One that `turns` writes the other texture, which is the layer from then on;
 ## the others write where they like in the present one, or only to the memory.
-func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Vector2i, turns := true) -> void:
+func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Vector2i, turns := true,
+		extra: Array[RDUniform] = []) -> void:
 	var target := 1 - _now if turns else _now
 	var set_of: Array[RDUniform] = [
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, [_sampler, _layer[1 - target]]),
@@ -413,6 +490,7 @@ func _pass(pass_name: String, frame: RID, number: int, values: Array, groups: Ve
 		_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 5, [_sampler, _field_before if _field_before.is_valid() else _no_field]),
 		_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 6, [_turn.buffer]),
 	]
+	set_of.append_array(extra)
 	_step += 1
 	var push := PackedInt32Array([_size.x, _size.y, hash(Vector2i(number, _step)) & 0x7fffffff, _cell]).to_byte_array()
 	var floats := PackedFloat32Array(values)
@@ -443,12 +521,14 @@ func _groups(size: Vector2i) -> Vector2i:
 
 func _load_passes() -> bool:
 	for pass_name: String in PASSES:
-		var shader := _load_shader(DIR + "medium_%s.glsl" % pass_name)
+		var shader := _load_shader(DIR + "medium_%s.glsl" % pass_name if pass_name != "bucket_sort" else BUCKET_SORT)
 		if not shader.is_valid():
 			return false
 		_shaders[pass_name] = shader
 		_pipelines[pass_name] = _rd.compute_pipeline_create(shader)
-	_memory = _zeroed_storage_buffer(MAX_SNAKES * SNAKE_BYTES)
+	_memory = _zeroed_storage_buffer(maxi(MAX_SNAKES * SNAKE_BYTES, MEMORY_BYTES))
+	_sites = _zeroed_storage_buffer(MAX_POINTS * 32)
+	_buckets = _zeroed_storage_buffer(_bucket_bytes())
 	var format := RDTextureFormat.new()
 	format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
 	format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT

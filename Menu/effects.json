@@ -171,6 +171,20 @@
 							"folder": "res://Scenes/Experiments/MediumFrost",
 							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
 							"set": {"behaviour": 7, "entry": 0.05, "catch_up": 0.5, "cell_px": 3, "speed": 0.4}
+						},
+						{
+							"title": "Wandering cells",
+							"description": "Cells with gaps between them, each in the mean colour of its place. Now and then one goes elsewhere and turns to the colour it will have there.",
+							"folder": "res://Scenes/Experiments/MediumCells",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 9, "speed": 1.0}
+						},
+						{
+							"title": "Wandering cells with gradients",
+							"description": "The same with a gradient in each cell, and bent ways.",
+							"folder": "res://Scenes/Experiments/MediumCellsGradient",
+							"effect": "res://Experiments/Medium/screen_medium_effect.gd",
+							"set": {"behaviour": 9, "speed": 1.0, "fill": 1, "curve": 0.6}
 						}
 					]
 				},
